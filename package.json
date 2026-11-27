@@ -1,0 +1,191 @@
+{
+  "name": "braniac",
+  "displayName": "Braniac",
+  "description": "Guided tours of new code, written by Claude Code: highlights each block, explains it in a sidebar, keeps a history of past tours per project, and lets you ask Claude questions from the editor.",
+  "version": "0.17.14",
+  "publisher": "local",
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/oliverkuchies/braniac.git"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "icon": "media/icon.png",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "braniac.tour.next",
+        "title": "Braniac: Next Tour Step"
+      },
+      {
+        "command": "braniac.tour.prev",
+        "title": "Braniac: Previous Tour Step"
+      },
+      {
+        "command": "braniac.tour.ask",
+        "title": "Braniac: Ask Claude a Question"
+      },
+      {
+        "command": "braniac.tour.end",
+        "title": "Braniac: End Tour"
+      },
+      {
+        "command": "braniac.tour.menu",
+        "title": "Braniac: Tour Controls"
+      },
+      {
+        "command": "braniac.tour.guide",
+        "title": "Braniac: Open Guide",
+        "icon": "$(book)"
+      },
+      {
+        "command": "braniac.tour.jump",
+        "title": "Braniac: Go to Tour Step",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "braniac.history",
+        "title": "Braniac: Past Tours in This Project",
+        "icon": "$(history)"
+      },
+      {
+        "command": "braniac.profile.edit",
+        "title": "Braniac: Edit Topics of Interest",
+        "icon": "$(mortar-board)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "braniac.tour.next",
+        "key": "alt+]",
+        "when": "braniac.tourActive && editorTextFocus"
+      },
+      {
+        "command": "braniac.tour.prev",
+        "key": "alt+[",
+        "when": "braniac.tourActive && editorTextFocus"
+      },
+      {
+        "command": "braniac.tour.ask",
+        "key": "alt+/",
+        "when": "braniac.tourActive && editorTextFocus"
+      },
+      {
+        "command": "braniac.tour.guide",
+        "key": "alt+.",
+        "when": "braniac.tourActive"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "braniac.tour.next",
+          "when": "braniac.tourActive"
+        },
+        {
+          "command": "braniac.tour.prev",
+          "when": "braniac.tourActive"
+        },
+        {
+          "command": "braniac.tour.end",
+          "when": "braniac.tourActive"
+        },
+        {
+          "command": "braniac.tour.jump",
+          "when": "braniac.tourActive"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "braniac.profile.edit",
+          "when": "view == braniac.guide",
+          "group": "navigation"
+        },
+        {
+          "command": "braniac.history",
+          "when": "view == braniac.guide",
+          "group": "navigation"
+        }
+      ]
+    },
+    "colors": [
+      {
+        "id": "braniac.lineHighlightBackground",
+        "description": "Background of the code the tour is explaining.",
+        "defaults": {
+          "dark": "#facc151a",
+          "light": "#facc1530",
+          "highContrast": "#facc1526",
+          "highContrastLight": "#facc1530"
+        }
+      },
+      {
+        "id": "braniac.lineHighlightBorder",
+        "description": "Left border and overview ruler mark of the code the tour is explaining.",
+        "defaults": {
+          "dark": "#facc15",
+          "light": "#c99700",
+          "highContrast": "#facc15",
+          "highContrastLight": "#8a6700"
+        }
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "braniac",
+          "title": "Braniac",
+          "icon": "media/braniac.svg"
+        }
+      ]
+    },
+    "views": {
+      "braniac": [
+        {
+          "type": "webview",
+          "id": "braniac.guide",
+          "name": "Guide"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "copy-mermaid": "node -e \"require('fs').copyFileSync('node_modules/mermaid/dist/mermaid.min.js','media/mermaid.min.js')\"",
+    "notices": "node scripts/third-party-notices.mjs",
+    "vscode:prepublish": "npm run copy-mermaid && npm run notices && npm run compile",
+    "storybook": "npm run copy-mermaid && storybook dev -p 6006",
+    "build-storybook": "npm run copy-mermaid && storybook build -o storybook-static",
+    "typecheck:stories": "tsc -p tsconfig.stories.json",
+    "test": "npm run compile && node --test test/*.test.cjs",
+    "test:e2e": "npm run copy-mermaid && npm run compile && playwright test",
+    "screenshots:stories": "npm run build-storybook && node scripts/screenshots/stories.mjs store/stories",
+    "screenshots:vscode": "npm run compile && node scripts/screenshots/vscode.mjs store/vscode",
+    "screenshots:claude": "node scripts/screenshots/claude.mjs store/vscode store/claude",
+    "screenshots": "npm run screenshots:stories && npm run screenshots:vscode && npm run screenshots:claude"
+  },
+  "devDependencies": {
+    "@storybook/html-vite": "10.6.9",
+    "@types/markdown-it": "14.2.0",
+    "@types/node": "^20.17.0",
+    "@types/vscode": "^1.90.0",
+    "highlight.js": "11.12.0",
+    "markdown-it": "15.0.3",
+    "mermaid": "11.17.2",
+    "playwright": "1.65.1",
+    "storybook": "10.6.9",
+    "typescript": "^5.6.0",
+    "vite": "8.3.8"
+  }
+}

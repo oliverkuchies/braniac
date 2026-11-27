@@ -1,0 +1,5 @@
+{
+  "name": "braniac",
+  "owner": { "name": "local" },
+  "plugins": [{ "name": "braniac", "source": "./claude-plugin/braniac" }]
+}
