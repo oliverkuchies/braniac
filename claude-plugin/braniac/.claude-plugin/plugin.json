@@ -1,0 +1,17 @@
+{
+  "name": "braniac",
+  "version": "0.18.9",
+  "description": "Guided tours of changed code in VS Code with the Braniac extension: pick the files, get a block-by-block walkthrough in a sidebar, replay past tours from the project's history, and answer questions asked from the editor.",
+  "license": "MIT",
+  "author": {
+    "name": "Oliver Kucharzewski"
+  },
+  "userConfig": {
+    "autoTour": {
+      "type": "boolean",
+      "title": "Tour after code changes",
+      "description": "After each Claude turn that edits files, automatically start a Braniac tour of those files in VS Code (only when an open VS Code window contains them).",
+      "default": true
+    }
+  }
+}

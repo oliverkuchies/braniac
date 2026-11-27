@@ -1,0 +1,7 @@
+import * as os from 'os';
+import * as path from 'path';
+
+export const BRANIAC_HOME = path.join(os.homedir(), '.braniac');
+export const SESSIONS_ROOT = path.join(BRANIAC_HOME, 'sessions');
+export const WINDOWS_ROOT = path.join(BRANIAC_HOME, 'windows');
+export const PROFILE_FILE = path.join(BRANIAC_HOME, 'profile.json');

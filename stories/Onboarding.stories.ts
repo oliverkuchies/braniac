@@ -1,0 +1,78 @@
+import type { Meta, StoryObj } from '@storybook/html-vite';
+import { demoProfile, idleState, onboardingController, scene } from './support/demo';
+import { frameDocument, guideFrame } from './support/frame';
+import type { GuideScene } from './support/frame';
+import { frameArgs, themeOf } from './support/meta';
+import type { FrameArgs } from './support/meta';
+
+type Args = FrameArgs & { scene: GuideScene };
+
+const meta: Meta<Args> = {
+  title: 'Guide/Onboarding',
+  ...frameArgs,
+  argTypes: { ...frameArgs.argTypes, scene: { table: { disable: true } } },
+  render: ({ scene: start, width, height }, { globals }) =>
+    guideFrame(start, { theme: themeOf(globals), width, height }, onboardingController),
+};
+
+export default meta;
+
+type Story = StoryObj<Args>;
+
+const firstRun = scene(idleState, { profile: undefined, isOnboarding: true, isEditing: false }, []);
+
+const click = (document: Document, selector: string) => (document.querySelector(selector) as HTMLElement).click();
+
+export const PluginMissing: Story = {
+  name: '0 · Claude plugin not installed',
+  args: { scene: { ...firstRun, plugin: 'missing' } },
+};
+
+export const PluginDisabled: Story = {
+  name: '0 · Claude plugin turned off',
+  args: { scene: { ...firstRun, plugin: 'disabled' } },
+};
+
+export const PluginEnabled: Story = {
+  name: '0 · Claude plugin on',
+  args: { scene: firstRun },
+};
+
+export const Welcome: Story = {
+  name: '1 · Experience level',
+  args: { scene: firstRun },
+  play: async ({ canvasElement }) => {
+    const document = await frameDocument(canvasElement, '.onboarding');
+    click(document, '[data-ob-step="0"] [data-ob-nav="1"]');
+  },
+};
+
+export const PickTopics: Story = {
+  name: '2 · Topics of interest',
+  args: { scene: firstRun },
+  play: async ({ canvasElement }) => {
+    const document = await frameDocument(canvasElement, '.onboarding');
+    click(document, '[data-ob-level="mid"]');
+    click(document, '[data-ob-nav="2"]');
+    for (const topic of ['types', 'async', 'testing', 'errors']) {
+      click(document, `[data-ob-topic="${topic}"]`);
+    }
+  },
+};
+
+export const Review: Story = {
+  name: '3 · Anything specific',
+  args: { scene: firstRun },
+  play: async (context) => {
+    await PickTopics.play?.(context);
+    const document = await frameDocument(context.canvasElement, '.onboarding');
+    click(document, '[data-ob-nav="3"]');
+    const focus = document.querySelector('.ob-focus') as HTMLTextAreaElement;
+    focus.value = 'Getting fluent in NestJS';
+  },
+};
+
+export const Editing: Story = {
+  name: 'Editing saved topics',
+  args: { scene: scene(idleState, { profile: demoProfile, isOnboarding: false, isEditing: true }) },
+};
