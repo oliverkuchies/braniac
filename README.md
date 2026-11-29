@@ -4,12 +4,11 @@ AI is writing more of the code you ship. It's a fast way to deliver — and an e
 
 Braniac turns each change Claude Code makes into a guided tour inside your editor: what it does, the patterns behind it, the trade-offs, the terms worth knowing. It adapts to the topics you want to learn and keeps a history of past tours, so every task still teaches you something instead of becoming a diff you approve without understanding.
 
-Under the hood, the Claude Code plugin builds a block-by-block tour after a turn that edits files. The VS Code extension, the IntelliJ IDEA plugin and the CLI browser sidebar play it: each block is highlighted in the editor (or shown in the browser) and explained in a Guide sidebar, tool window or browser window, with sections, diagrams, glossary tooltips, complexity notes, project history, and Ask that sends questions back to Claude. Every player talks to the plugin through the same JSON files in `~/.braniac/`.
+Under the hood, the Claude Code plugin builds a block-by-block tour after a turn that edits files. The VS Code extension and the CLI browser sidebar play it: each block is highlighted in the editor (or shown in the browser) and explained in a Guide sidebar or browser window, with sections, diagrams, glossary tooltips, complexity notes, project history, and Ask that sends questions back to Claude. Every player talks to the plugin through the same JSON files in `~/.braniac/`.
 
 ## Install
 
 - **VS Code:** search for Braniac in the [VS Code Marketplace](https://marketplace.visualstudio.com/search?term=braniac&target=VSCode), or install `braniac.vsix` from the [releases](https://github.com/oliverkuchies/braniac/releases).
-- **IntelliJ IDEA:** install Braniac from the [JetBrains Marketplace](https://plugins.jetbrains.com/search?search=braniac).
 - **Claude Code CLI:** from a checkout of this repository, build once and launch the browser sidebar in the project you are working in:
 
   ```sh
@@ -32,7 +31,6 @@ The first session asks which editor or terminal you use and gives the matching s
 
 - `shared/`: the editor-independent Guide: protocol types, sections, topics, HTML/CSS, the browser renderer and the CLI page shell
 - `src/`: the VS Code extension
-- `intellij/`: the IntelliJ IDEA plugin (Kotlin, Gradle, JCEF)
 - `cli/`: the browser sidebar for terminals: local server, bridge polling, history and profile IO
 - `claude-plugin/braniac/`: the Claude Code plugin (hooks, tools and skills)
 - `fixtures/demo/uploads-service/`: the sample workspace used by the demo tour, Storybook and the e2e suite
@@ -52,11 +50,6 @@ npm install
 npx @vscode/vsce@3.9.2 package -o braniac.vsix
 code --install-extension braniac.vsix --force
 # then run "Developer: Reload Window" in VS Code
-
-# IntelliJ plugin (JDK 17)
-cd intellij
-./gradlew buildPlugin
-# install build/distributions/braniac-intellij-0.1.0.zip from Settings > Plugins
 
 # CLI browser sidebar
 npm run cli:build

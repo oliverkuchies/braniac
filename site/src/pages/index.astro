@@ -80,15 +80,11 @@ const tabs = [
 const faqs = [
   {
     q: 'Does my code leave my machine?',
-    a: 'No. The plugin writes JSON into ~/.braniac, the player — the VS Code extension, the IntelliJ plugin or the CLI browser sidebar — reads it, and the only model involved is the Claude Code session you already have open. There is no Braniac account, server or telemetry.',
+    a: 'No. The plugin writes JSON into ~/.braniac, the player — the VS Code extension or the CLI browser sidebar — reads it, and the only model involved is the Claude Code session you already have open. There is no Braniac account, server or telemetry.',
   },
   {
     q: 'Do I need Claude Code to use it?',
-    a: 'For guided tours, yes — the Claude Code plugin is what reads the diff and writes the walkthrough. The VS Code extension, IntelliJ plugin or CLI browser sidebar is the player, so on its own it has nothing to show.',
-  },
-  {
-    q: 'Does it work in IntelliJ IDEA?',
-    a: 'Yes. The IntelliJ IDEA plugin plays the same Guide as the VS Code extension, in a tool window with line highlighting, Mermaid diagrams, history and Ask — all over the same ~/.braniac JSON bridge and the same Claude Code plugin. Find it in the JetBrains Marketplace.',
+    a: 'For guided tours, yes — the Claude Code plugin is what reads the diff and writes the walkthrough. The VS Code extension or CLI browser sidebar is the player, so on its own it has nothing to show.',
   },
   {
     q: 'Can I use it without opening an editor?',
@@ -133,7 +129,7 @@ const vscodeCommand = site.install.vscode;
           </h1>
 
           <p class="hero-lead" data-reveal style="transition-delay: 120ms">
-            Braniac turns each change Claude makes into a lesson in VS Code, IntelliJ IDEA or a
+            Braniac turns each change Claude makes into a lesson in VS Code or a
             browser sidebar beside your terminal. Block by block, in plain English — with diagrams,
             Big-O notes, glossary tooltips, and an Ask button that goes straight back to Claude.
           </p>
@@ -445,8 +441,8 @@ const vscodeCommand = site.install.vscode;
       <div class="section-head" data-reveal>
         <h2 class="h2">How Braniac works.</h2>
         <p class="lede">
-          The Claude Code plugin notices what changed. The VS Code extension, the IntelliJ IDEA
-          plugin or the CLI browser sidebar plays the tour. They talk through JSON in
+          The Claude Code plugin notices what changed. The VS Code extension or
+          the CLI browser sidebar plays the tour. They talk through JSON in
           <code>~/.braniac</code> — no servers, no account, no upload.
         </p>
       </div>
@@ -479,13 +475,13 @@ const vscodeCommand = site.install.vscode;
         <article class="step" data-reveal style="transition-delay: 160ms">
           <div class="step-top">
             <span class="step-num">03</span>
-            <span class="step-label">VS Code / IntelliJ / CLI</span>
+            <span class="step-label">VS Code / CLI</span>
           </div>
           <h3>You get the lesson</h3>
           <p>
             The Guide opens and the block is highlighted in the editor (or shown in the browser
             sidebar). Move with <kbd>⌥]</kbd> and <kbd>⌥[</kbd>, ask anything with <kbd>⌥/</kbd>.
-            In IntelliJ and the CLI sidebar, the same <kbd>Alt</kbd>+<kbd>]</kbd>,
+            In the CLI sidebar, the same <kbd>Alt</kbd>+<kbd>]</kbd>,
             <kbd>Alt</kbd>+<kbd>[</kbd> and <kbd>Alt</kbd>+<kbd>/</kbd> shortcuts do the same job.
           </p>
         </article>
@@ -503,10 +499,10 @@ const vscodeCommand = site.install.vscode;
       <div class="section-head section-head--center" data-reveal>
         <h2 class="h2 h2-wide">Install Braniac</h2>
         <p class="lede">
-          The Claude plugin builds the tours; the VS Code extension, the IntelliJ IDEA plugin or the
+          The Claude plugin builds the tours; the VS Code extension or the
           CLI browser sidebar plays them. Install the Claude plugin and one player. Requires Claude
-          Code with plugin support, plus VS Code 1.90+, IntelliJ IDEA 2025.3+ or Node for the CLI
-          sidebar — the editors are in their marketplaces, the sidebar runs from the repo.
+          Code with plugin support, plus VS Code 1.90+ or Node for the CLI
+          sidebar — the extension is in the marketplace, the sidebar runs from the repo.
         </p>
       </div>
 
@@ -521,7 +517,6 @@ const vscodeCommand = site.install.vscode;
             <label class="player-switch-label" for="player-select">Platform</label>
             <select id="player-select" class="player-select" data-player-select>
               <option value="vscode">VS Code</option>
-              <option value="intellij">IntelliJ IDEA</option>
               <option value="cli">Claude Code CLI</option>
             </select>
           </div>
@@ -571,47 +566,6 @@ const vscodeCommand = site.install.vscode;
               <Icon name="info" size={14} />
               <span>
                 After installing, run &ldquo;Developer: Reload Window&rdquo; in VS Code.
-              </span>
-            </p>
-          </div>
-
-          <div class="player-panel" data-player-panel="intellij" hidden>
-            <div class="install-head">
-              <span class="install-logo"><Icon name="intellij" size={21} /></span>
-              <h3>IntelliJ IDEA plugin</h3>
-              <span class="version">v{site.intellijVersion}</span>
-            </div>
-            <p>
-              Plays the same Guide in an IntelliJ tool window: highlights each block, renders Mermaid
-              diagrams in a dialog, keeps past tours and relays Ask back to Claude.
-            </p>
-
-            <div class="install-actions">
-              <a
-                class="btn btn--primary btn--sm"
-                href={site.intellijMarketplace}
-                target="_blank"
-                rel="noopener"
-              >
-                <Icon name="intellij" size={16} />
-                Get it on JetBrains Marketplace
-              </a>
-              <a
-                class="btn btn--ghost btn--sm"
-                href={site.intellijSource}
-                target="_blank"
-                rel="noopener"
-              >
-                <Icon name="github" size={16} />
-                Build from source
-              </a>
-            </div>
-
-            <p class="install-note">
-              <Icon name="info" size={14} />
-              <span>
-                The Claude Code plugin is still required for tours. Building from source needs JDK 17
-                and Node.
               </span>
             </p>
           </div>

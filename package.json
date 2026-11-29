@@ -187,8 +187,6 @@
     "typecheck:stories": "tsc -p tsconfig.stories.json",
     "test": "npm run compile && node --test test/*.test.cjs",
     "test:e2e": "npm run copy-mermaid && npm run compile && playwright test",
-    "intellij:web": "node scripts/build-intellij.mjs",
-    "intellij:build": "npm run intellij:web && cd intellij && ./gradlew buildPlugin",
     "screenshots:stories": "npm run build-storybook && node scripts/screenshots/stories.mjs store/stories",
     "screenshots:vscode": "npm run compile && node scripts/screenshots/vscode.mjs store/vscode",
     "screenshots:claude": "node scripts/screenshots/claude.mjs store/vscode store/claude",

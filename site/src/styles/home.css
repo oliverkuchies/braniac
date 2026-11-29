@@ -933,26 +933,6 @@ kbd {
     linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01));
 }
 
-.install-card--player[data-player='intellij'] {
-  border-color: rgba(254, 40, 87, 0.3);
-  background:
-    radial-gradient(400px 200px at 100% 0%, rgba(254, 40, 87, 0.14), transparent 70%),
-    radial-gradient(360px 220px at 0% 100%, rgba(8, 124, 250, 0.1), transparent 72%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01));
-}
-
-.install-card--player[data-player='intellij'] .install-logo {
-  border-color: rgba(254, 40, 87, 0.34);
-  background:
-    radial-gradient(28px 28px at 30% 20%, rgba(8, 124, 250, 0.28), transparent 75%),
-    rgba(254, 40, 87, 0.12);
-  color: #fe2857;
-}
-
-.install-card--player[data-player='intellij'] .install-note svg {
-  color: #fe2857;
-}
-
 .install-card--player[data-player='cli'] {
   border-color: rgba(250, 204, 21, 0.3);
   background:

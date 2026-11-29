@@ -1,7 +1,7 @@
 {
   "name": "braniac",
   "version": "0.20.0",
-  "description": "Turn AI-written changes into learning, not brainrot: Claude Code gives you a guided tour of each block in VS Code, IntelliJ IDEA or a browser sidebar beside your terminal — the reasoning, techniques and trade-offs — so you stay sharp while shipping faster.",
+  "description": "Turn AI-written changes into learning, not brainrot: Claude Code gives you a guided tour of each block in VS Code or a browser sidebar beside your terminal — the reasoning, techniques and trade-offs — so you stay sharp while shipping faster.",
   "license": "MIT",
   "author": {
     "name": "Oliver Kucharzewski"
@@ -10,7 +10,7 @@
     "autoTour": {
       "type": "boolean",
       "title": "Tour after code changes",
-      "description": "After each Claude turn that edits files, automatically start a Braniac tour of those files in VS Code, IntelliJ IDEA or the CLI browser sidebar (only when an open player window contains them).",
+      "description": "After each Claude turn that edits files, automatically start a Braniac tour of those files in VS Code or the CLI browser sidebar (only when an open player window contains them).",
       "default": true
     }
   }

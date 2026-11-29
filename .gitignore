@@ -9,7 +9,3 @@ storybook-static/
 debug-storybook.log
 test-results/
 playwright-report/
-intellij/.gradle/
-intellij/.kotlin/
-intellij/.intellijPlatform/
-intellij/build/
