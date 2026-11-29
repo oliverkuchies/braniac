@@ -1,6 +1,8 @@
-import * as path from 'path';
 import * as vscode from 'vscode';
-import type { SectionKind, TourStep } from './bridge';
+import type { SectionKind, TourStep } from '../shared/protocol';
+import { lineLabel, oneBasedLabel, stepTitle } from '../shared/labels';
+
+export { lineLabel, oneBasedLabel, stepTitle };
 
 export const MAX_QUESTION_LINES = 60;
 const LINE_SEARCH_RADIUS = 40;
@@ -19,18 +21,6 @@ export const SECTION_ICONS: Record<SectionKind, string> = {
 };
 
 export type Range = { file: string; line: number; endLine: number };
-
-export function lineLabel(start: number, end: number): string {
-  return end > start ? `lines ${start + 1}–${end + 1}` : `line ${start + 1}`;
-}
-
-export function oneBasedLabel(line: number, endLine: number | undefined): string {
-  return lineLabel(line - 1, (endLine ?? line) - 1);
-}
-
-export function stepTitle(step: TourStep): string {
-  return step.title ?? path.basename(step.file);
-}
 
 export function rangeCode(document: vscode.TextDocument, start: number, end: number): string {
   const last = Math.min(end, start + MAX_QUESTION_LINES - 1, document.lineCount - 1);

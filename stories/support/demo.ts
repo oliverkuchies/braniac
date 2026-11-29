@@ -1,10 +1,10 @@
 import demo from '../../fixtures/demo/tour.json';
-import type { Tour } from '../../src/bridge';
-import type { HistorySession } from '../../src/history';
-import { COMMANDS, sectionsOf } from '../../src/model';
-import type { CurrentStep, Exchange, GuideState } from '../../src/model';
-import { toProfile } from '../../src/topics';
-import type { Profile } from '../../src/topics';
+import type { Tour } from '../../shared/protocol';
+import type { HistorySession } from '../../shared/historyTypes';
+import { COMMANDS, sectionsOf } from '../../shared/model';
+import type { CurrentStep, Exchange, GuideState } from '../../shared/model';
+import { toProfile } from '../../shared/topics';
+import type { Profile } from '../../shared/topics';
 import type { GuideScene, SceneController } from './frame';
 
 const sources = import.meta.glob('../../fixtures/demo/uploads-service/**/*.ts', {
@@ -30,8 +30,11 @@ const tour: Tour = {
 const sections = sectionsOf(tour);
 
 function source(file: string): string {
-  const key = Object.keys(sources).find((path) => path.endsWith(`/workspace/${file}`));
-  return key ? sources[key] : '';
+  const key = Object.keys(sources).find((path) => path.endsWith(`/uploads-service/${file}`));
+  if (!key) {
+    throw new Error(`The demo workspace has no ${file}`);
+  }
+  return sources[key];
 }
 
 function basename(file: string): string {

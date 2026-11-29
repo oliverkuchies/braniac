@@ -182,7 +182,7 @@ test('quick pick lists only this project and replays the chosen tour', async ({ 
   const session = await launch();
   const frame = await session.openGuide('.history-session');
 
-  await session.runCommand('Braniac: Past Tours in This Project');
+  await session.window.getByRole('button', { name: 'Braniac: Past Tours in This Project' }).click();
   const list = session.window.locator('.quick-input-list');
   await expect(list).toContainText('Uploads fail on flaky hotel wifi · uploads-service');
   await expect(list).toContainText('Retry flaky uploads');

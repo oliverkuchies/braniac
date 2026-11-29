@@ -1,0 +1,88 @@
+{
+  "commonProperties": {},
+  "events": {
+    "braniac.tour.started": {
+      "comment": "A tour started in the editor.",
+      "replay": {
+        "classification": "SystemMetaData",
+        "purpose": "FeatureInsight",
+        "comment": "Whether the tour was replayed from history."
+      },
+      "steps": {
+        "classification": "SystemMetaData",
+        "purpose": "FeatureInsight",
+        "isMeasurement": true,
+        "comment": "Number of steps in the tour."
+      },
+      "sections": {
+        "classification": "SystemMetaData",
+        "purpose": "FeatureInsight",
+        "isMeasurement": true,
+        "comment": "Number of sections in the tour."
+      }
+    },
+    "braniac.tour.ended": {
+      "comment": "A tour was closed.",
+      "completed": {
+        "classification": "SystemMetaData",
+        "purpose": "FeatureInsight",
+        "comment": "Whether the user reached the last step."
+      },
+      "replay": {
+        "classification": "SystemMetaData",
+        "purpose": "FeatureInsight",
+        "comment": "Whether the tour was replayed from history."
+      },
+      "step": {
+        "classification": "SystemMetaData",
+        "purpose": "FeatureInsight",
+        "isMeasurement": true,
+        "comment": "Step number the user was on when the tour ended."
+      },
+      "total": {
+        "classification": "SystemMetaData",
+        "purpose": "FeatureInsight",
+        "isMeasurement": true,
+        "comment": "Total number of steps in the tour."
+      }
+    },
+    "braniac.question.asked": {
+      "comment": "The user asked Claude a question from the editor.",
+      "duringTour": {
+        "classification": "SystemMetaData",
+        "purpose": "FeatureInsight",
+        "comment": "Whether a tour was active."
+      }
+    },
+    "braniac.diagram.opened": {
+      "comment": "A Mermaid diagram was opened from the guide."
+    },
+    "braniac.profile.saved": {
+      "comment": "The user saved their topics of interest.",
+      "firstTime": {
+        "classification": "SystemMetaData",
+        "purpose": "FeatureInsight",
+        "comment": "Whether this was the first saved profile."
+      },
+      "level": {
+        "classification": "SystemMetaData",
+        "purpose": "FeatureInsight",
+        "comment": "The selected experience level."
+      },
+      "hasFocus": {
+        "classification": "SystemMetaData",
+        "purpose": "FeatureInsight",
+        "comment": "Whether the user added a free-text focus."
+      },
+      "topics": {
+        "classification": "SystemMetaData",
+        "purpose": "FeatureInsight",
+        "isMeasurement": true,
+        "comment": "Number of selected topics."
+      }
+    },
+    "braniac.onboarding.skipped": {
+      "comment": "The user skipped onboarding."
+    }
+  }
+}

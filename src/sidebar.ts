@@ -8,12 +8,13 @@ import {
   historyView,
   plural,
   renderState,
-} from './guideHtml';
-import { escapeHtml } from './html';
+} from '../shared/guideHtml';
+import { escapeHtml } from '../shared/html';
 import { ClaudePluginStatus } from './claudePlugin';
 import { TourHistory } from './history';
 import { ONBOARDING_DISMISSED_KEY } from './onboarding';
 import { ProfileStore } from './profile';
+import { Telemetry } from './telemetry';
 import { pageOptions, renderMarkdown } from './webview';
 
 import { COMMANDS, GUIDE_VIEW_ID, GuideState, TourController } from './tour';
@@ -106,6 +107,7 @@ export class GuideView implements vscode.WebviewViewProvider, vscode.Disposable 
     private readonly extensionUri: vscode.Uri,
     private readonly profiles: ProfileStore,
     private readonly plugin: ClaudePluginStatus,
+    private readonly telemetry: Telemetry,
     private readonly memento: vscode.Memento,
   ) {
     this.subscriptions.push(

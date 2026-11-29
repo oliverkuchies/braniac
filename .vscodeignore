@@ -1,4 +1,8 @@
 src/**
+shared/**
+cli/**
+intellij/**
+site/**
 test/**
 e2e/**
 .github/**
@@ -12,6 +16,7 @@ tsconfig.json
 **/*.map
 claude-plugin/**
 .claude-plugin/**
+out/cli/**
 media/icon.svg
 stories/**
 .storybook/**

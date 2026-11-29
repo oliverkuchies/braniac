@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { renderState } = require('../out/guideHtml.js');
+const { renderState } = require('../out/shared/guideHtml.js');
 
 const markdown = async (text) => `<p>${text}</p>`;
 const history = { scope: 'project', sessions: [], otherCount: 0 };

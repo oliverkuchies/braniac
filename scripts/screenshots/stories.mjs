@@ -32,16 +32,19 @@ for (const story of stories) {
     });
     page.on('pageerror', (error) => problems.push(`${story.id} (${theme}): ${error.message}`));
     await page.goto(`${server.url}/iframe.html?id=${story.id}&viewMode=story&globals=theme:${theme}`);
-    const frame = page.locator('#storybook-root iframe').first();
-    await frame.waitFor();
+    const frameElement = page.locator('#storybook-root iframe').first();
+    await frameElement.waitFor();
     const inner = page.frameLocator('#storybook-root iframe').first();
     if (story.id.includes('diagram-panel')) {
       await inner.locator('.mermaid-view svg').waitFor({ timeout: 15000 });
     } else {
-      await inner.locator('#content > :not(.muted)').first().waitFor({ timeout: 15000 });
+      await inner
+        .locator('#content > :not(.muted):visible, .plugin-cover:visible')
+        .first()
+        .waitFor({ timeout: 15000 });
     }
     await page.waitForTimeout(900);
-    await frame.screenshot({ path: join(outDir, `${story.id}--${theme}.png`) });
+    await frameElement.screenshot({ path: join(outDir, `${story.id}--${theme}.png`) });
     await page.close();
   }
 }

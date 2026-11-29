@@ -1,6 +1,6 @@
-import type { Complexity } from './bridge';
+import type { Complexity } from './protocol';
 import { escapeHtml, icon } from './html';
-import type { HistorySession } from './history';
+import type { HistorySession } from './historyTypes';
 import { COMMANDS, sectionAt } from './model';
 import type { CurrentStep, Exchange, GuideSection, GuideState } from './model';
 import { LEVELS, MAX_FOCUS_LENGTH, TOPICS, levelLabel } from './topics';

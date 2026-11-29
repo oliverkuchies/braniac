@@ -1,8 +1,8 @@
 {
   "name": "braniac",
   "displayName": "Braniac",
-  "description": "Guided tours of new code, written by Claude Code: highlights each block, explains it in a sidebar, keeps a history of past tours per project, and lets you ask Claude questions from the editor.",
-  "version": "0.17.14",
+  "description": "AI writes code faster than you can learn from it. Braniac turns Claude Code's changes into guided tours in your editor or a browser sidebar — what shipped, the techniques behind it, and what's worth learning — so you keep growing instead of just approving diffs.",
+  "version": "0.17.15",
   "publisher": "local",
   "license": "MIT",
   "private": true,
@@ -20,8 +20,23 @@
   "activationEvents": [
     "onStartupFinished"
   ],
-  "main": "./out/extension.js",
+  "main": "./out/src/extension.js",
   "contributes": {
+    "configuration": {
+      "title": "Braniac",
+      "properties": {
+        "braniac.telemetry.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "tags": [
+            "telemetry",
+            "usesOnlineServices"
+          ],
+          "markdownDescription": "Send anonymous usage events (such as tours started, questions asked and diagrams opened) to help improve Braniac. No code, prompts, file names or other personal data are sent. Requires VS Code telemetry to be enabled."
+        }
+      }
+    },
     "commands": [
       {
         "command": "braniac.tour.next",
@@ -162,6 +177,8 @@
   "scripts": {
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
+    "cli": "npm run cli:build && node cli/bin/braniac.cjs",
+    "cli:build": "npm run compile && node scripts/build-cli.mjs",
     "copy-mermaid": "node -e \"require('fs').copyFileSync('node_modules/mermaid/dist/mermaid.min.js','media/mermaid.min.js')\"",
     "notices": "node scripts/third-party-notices.mjs",
     "vscode:prepublish": "npm run copy-mermaid && npm run notices && npm run compile",
@@ -170,6 +187,8 @@
     "typecheck:stories": "tsc -p tsconfig.stories.json",
     "test": "npm run compile && node --test test/*.test.cjs",
     "test:e2e": "npm run copy-mermaid && npm run compile && playwright test",
+    "intellij:web": "node scripts/build-intellij.mjs",
+    "intellij:build": "npm run intellij:web && cd intellij && ./gradlew buildPlugin",
     "screenshots:stories": "npm run build-storybook && node scripts/screenshots/stories.mjs store/stories",
     "screenshots:vscode": "npm run compile && node scripts/screenshots/vscode.mjs store/vscode",
     "screenshots:claude": "node scripts/screenshots/claude.mjs store/vscode store/claude",
@@ -187,5 +206,8 @@
     "storybook": "10.6.9",
     "typescript": "^5.6.0",
     "vite": "8.3.8"
+  },
+  "dependencies": {
+    "@vscode/extension-telemetry": "1.5.2"
   }
 }

@@ -34,6 +34,8 @@ jobs:
       - run: npm test
       - run: npm run typecheck:stories
       - run: npm run build-storybook
+      - run: npm run intellij:web
+      - run: npm run cli:build
 
       - name: Check generated licence notices are committed
         run: |
@@ -64,6 +66,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - run: npx --yes @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} plugin validate claude-plugin/braniac
+      - run: npx --yes @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} plugin test claude-plugin/braniac
 
   e2e:
     name: End-to-end in VS Code 1.144.1

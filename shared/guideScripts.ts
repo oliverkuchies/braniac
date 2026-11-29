@@ -411,7 +411,7 @@ export const GUIDE_CLIENT_SCRIPT = `
       content.scrollTop = 0;
     } else if (target.hasAttribute('data-ob-save')) {
       const level = root.querySelector('.level-option.selected');
-      const goals = obGoals(root).map((topic) => topic.dataset.obTopic);
+      const goals = obGoals(root).map((topic) => ({ id: topic.dataset.obTopic, label: topic.dataset.label }));
       const focus = root.querySelector('.ob-focus').value.trim();
       if (!level || (goals.length === 0 && !focus)) {
         root.querySelector('.ob-error').hidden = false;

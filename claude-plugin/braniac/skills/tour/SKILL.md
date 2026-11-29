@@ -1,12 +1,12 @@
 ---
 name: tour
-description: Give the user a guided tour of changed code in VS Code, block by block, with each function or block highlighted in the editor and explained in the Braniac sidebar. The user picks which files to tour. Use when the user asks for a code tour, a walkthrough of their changes, or an explanation of the diff in their editor.
+description: Give the user a guided tour of changed code in the Braniac player (VS Code, IntelliJ IDEA or the CLI browser sidebar), block by block, with each function or block highlighted in the editor and explained in the Braniac sidebar or tool window. The user picks which files to tour. Use when the user asks for a code tour, a walkthrough of their changes, or an explanation of the diff in their editor.
 argument-hint: "[files...] [git range, e.g. main...HEAD] [--lines for line-by-line detail]"
 ---
 
 # Code tour
 
-Build a guided tour of the changed code and play it in VS Code with `mcp__braniac__start_tour`.
+Build a guided tour of the changed code and play it in the Braniac player (VS Code, IntelliJ IDEA or the CLI browser sidebar) with `mcp__braniac__start_tour`.
 
 ## 1. Read the arguments
 
@@ -19,7 +19,7 @@ Build a guided tour of the changed code and play it in VS Code with `mcp__brania
   - Skip step 3: tour exactly the listed files, nothing else.
   - Tour only what changed in those files during this conversation's latest work. You know why you made the changes, so explain them in that light. Use the uncommitted diff to find the lines.
   - If those files have no uncommitted changes left, reply with one short line saying there is nothing to tour, and stop.
-  - Keep the terminal reply to one line (for example "Braniac tour of 3 changes is open in VS Code."). Do not repeat the explanations there.
+  - Keep the terminal reply to one line (for example "Braniac tour of 3 changes is open in your editor."). Do not repeat the explanations there.
 
 ## 2. Find the changed files
 
@@ -77,7 +77,7 @@ For every step:
 
 Call `mcp__braniac__start_tour` with a `title` (at most 6 words), an `overview` ("What you've built": 1–2 sentences, at most 35 words), the `sections` (each with its `title`, `kind`, optional `summary` and `steps`), and a `glossary` of the less common terms you used (definitions of at most 15 words). Nothing else: a tour has exactly these parts.
 
-If the tool says no VS Code window picked the tour up, pass on its instructions. Otherwise reply in one line: the tour is playing in the Braniac sidebar, with its sections (for example "Braniac tour is open in VS Code: Data layer (2), Tests (1), Tooling (1).").
+If the tool says no player window picked the tour up, pass on its instructions. Otherwise reply in one line: the tour is playing in the Braniac sidebar or tool window, with its sections (for example "Braniac tour is open in VS Code: Data layer (2), Tests (1), Tooling (1).").
 
 ## 6. Answer questions
 
