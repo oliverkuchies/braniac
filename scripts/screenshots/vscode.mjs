@@ -76,6 +76,15 @@ function writeJson(file, value) {
   writeFileSync(file, JSON.stringify(value));
 }
 
+function seedPlugin(home) {
+  const claude = join(home, '.claude');
+  writeJson(join(claude, 'plugins', 'installed_plugins.json'), {
+    version: 2,
+    plugins: { 'braniac@braniac': [{ scope: 'user' }] },
+  });
+  writeJson(join(claude, 'settings.json'), { enabledPlugins: { 'braniac@braniac': true } });
+}
+
 function seedHistory(braniac, workspace) {
   const now = Date.now();
   const sessions = [
@@ -204,8 +213,10 @@ for (const [name, scenario] of Object.entries(scenarios)) {
   try {
     const workspace = join(root, WORKSPACE_NAME);
     cpSync(join(repo, 'fixtures/demo/uploads-service'), workspace, { recursive: true });
-    const braniac = join(root, 'home', '.braniac');
+    const home = join(root, 'home');
+    const braniac = join(home, '.braniac');
     mkdirSync(braniac, { recursive: true });
+    seedPlugin(home);
     if (!scenario.onboarding) {
       writeJson(join(braniac, 'profile.json'), profile);
       seedHistory(braniac, workspace);
@@ -232,6 +243,7 @@ for (const [name, scenario] of Object.entries(scenarios)) {
           for (const topic of ['types', 'async', 'testing', 'errors']) {
             await frame.locator(`[data-ob-topic="${topic}"]`).click();
           }
+          await runCommand(window, 'Notifications: Clear All Notifications');
         } else {
           await guideFrame(window, '.history-session');
           await runCommand(window, 'Notifications: Clear All Notifications');

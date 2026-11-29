@@ -1,9 +1,9 @@
 import { action } from 'storybook/actions';
-import { diagramPageHtml, guidePageHtml, historyView, renderState } from '../../src/guideHtml';
-import type { PluginStatus } from '../../src/claudePlugin';
-import type { HistoryScope, ProfileView } from '../../src/guideHtml';
-import type { HistorySession } from '../../src/history';
-import type { GuideState } from '../../src/model';
+import { diagramPageHtml, guidePageHtml, historyView, renderState } from '../../shared/guideHtml';
+import type { PluginStatus } from '../../shared/protocol';
+import type { HistoryScope, ProfileView } from '../../shared/guideHtml';
+import type { HistorySession } from '../../shared/historyTypes';
+import type { GuideState } from '../../shared/model';
 import { renderMarkdown } from './markdown';
 import { THEMES, THEME_KIND } from './themes';
 import type { ThemeName } from './themes';

@@ -300,6 +300,7 @@ export type Session = {
 
 async function runCommand(window: Page, title: string): Promise<void> {
   await window.keyboard.press('Escape');
+  await window.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await window.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+P' : 'Control+Shift+P');
   const input = window.locator('.quick-input-widget input');
   await input.waitFor({ state: 'visible' });

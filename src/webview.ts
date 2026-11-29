@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
-import type { PageOptions } from './guidePage';
-import { escapeHtml } from './html';
+import type { PageOptions } from '../shared/guidePage';
+import { escapeHtml } from '../shared/html';
 
 export async function renderMarkdown(text: string): Promise<string> {
   try {

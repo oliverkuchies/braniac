@@ -25,9 +25,10 @@ import {
   bigO,
   sectionAt,
   sectionsOf,
-} from './model';
+} from '../shared/model';
 import { Spot, Spotlight } from './spotlight';
-import { TourExchanges } from './tourExchanges';
+import { Telemetry } from './telemetry';
+import { TourExchanges } from '../shared/tourExchanges';
 import {
   Range,
   SECTION_ICONS,
@@ -78,6 +79,7 @@ export class TourController
 
   constructor(
     private readonly spotlight: Spotlight,
+    private readonly telemetry: Telemetry,
     private readonly onExchangesSaved: () => void = () => undefined,
   ) {
     this.statusBar.command = COMMANDS.guide;

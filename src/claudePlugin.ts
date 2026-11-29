@@ -2,8 +2,9 @@ import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { readJson } from './bridge';
+import type { PluginStatus } from '../shared/protocol';
 
-export type PluginStatus = 'enabled' | 'disabled' | 'missing';
+export type { PluginStatus };
 
 const PLUGIN_NAME = 'braniac';
 const POLL_MS = 3000;

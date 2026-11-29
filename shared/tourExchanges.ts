@@ -1,10 +1,22 @@
-import type { Answer, GlossaryEntry, SavedExchange } from './bridge';
+import type { Answer, GlossaryEntry, SavedExchange } from './protocol';
 import type { Exchange } from './model';
 
 const ANSWER_TIMEOUT_MS = 120_000;
 const MAX_EXCHANGES = 20;
 
 type Anchors = { file?: string; line?: number; endLine?: number };
+
+export function mergeGlossary(base: GlossaryEntry[] | undefined, exchanges: Exchange[]): GlossaryEntry[] {
+  const byTerm = new Map<string, GlossaryEntry>();
+  for (const entries of [base ?? [], ...exchanges.map((exchange) => exchange.glossary ?? [])]) {
+    for (const entry of entries) {
+      if (typeof entry?.term === 'string' && typeof entry.definition === 'string' && entry.term.trim() !== '') {
+        byTerm.set(entry.term.trim().toLowerCase(), { term: entry.term.trim(), definition: entry.definition });
+      }
+    }
+  }
+  return [...byTerm.values()];
+}
 
 export class TourExchanges {
   private items: Exchange[] = [];
@@ -73,15 +85,7 @@ export class TourExchanges {
   }
 
   glossary(base: GlossaryEntry[] | undefined): GlossaryEntry[] {
-    const byTerm = new Map<string, GlossaryEntry>();
-    for (const entries of [base ?? [], ...this.items.map((exchange) => exchange.glossary ?? [])]) {
-      for (const entry of entries) {
-        if (typeof entry?.term === 'string' && typeof entry.definition === 'string' && entry.term.trim() !== '') {
-          byTerm.set(entry.term.trim().toLowerCase(), { term: entry.term.trim(), definition: entry.definition });
-        }
-      }
-    }
-    return [...byTerm.values()];
+    return mergeGlossary(base, this.items);
   }
 
   saved(): SavedExchange[] {

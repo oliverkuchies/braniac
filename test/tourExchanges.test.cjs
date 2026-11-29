@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { TourExchanges } = require('../out/tourExchanges.js');
+const { TourExchanges } = require('../out/shared/tourExchanges.js');
 
 test('attaches an answer to the pending question', () => {
   const store = new TourExchanges(() => {});

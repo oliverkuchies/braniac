@@ -1,19 +1,8 @@
-import type { Complexity, GlossaryEntry, Tour } from './bridge';
+import { SECTION_KINDS } from './protocol';
+import type { Complexity, GlossaryEntry, SectionKind, Tour } from './protocol';
 
-export const SECTION_KINDS = [
-  'data',
-  'api',
-  'logic',
-  'ui',
-  'types',
-  'tests',
-  'tooling',
-  'config',
-  'docs',
-  'other',
-] as const;
-
-export type SectionKind = (typeof SECTION_KINDS)[number];
+export { SECTION_KINDS };
+export type { SectionKind };
 
 export const COMMANDS = {
   next: 'braniac.tour.next',

@@ -2,21 +2,23 @@ import * as vscode from 'vscode';
 import { BridgeWatcher } from './bridgeWatcher';
 import { ClaudePluginStatus } from './claudePlugin';
 import { TourHistory } from './history';
-import { COMMANDS, TOUR_ACTIVE_CONTEXT } from './model';
+import { COMMANDS, TOUR_ACTIVE_CONTEXT } from '../shared/model';
 import { offerOnboarding } from './onboarding';
 import { WindowPresence } from './presence';
 import { ProfileStore } from './profile';
 import { GuideView, pickPastTour } from './sidebar';
 import { Spotlight } from './spotlight';
+import { Telemetry } from './telemetry';
 import { TourController } from './tour';
 
 export function activate(context: vscode.ExtensionContext): void {
+  const telemetry = new Telemetry();
   const spotlight = new Spotlight();
   const history = new TourHistory();
-  const tour = new TourController(spotlight, () => history.refreshSoon());
+  const tour = new TourController(spotlight, telemetry, () => history.refreshSoon());
   const profiles = new ProfileStore();
   const plugin = new ClaudePluginStatus();
-  const guide = new GuideView(tour, history, context.extensionUri, profiles, plugin, context.globalState);
+  const guide = new GuideView(tour, history, context.extensionUri, profiles, plugin, telemetry, context.globalState);
   const watcher = new BridgeWatcher(
     (started) => void tour.start(started),
     (sessionId, answer) => void tour.showAnswer(sessionId, answer),
@@ -24,6 +26,7 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   context.subscriptions.push(
+    telemetry,
     new WindowPresence(),
     profiles,
     plugin,

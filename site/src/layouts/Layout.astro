@@ -1,0 +1,243 @@
+---
+import '../styles/global.css';
+import Nav from '../components/Nav.astro';
+import Footer from '../components/Footer.astro';
+import { site } from '../site';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const { title = site.title, description = site.description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#060810" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content="/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content="/og.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <noscript>
+      <style>
+        [data-reveal] {
+          opacity: 1 !important;
+          transform: none !important;
+        }
+      </style>
+    </noscript>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <Nav />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer />
+
+    <script>
+      const header = document.querySelector<HTMLElement>('.site-header');
+
+      const syncHeader = () => {
+        if (!header) return;
+        header.toggleAttribute('data-scrolled', window.scrollY > 12);
+      };
+
+      syncHeader();
+      window.addEventListener('scroll', syncHeader, { passive: true });
+
+      const navToggle = document.querySelector<HTMLButtonElement>('[data-nav-toggle]');
+
+      navToggle?.addEventListener('click', () => {
+        if (!header) return;
+        const open = header.toggleAttribute('data-open');
+        navToggle.setAttribute('aria-expanded', String(open));
+        navToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !header?.hasAttribute('data-open')) return;
+        header.removeAttribute('data-open');
+        navToggle?.setAttribute('aria-expanded', 'false');
+        navToggle?.setAttribute('aria-label', 'Open menu');
+        navToggle?.focus();
+      });
+
+      document.querySelectorAll<HTMLAnchorElement>('.nav-drawer a').forEach((link) => {
+        link.addEventListener('click', () => {
+          header?.removeAttribute('data-open');
+          navToggle?.setAttribute('aria-expanded', 'false');
+          navToggle?.setAttribute('aria-label', 'Open menu');
+        });
+      });
+
+      const navLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.nav-links a[href^="#"]'));
+      const drawerLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.nav-drawer a[href^="#"]'));
+
+      if (navLinks.length) {
+        const targets = navLinks
+          .map((link) => ({ link, section: document.querySelector<HTMLElement>(link.hash) }))
+          .filter((entry): entry is { link: HTMLAnchorElement; section: HTMLElement } => entry.section !== null);
+
+        const setActiveLink = (hash: string) => {
+          [...navLinks, ...drawerLinks].forEach((link) => {
+            if (hash && link.hash === hash) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+          });
+        };
+
+        let pendingHash: string | undefined;
+        let pendingTimer: number | undefined;
+
+        const releasePending = () => {
+          pendingHash = undefined;
+          if (pendingTimer) {
+            window.clearTimeout(pendingTimer);
+            pendingTimer = undefined;
+          }
+        };
+
+        const syncActiveLink = () => {
+          const offset = (header?.offsetHeight ?? 72) + 96;
+          const atBottom =
+            window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+
+          if (pendingHash) {
+            const pending = targets.find((target) => target.link.hash === pendingHash);
+            const isThere = !pending || pending.section.getBoundingClientRect().top <= offset;
+            if (!isThere && !atBottom) return;
+            releasePending();
+          }
+
+          let active: (typeof targets)[number] | undefined;
+          for (const target of targets) {
+            if (target.section.getBoundingClientRect().top <= offset) active = target;
+          }
+          if (atBottom) active = targets[targets.length - 1];
+          setActiveLink(active?.link.hash ?? '');
+        };
+
+        navLinks.forEach((link) => {
+          link.addEventListener('click', () => {
+            pendingHash = link.hash;
+            setActiveLink(link.hash);
+            if (pendingTimer) window.clearTimeout(pendingTimer);
+            pendingTimer = window.setTimeout(() => {
+              pendingTimer = undefined;
+              pendingHash = undefined;
+              syncActiveLink();
+            }, 1500);
+          });
+        });
+
+        syncActiveLink();
+        window.addEventListener('scroll', syncActiveLink, { passive: true });
+        window.addEventListener('resize', syncActiveLink);
+      }
+
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const revealItems = document.querySelectorAll<HTMLElement>('[data-reveal]');
+
+      if (reduceMotion || !('IntersectionObserver' in window)) {
+        revealItems.forEach((item) => item.classList.add('is-in'));
+      } else {
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (!entry.isIntersecting) return;
+              entry.target.classList.add('is-in');
+              observer.unobserve(entry.target);
+            });
+          },
+          { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
+        );
+
+        revealItems.forEach((item) => observer.observe(item));
+      }
+
+      const copyText = async (text: string) => {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch {
+          const area = document.createElement('textarea');
+          area.value = text;
+          area.setAttribute('readonly', '');
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          const copied = document.execCommand('copy');
+          area.remove();
+          return copied;
+        }
+      };
+
+      document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
+        const label = button.querySelector<HTMLElement>('[data-copy-label]');
+        const original = label?.textContent ?? 'Copy';
+
+        button.addEventListener('click', async () => {
+          const copied = await copyText(button.dataset.copy ?? '');
+          if (!copied) return;
+          button.setAttribute('data-copied', '');
+          if (label) label.textContent = 'Copied';
+          window.setTimeout(() => {
+            button.removeAttribute('data-copied');
+            if (label) label.textContent = original;
+          }, 1800);
+        });
+      });
+
+      document.querySelectorAll<HTMLElement>('[data-tabs]').forEach((group) => {
+        const tabs = Array.from(group.querySelectorAll<HTMLButtonElement>('[data-tab]'));
+        const panels = Array.from(group.querySelectorAll<HTMLElement>('[data-panel]'));
+
+        const select = (id: string) => {
+          tabs.forEach((tab) => {
+            const active = tab.dataset.tab === id;
+            tab.setAttribute('aria-selected', String(active));
+            tab.tabIndex = active ? 0 : -1;
+          });
+          panels.forEach((panel) => {
+            panel.hidden = panel.dataset.panel !== id;
+          });
+        };
+
+        tabs.forEach((tab, index) => {
+          tab.addEventListener('click', () => select(tab.dataset.tab ?? ''));
+
+          tab.addEventListener('keydown', (event) => {
+            let next: HTMLButtonElement | undefined;
+            if (event.key === 'ArrowRight') next = tabs[(index + 1) % tabs.length];
+            if (event.key === 'ArrowLeft') next = tabs[(index - 1 + tabs.length) % tabs.length];
+            if (!next) return;
+            event.preventDefault();
+            next.focus();
+            select(next.dataset.tab ?? '');
+          });
+        });
+      });
+    </script>
+  </body>
+</html>

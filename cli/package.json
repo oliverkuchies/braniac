@@ -1,0 +1,10 @@
+{
+  "name": "braniac-sidebar",
+  "version": "0.17.15",
+  "private": true,
+  "description": "Braniac Guide in a browser window beside the Claude Code CLI",
+  "license": "MIT",
+  "bin": {
+    "braniac-sidebar": "bin/braniac.cjs"
+  }
+}

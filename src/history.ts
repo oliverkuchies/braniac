@@ -12,44 +12,14 @@ import {
   sessionFile,
 } from './bridge';
 import { SESSIONS_ROOT } from './braniacPaths';
+import { shortTitle } from '../shared/historyTypes';
+import type { HistorySession, HistoryTour } from '../shared/historyTypes';
 
-export type HistoryTour = {
-  sessionId: string;
-  id: string;
-  title: string;
-  createdAt: number;
-  stepCount: number;
-  questionCount: number;
-  sections: string[];
-};
-
-export type HistorySession = {
-  key: string;
-  sessionId: string;
-  cwd?: string;
-  folder?: string;
-  isInProject: boolean;
-  title: string;
-  startedAt: number;
-  updatedAt: number;
-  tours: HistoryTour[];
-};
+export type { HistorySession, HistoryTour };
 
 type CachedTour = { mtime: number; tour: Tour | undefined };
 
 const REFRESH_DEBOUNCE_MS = 250;
-const MAX_TITLE_LENGTH = 90;
-
-const WRAPPER_TAG = /<[\\/]?(?:pasted_content|system-reminder|command-[\w-]+|local-command-[\w-]+)\b[^>]*>/g;
-
-export function cleanTitle(text: string): string {
-  return text.replace(WRAPPER_TAG, ' ').replace(/\s+/g, ' ').trim();
-}
-
-function shortTitle(text: string): string {
-  const line = cleanTitle(text);
-  return line.length > MAX_TITLE_LENGTH ? `${line.slice(0, MAX_TITLE_LENGTH - 1)}…` : line;
-}
 
 function isValidTour(value: Tour | undefined): value is Tour {
   return (

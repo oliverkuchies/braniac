@@ -1,0 +1,991 @@
+---
+import { Image } from 'astro:assets';
+import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon.astro';
+import GlossText from '../components/GlossText.astro';
+import Glossary from '../components/Glossary.astro';
+import { site } from '../site';
+import '../styles/home.css';
+
+import tourOverview from '../assets/screenshots/tour-overview.png';
+import underTheHood from '../assets/screenshots/under-the-hood.png';
+import tourComplexity from '../assets/screenshots/tour-complexity.png';
+import guideQuestions from '../assets/screenshots/guide-questions.png';
+import guideHistory from '../assets/screenshots/guide-history.png';
+import cliSidebar from '../assets/screenshots/cli-sidebar.png';
+
+const features = [
+  {
+    icon: 'layers',
+    accent: '#f472b6',
+    title: 'Sections, not a wall of text',
+    body: 'Types, logic, tests, tooling — grouped by the role the code plays and ordered foundations-first. The progress bar gives each section its own colour.',
+  },
+  {
+    icon: 'braces',
+    accent: '#38bdf8',
+    title: 'Under the hood, every step',
+    body: 'Up to three short lessons on the exact syntax the block uses, and what the simpler alternative would have cost. Teaching, not a syntax recital.',
+  },
+  {
+    icon: 'gauge',
+    accent: '#c084fc',
+    title: 'Big-O where it matters',
+    body: 'Loops, sorts and queries get a Time and Space callout, a note on what n actually is, and a cheaper alternative when one exists.',
+  },
+  {
+    icon: 'book',
+    accent: '#4ade80',
+    title: 'A glossary that does the work',
+    body: 'The first mention of a term gets a tooltip in every section. Hover [[jitter]] or [[exponential-backoff|exponential backoff]] right here to see it live. SQL keywords and functions come defined out of the box.',
+  },
+  {
+    icon: 'message',
+    accent: '#facc15',
+    title: 'Ask Claude from the guide',
+    body: 'Hit Alt+/ or the Ask button and the answer lands in the guide, anchored to the line you are reading. No tab-hopping, no copy-pasting code.',
+  },
+  {
+    icon: 'history',
+    accent: '#818cf8',
+    title: 'Every tour kept',
+    body: 'Past sessions for the open project, grouped by Claude session and folder. Replay any tour with its questions and answers intact.',
+  },
+] as const;
+
+const tabs = [
+  {
+    id: 'tour',
+    label: 'The tour',
+    heading: 'Your change, mapped before the details.',
+    body: 'Sections for types, logic and tests, a Mermaid diagram of how the pieces fit, and a step counter that never loses your place. Each step highlights the block in the editor (or shows it in the browser sidebar) and explains it in the Guide.',
+    chips: ['Mermaid diagrams', 'Section chips', 'Step counter'],
+  },
+  {
+    id: 'under-the-hood',
+    label: 'Under the hood',
+    heading: 'The lesson, not the textbook.',
+    body: 'Up to three teaching bullets on the techniques the block actually uses ([[generics]], [[satisfies]], [[await]] inside a try), with the simpler alternative and what it would have cost. Glossary terms get tooltips right in the text.',
+    chips: ['Teaching bullets', 'Alternatives', 'Glossary'],
+  },
+  {
+    id: 'complexity',
+    label: 'Complexity',
+    heading: 'The cost, called out where it counts.',
+    body: 'Algorithmic blocks get [[big-o|Big-O]] time and extra space, a note on what n is and what dominates, and a cheaper option where one exists. [[n-plus-1|N+1]] round trips included.',
+    chips: ['Time · Space', 'n explained', 'N+1 detection'],
+  },
+];
+
+const faqs = [
+  {
+    q: 'Does my code leave my machine?',
+    a: 'No. The plugin writes JSON into ~/.braniac, the player — the VS Code extension, the IntelliJ plugin or the CLI browser sidebar — reads it, and the only model involved is the Claude Code session you already have open. There is no Braniac account, server or telemetry.',
+  },
+  {
+    q: 'Do I need Claude Code to use it?',
+    a: 'For guided tours, yes — the Claude Code plugin is what reads the diff and writes the walkthrough. The VS Code extension, IntelliJ plugin or CLI browser sidebar is the player, so on its own it has nothing to show.',
+  },
+  {
+    q: 'Does it work in IntelliJ IDEA?',
+    a: 'Yes. The IntelliJ IDEA plugin plays the same Guide as the VS Code extension, in a tool window with line highlighting, Mermaid diagrams, history and Ask — all over the same ~/.braniac JSON bridge and the same Claude Code plugin. Find it in the JetBrains Marketplace.',
+  },
+  {
+    q: 'Can I use it without opening an editor?',
+    a: 'Yes. The CLI browser sidebar starts a small server on your machine and opens the Guide in your browser, so you can keep Claude Code in the terminal and the lesson beside it. It has the same tours, sections, diagrams, history and Ask box, and writes the files under ~/.braniac just like the editor players. It needs Node and a one-time build from the Braniac checkout.',
+  },
+  {
+    q: 'What does it cost?',
+    a: 'Braniac is free and MIT licensed. Automatic tours are real Claude Code turns, though, so they use your existing plan or API tokens. One tour is one turn.',
+  },
+  {
+    q: 'Can I turn off automatic tours?',
+    a: 'Yes. Set autoTour to false in /config, then run /braniac:tour whenever you want a walkthrough. You can also tour a specific file or line range by passing it to the command.',
+  },
+  {
+    q: 'Does it work with files Claude edited outside its tools?',
+    a: 'Yes, inside a watched git repository. The plugin snapshots the repo at the start and end of each turn, so changes made by scripts, formatters or git checkouts are picked up too. Files outside git and deleted files are not toured.',
+  },
+  {
+    q: 'Does it work on Windows?',
+    a: 'Partially. Paths assume a POSIX home directory, though there is some handling for USERPROFILE and drive letters. macOS and Linux are the well-tested paths today.',
+  },
+];
+
+const claudeCommands = site.install.claude;
+const cliCommands = site.install.cli;
+const vscodeCommand = site.install.vscode;
+---
+
+<Layout>
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <div class="hero-badge" data-reveal>
+            <span class="spark"><Icon name="spark" size={13} /></span>
+            <strong>For Claude Code + your editor or terminal</strong>
+            <span class="tag">Free</span>
+          </div>
+
+          <h1 data-reveal style="transition-delay: 60ms">
+            Claude writes the code. <span class="grad">You learn to code.</span>
+          </h1>
+
+          <p class="hero-lead" data-reveal style="transition-delay: 120ms">
+            Braniac turns each change Claude makes into a lesson in VS Code, IntelliJ IDEA or a
+            browser sidebar beside your terminal. Block by block, in plain English — with diagrams,
+            Big-O notes, glossary tooltips, and an Ask button that goes straight back to Claude.
+          </p>
+
+          <div class="hero-actions" data-reveal style="transition-delay: 180ms">
+            <a class="btn btn--primary" href="#install">
+              <Icon name="download" size={18} />
+              Install Braniac
+            </a>
+            <a class="btn btn--ghost" href="#install">
+              <Icon name="claude" size={18} strokeWidth={2.3} />
+              Install for Claude Code
+            </a>
+          </div>
+
+          <ul class="hero-meta" data-reveal style="transition-delay: 240ms">
+            <li><Icon name="check" size={14} /> Free &amp; MIT licensed</li>
+            <li><Icon name="check" size={14} /> Runs locally in ~/.braniac</li>
+            <li>
+              <a href={site.repo} target="_blank" rel="noopener" style="display: inline-flex; gap: 7px; align-items: center;">
+                <Icon name="github" size={14} /> Open source
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div class="hero-art" data-reveal style="transition-delay: 160ms">
+          <div class="frame">
+            <div class="frame-bar">
+              <span class="lights"><i></i><i></i><i></i></span>
+              <span class="frame-title">retry.ts — uploads-service</span>
+            </div>
+            <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the tour overview">
+              <Image
+                src={tourOverview}
+                alt="Braniac's Guide sidebar beside retry.ts in VS Code, showing step 1 of 6 with a Mermaid diagram, section chips and an Under the hood lesson."
+                widths={[720, 1080, 1440, 1920, 2400, 2880]}
+                sizes="(max-width: 1080px) 92vw, 600px"
+                format="webp"
+                quality={92}
+                loading="eager"
+                fetchpriority="high"
+              />
+              <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+            </button>
+          </div>
+
+          <div class="float-chip float-chip--complexity" aria-hidden="true">
+            <span class="chip-icon"><Icon name="gauge" size={15} /></span>
+            <span>
+              <small>COMPLEXITY</small>
+              Time O(n) · Space O(1)
+            </span>
+          </div>
+
+          <div class="float-chip float-chip--glossary">
+            <span class="chip-icon"><Icon name="book" size={15} /></span>
+            <span>
+              <small>GLOSSARY</small>
+              <Glossary term="jitter" /> spreads retries
+            </span>
+          </div>
+
+          <p class="hero-caption">
+            <span class="dot"></span>
+            A real tour of retry.ts — generated from the demo workspace.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section showcase" id="tour">
+    <div class="wrap">
+      <div class="section-head section-head--center" data-reveal>
+        <h2 class="h2 h2-wide">What a tour looks like.</h2>
+        <p class="lede">
+          The diff shows you what changed. Braniac teaches you why it matters, which line to look
+          at, and what you'd write yourself next time.
+        </p>
+      </div>
+
+      <div data-tabs>
+        <div class="tabs" role="tablist" aria-label="Tour screenshots">
+          {tabs.map((tab, index) => (
+            <button
+              class="tab"
+              type="button"
+              role="tab"
+              id={`tab-${tab.id}`}
+              data-tab={tab.id}
+              aria-controls={`panel-${tab.id}`}
+              aria-selected={index === 0 ? 'true' : 'false'}
+              tabindex={index === 0 ? 0 : -1}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="panel-tour" data-panel="tour" aria-labelledby="tab-tour">
+          <div class="frame showcase-frame">
+            <div class="frame-bar">
+              <span class="lights"><i></i><i></i><i></i></span>
+              <span class="frame-title">uploads-service — retry.ts</span>
+            </div>
+            <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the tour overview">
+              <Image
+                src={tourOverview}
+                alt="The full VS Code window during a Braniac tour: highlighted code on the right and the Guide sidebar with overview, diagram and section chips on the left."
+                widths={[960, 1440, 1920, 2400, 2880]}
+                sizes="(max-width: 1180px) 92vw, 1100px"
+                format="webp"
+                quality={90}
+                loading="lazy"
+              />
+              <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+            </button>
+          </div>
+          <div class="showcase-caption">
+            <div>
+              <h3>{tabs[0].heading}</h3>
+              <p><GlossText text={tabs[0].body} /></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="panel-under-the-hood" data-panel="under-the-hood" aria-labelledby="tab-under-the-hood" hidden>
+          <div class="frame showcase-frame">
+            <div class="frame-bar">
+              <span class="lights"><i></i><i></i><i></i></span>
+              <span class="frame-title">Guide — withRetry loops with backoff</span>
+            </div>
+            <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the under the hood lesson">
+              <Image
+                src={underTheHood}
+                alt="A Braniac step titled withRetry loops with backoff, with an Under the hood card teaching generics, await inside try, and exponential backoff."
+                widths={[960, 1280, 1920, 2400, 2880]}
+                sizes="(max-width: 1180px) 92vw, 1100px"
+                format="webp"
+                quality={92}
+                loading="lazy"
+              />
+              <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+            </button>
+          </div>
+          <div class="showcase-caption">
+            <div>
+              <h3>{tabs[1].heading}</h3>
+              <p><GlossText text={tabs[1].body} /></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="panel-complexity" data-panel="complexity" aria-labelledby="tab-complexity" hidden>
+          <div class="frame showcase-frame">
+            <div class="frame-bar">
+              <span class="lights"><i></i><i></i><i></i></span>
+              <span class="frame-title">Guide — complexity callout</span>
+            </div>
+            <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the complexity callout">
+              <Image
+                src={tourComplexity}
+                alt="A Braniac tour step with a purple Complexity callout showing Time O(n) and Space O(1) chips beside the explanation."
+                widths={[960, 1440, 1920, 2400, 2880]}
+                sizes="(max-width: 1180px) 92vw, 1100px"
+                format="webp"
+                quality={90}
+                loading="lazy"
+              />
+              <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+            </button>
+          </div>
+          <div class="showcase-caption">
+            <div>
+              <h3>{tabs[2].heading}</h3>
+              <p><GlossText text={tabs[2].body} /></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="features">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <h2 class="h2">What's inside the Guide.</h2>
+        <p class="lede">
+          Sections, lessons on the techniques, complexity notes, glossary tooltips, a history of
+          past tours and an Ask button that goes back to Claude.
+        </p>
+      </div>
+
+      <div class="bento">
+        {features.map((feature, index) => (
+          <article
+            class="card"
+            data-reveal
+            style={`--accent: ${feature.accent}; transition-delay: ${(index % 3) * 70}ms`}
+          >
+            <span class="card-icon"><Icon name={feature.icon} size={19} /></span>
+            <h3>{feature.title}</h3>
+            <p><GlossText text={feature.body} /></p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="split">
+        <div class="split-copy" data-reveal>
+          <h2 class="h2">Ask follow-ups.<br />Replay the past.</h2>
+          <p class="lede">
+            A tour is not a one-way lecture. Questions go back to the same Claude session and answers
+            land under the step you asked from. Every tour is kept, so the walkthrough you got three
+            weeks ago is still there when you come back to the code.
+          </p>
+          <ul class="checklist">
+            <li><Icon name="check" size={15} /> Ask with <kbd>Alt</kbd>+<kbd>/</kbd> — no prompt to rewrite</li>
+            <li><Icon name="check" size={15} /> Questions, answers and updates threaded per step</li>
+            <li><Icon name="check" size={15} /> Filter history to this project or all projects</li>
+          </ul>
+          <a class="btn btn--ghost btn--sm split-cta" href="#install">
+            <Icon name="download" size={16} />
+            Set it up
+          </a>
+        </div>
+
+        <div class="sidebar-stack" data-reveal style="transition-delay: 120ms">
+          <figure class="sidebar-shot">
+            <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the Q&A view">
+              <Image
+                src={guideQuestions}
+                alt="Guide sidebar showing questions and answers about jitter, 429 handling and await, each anchored to a line in retry.ts."
+                widths={[360, 560, 748]}
+                sizes="(max-width: 720px) 44vw, 250px"
+                format="webp"
+                quality={90}
+                loading="lazy"
+              />
+              <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+            </button>
+          </figure>
+          <figure class="sidebar-shot">
+            <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the tour history">
+              <Image
+                src={guideHistory}
+                alt="Guide home showing topics of interest and past sessions grouped by project, with tour counts and replay buttons."
+                widths={[360, 560, 748]}
+                sizes="(max-width: 720px) 44vw, 250px"
+                format="webp"
+                quality={90}
+                loading="lazy"
+              />
+              <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+            </button>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="cli">
+    <div class="wrap">
+      <div class="split">
+        <div class="split-copy" data-reveal>
+          <h2 class="h2">Use Braniac from the terminal.</h2>
+          <p class="lede">
+            Run Claude Code in the terminal and leave the editor closed. The CLI player starts a
+            local Guide server, opens a browser window next to your prompt, and follows the same
+            tours: sections, Mermaid diagrams, glossary tooltips, history and an Ask box.
+          </p>
+          <ul class="checklist">
+            <li><Icon name="check" size={15} /> Same tours and history as the editor players</li>
+            <li><Icon name="check" size={15} /> Ask from the browser, answer in Claude Code</li>
+            <li><Icon name="check" size={15} /> Local only: 127.0.0.1, no account, no upload</li>
+          </ul>
+          <a class="btn btn--ghost btn--sm split-cta" href="#install">
+            <Icon name="terminal" size={16} />
+            Set up the CLI sidebar
+          </a>
+        </div>
+
+        <div class="cli-stack" data-reveal style="transition-delay: 120ms">
+          <figure class="sidebar-shot cli-shot">
+            <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the CLI sidebar">
+              <Image
+                src={cliSidebar}
+                alt="The Braniac CLI sidebar in a browser beside a terminal: a Mermaid retry diagram, section chips, an Under the hood lesson, the highlighted code and an Ask Claude bar."
+                widths={[420, 620, 840]}
+                sizes="(max-width: 900px) 80vw, 400px"
+                format="webp"
+                quality={90}
+                loading="lazy"
+              />
+              <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+            </button>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <h2 class="h2">How Braniac works.</h2>
+        <p class="lede">
+          The Claude Code plugin notices what changed. The VS Code extension, the IntelliJ IDEA
+          plugin or the CLI browser sidebar plays the tour. They talk through JSON in
+          <code>~/.braniac</code> — no servers, no account, no upload.
+        </p>
+      </div>
+
+      <div class="steps">
+        <article class="step" data-reveal>
+          <div class="step-top">
+            <span class="step-num">01</span>
+            <span class="step-label">Claude Code</span>
+          </div>
+          <h3>Claude finishes a turn</h3>
+          <p>
+            The plugin snapshots the files that changed — including edits made by scripts,
+            formatters or a stray <code>git checkout</code> inside a watched repository.
+          </p>
+        </article>
+
+        <article class="step" data-reveal style="transition-delay: 80ms">
+          <div class="step-top">
+            <span class="step-num">02</span>
+            <span class="step-label">The plugin</span>
+          </div>
+          <h3>Braniac writes the tour</h3>
+          <p>
+            Claude loads the teaching voice and builds a sectioned, block-level walkthrough: what
+            changed, how it works, what to watch out for.
+          </p>
+        </article>
+
+        <article class="step" data-reveal style="transition-delay: 160ms">
+          <div class="step-top">
+            <span class="step-num">03</span>
+            <span class="step-label">VS Code / IntelliJ / CLI</span>
+          </div>
+          <h3>You get the lesson</h3>
+          <p>
+            The Guide opens and the block is highlighted in the editor (or shown in the browser
+            sidebar). Move with <kbd>⌥]</kbd> and <kbd>⌥[</kbd>, ask anything with <kbd>⌥/</kbd>.
+            In IntelliJ and the CLI sidebar, the same <kbd>Alt</kbd>+<kbd>]</kbd>,
+            <kbd>Alt</kbd>+<kbd>[</kbd> and <kbd>Alt</kbd>+<kbd>/</kbd> shortcuts do the same job.
+          </p>
+        </article>
+      </div>
+
+      <p class="steps-note">
+        Prefer to drive? Run <code>/braniac:tour</code> whenever you like, or switch automatic tours
+        off with <code>autoTour: false</code> in <code>/config</code>.
+      </p>
+    </div>
+  </section>
+
+  <section class="section" id="install">
+    <div class="wrap">
+      <div class="section-head section-head--center" data-reveal>
+        <h2 class="h2 h2-wide">Install Braniac</h2>
+        <p class="lede">
+          The Claude plugin builds the tours; the VS Code extension, the IntelliJ IDEA plugin or the
+          CLI browser sidebar plays them. Install the Claude plugin and one player. Requires Claude
+          Code with plugin support, plus VS Code 1.90+, IntelliJ IDEA 2025.3+ or Node for the CLI
+          sidebar — the editors are in their marketplaces, the sidebar runs from the repo.
+        </p>
+      </div>
+
+      <div class="install-grid">
+        <article
+          class="install-card install-card--player"
+          data-player-card
+          data-player="vscode"
+          data-reveal
+        >
+          <div class="player-switch">
+            <label class="player-switch-label" for="player-select">Platform</label>
+            <select id="player-select" class="player-select" data-player-select>
+              <option value="vscode">VS Code</option>
+              <option value="intellij">IntelliJ IDEA</option>
+              <option value="cli">Claude Code CLI</option>
+            </select>
+          </div>
+
+          <div class="player-panel" data-player-panel="vscode">
+            <div class="install-head">
+              <span class="install-logo"><Icon name="vscode" size={21} /></span>
+              <h3>VS Code extension</h3>
+              <span class="version">v{site.vscodeVersion}</span>
+            </div>
+            <p>
+              Highlights each block, renders the Guide sidebar, Mermaid diagrams, glossary tooltips
+              and the Ask command.
+            </p>
+
+            <div class="cmd">
+              <div class="cmd-head">
+                <span>Terminal</span>
+                <button
+                  class="copy-btn"
+                  type="button"
+                  data-copy={vscodeCommand}
+                  aria-label="Copy VS Code install command"
+                >
+                  <Icon name="copy" size={12} />
+                  <span data-copy-label>Copy</span>
+                </button>
+              </div>
+              <pre><code><span class="prompt">$</span> {vscodeCommand}</code></pre>
+            </div>
+
+            <div class="install-actions">
+              <a class="btn btn--primary btn--sm" href={site.vscodeDownload} download>
+                <Icon name="download" size={16} />
+                Download .vsix
+              </a>
+              <a class="btn btn--ghost btn--sm" href={site.vscodeMarketplace} target="_blank" rel="noopener">
+                <Icon name="vscode" size={16} />
+                VS Code Marketplace
+              </a>
+              <a class="btn btn--ghost btn--sm" href={site.releases} target="_blank" rel="noopener">
+                Release notes
+              </a>
+            </div>
+
+            <p class="install-note">
+              <Icon name="info" size={14} />
+              <span>
+                After installing, run &ldquo;Developer: Reload Window&rdquo; in VS Code.
+              </span>
+            </p>
+          </div>
+
+          <div class="player-panel" data-player-panel="intellij" hidden>
+            <div class="install-head">
+              <span class="install-logo"><Icon name="intellij" size={21} /></span>
+              <h3>IntelliJ IDEA plugin</h3>
+              <span class="version">v{site.intellijVersion}</span>
+            </div>
+            <p>
+              Plays the same Guide in an IntelliJ tool window: highlights each block, renders Mermaid
+              diagrams in a dialog, keeps past tours and relays Ask back to Claude.
+            </p>
+
+            <div class="install-actions">
+              <a
+                class="btn btn--primary btn--sm"
+                href={site.intellijMarketplace}
+                target="_blank"
+                rel="noopener"
+              >
+                <Icon name="intellij" size={16} />
+                Get it on JetBrains Marketplace
+              </a>
+              <a
+                class="btn btn--ghost btn--sm"
+                href={site.intellijSource}
+                target="_blank"
+                rel="noopener"
+              >
+                <Icon name="github" size={16} />
+                Build from source
+              </a>
+            </div>
+
+            <p class="install-note">
+              <Icon name="info" size={14} />
+              <span>
+                The Claude Code plugin is still required for tours. Building from source needs JDK 17
+                and Node.
+              </span>
+            </p>
+          </div>
+
+          <div class="player-panel" data-player-panel="cli" hidden>
+            <div class="install-head">
+              <span class="install-logo"><Icon name="terminal" size={21} /></span>
+              <h3>CLI browser sidebar</h3>
+              <span class="version">from source</span>
+            </div>
+            <p>
+              Runs the same Guide on a local server and opens it in a browser window beside your
+              terminal. Back/Next, the Ask box, Mermaid diagrams, history and topics all work without
+              an editor.
+            </p>
+
+            <div class="cmd">
+              <div class="cmd-head">
+                <span>Terminal</span>
+                <button
+                  class="copy-btn"
+                  type="button"
+                  data-copy={cliCommands.join('\n')}
+                  aria-label="Copy CLI sidebar install commands"
+                >
+                  <Icon name="copy" size={12} />
+                  <span data-copy-label>Copy</span>
+                </button>
+              </div>
+              <pre><code>{cliCommands.map((command) => (
+                <span class="cmd-line"><span class="prompt">$</span> {command}</span>
+              ))}</code></pre>
+            </div>
+
+            <div class="install-actions">
+              <button
+                class="btn btn--primary btn--sm"
+                type="button"
+                data-copy={cliCommands.join('\n')}
+                aria-label="Copy CLI sidebar install commands"
+              >
+                <Icon name="copy" size={16} />
+                <span data-copy-label>Copy install command</span>
+              </button>
+              <a
+                class="btn btn--ghost btn--sm"
+                href={site.cliSource}
+                target="_blank"
+                rel="noopener"
+              >
+                <Icon name="github" size={16} />
+                Browse the CLI source
+              </a>
+            </div>
+
+            <p class="install-note">
+              <Icon name="info" size={14} />
+              <span>
+                Opens a dark Guide at a local address and prints it. Use <code>--no-open</code> to
+                open it yourself, <code>--theme light</code> for a light window, or
+                <code>npm link ./cli</code> for a global <code>braniac-sidebar</code> command.
+              </span>
+            </p>
+          </div>
+        </article>
+
+        <article class="install-card install-card--claude" data-reveal style="transition-delay: 90ms">
+          <div class="install-head">
+            <span class="install-logo"><Icon name="claude" size={21} strokeWidth={2.2} /></span>
+            <h3>Claude Code plugin</h3>
+            <span class="version">v{site.pluginVersion}</span>
+          </div>
+          <p>
+            Tracks edited files after each Claude turn, writes the tour, and relays your sidebar
+            questions back to the session.
+          </p>
+
+          <div class="cmd">
+            <div class="cmd-head">
+              <span>Claude Code</span>
+              <button
+                class="copy-btn"
+                type="button"
+                data-copy={claudeCommands.join('\n')}
+                aria-label="Copy Claude Code install commands"
+              >
+                <Icon name="copy" size={12} />
+                <span data-copy-label>Copy</span>
+              </button>
+            </div>
+            <pre><code>{claudeCommands.map((command) => (
+              <span class="cmd-line"><span class="prompt">$</span> {command}</span>
+            ))}</code></pre>
+          </div>
+
+          <div class="install-actions">
+            <button
+              class="btn btn--primary btn--sm"
+              type="button"
+              data-copy={claudeCommands.join('\n')}
+              aria-label="Copy Claude Code install commands"
+            >
+              <Icon name="copy" size={16} />
+              <span data-copy-label>Copy install command</span>
+            </button>
+            <a
+              class="btn btn--ghost btn--sm"
+              href={`${site.repo}/tree/main/claude-plugin/braniac`}
+              target="_blank"
+              rel="noopener"
+            >
+              <Icon name="github" size={16} />
+              Browse the plugin
+            </a>
+          </div>
+
+          <p class="install-note">
+            <Icon name="info" size={14} />
+            <span>
+              Start a new session or run <code>{site.install.reload}</code>. Set <code>autoTour: false</code> in <code>/config</code> to tour on demand only.
+            </span>
+          </p>
+        </article>
+      </div>
+
+      <p class="steps-note" data-reveal>
+        Installing from a local clone? Use
+        <code>claude plugin marketplace add /path/to/braniac</code> instead.
+      </p>
+    </div>
+  </section>
+
+  <section class="section" id="faq">
+    <div class="wrap">
+      <div class="section-head section-head--center" data-reveal>
+        <h2 class="h2 h2-wide">Frequently asked questions</h2>
+      </div>
+
+      <div class="faq" data-reveal>
+        {faqs.map((faq) => (
+          <details>
+            <summary>{faq.q}</summary>
+            <div class="faq-a">{faq.a}</div>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 0">
+    <div class="wrap">
+      <div class="repo-band" data-reveal>
+        <div>
+          <h2>Open source and MIT licensed</h2>
+          <p>
+            MIT licensed, built in the open, and small enough to read in an afternoon. Issues, ideas
+            and pull requests are welcome.
+          </p>
+        </div>
+        <div class="repo-actions">
+          <a class="btn btn--primary" href={site.repo} target="_blank" rel="noopener">
+            <Icon name="star" size={17} />
+            Star on GitHub
+          </a>
+          <a class="btn btn--ghost" href={`${site.repo}#readme`} target="_blank" rel="noopener">
+            <Icon name="book" size={17} />
+            Browse the code
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const tip = document.createElement('div');
+    tip.className = 'gloss-tip';
+    tip.setAttribute('role', 'tooltip');
+    tip.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(tip);
+
+    const terms = Array.from(document.querySelectorAll<HTMLElement>('.gloss'));
+    let active: HTMLElement | null = null;
+    let hideTimer: number | undefined;
+
+    const show = (el: HTMLElement) => {
+      if (hideTimer) window.clearTimeout(hideTimer);
+
+      tip.replaceChildren();
+      const label = document.createElement('span');
+      label.className = 'gloss-tip-label';
+      label.textContent = 'Glossary';
+      const head = document.createElement('span');
+      head.className = 'gloss-tip-term';
+      head.textContent = el.dataset.term ?? '';
+      const body = document.createElement('p');
+      body.textContent = el.dataset.definition ?? '';
+      tip.append(label, head, body);
+
+      tip.classList.add('is-visible');
+      tip.setAttribute('aria-hidden', 'false');
+      position(el);
+      active = el;
+    };
+
+    const hide = () => {
+      tip.classList.remove('is-visible');
+      tip.setAttribute('aria-hidden', 'true');
+      active = null;
+    };
+
+    const scheduleHide = () => {
+      hideTimer = window.setTimeout(() => {
+        if (active) hide();
+      }, 80);
+    };
+
+    const position = (el: HTMLElement) => {
+      const rect = el.getBoundingClientRect();
+      const box = tip.getBoundingClientRect();
+      let left = rect.left + rect.width / 2 - box.width / 2;
+      left = Math.max(10, Math.min(left, window.innerWidth - box.width - 10));
+      let top = rect.top - box.height - 10;
+      if (top < 10) top = rect.bottom + 10;
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+    };
+
+    terms.forEach((el) => {
+      el.addEventListener('mouseenter', () => show(el));
+      el.addEventListener('mouseleave', scheduleHide);
+      el.addEventListener('focus', () => show(el));
+      el.addEventListener('blur', () => hide());
+      el.addEventListener('click', (event) => {
+        if (!window.matchMedia('(hover: none)').matches) return;
+        event.preventDefault();
+        if (active === el) hide();
+        else show(el);
+      });
+    });
+
+    document.addEventListener('click', (event) => {
+      if (active && !terms.includes(event.target as HTMLElement)) hide();
+    });
+
+    window.addEventListener('scroll', () => hide(), { passive: true });
+    window.addEventListener('resize', () => hide());
+  </script>
+
+  <script>
+    const zoomTriggers = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-zoom]'));
+
+    if (zoomTriggers.length) {
+      const lightbox = document.createElement('div');
+      lightbox.className = 'lightbox';
+      lightbox.setAttribute('role', 'dialog');
+      lightbox.setAttribute('aria-modal', 'true');
+      lightbox.setAttribute('aria-label', 'Screenshot preview');
+
+      const stage = document.createElement('div');
+      stage.className = 'lightbox-stage';
+
+      const zoomedImage = document.createElement('img');
+      zoomedImage.className = 'lightbox-img';
+      zoomedImage.alt = '';
+      zoomedImage.decoding = 'async';
+
+      const closeButton = document.createElement('button');
+      closeButton.type = 'button';
+      closeButton.className = 'lightbox-close';
+      closeButton.setAttribute('aria-label', 'Close preview');
+      closeButton.innerHTML =
+        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12"/><path d="m18 6-12 12"/></svg>';
+
+      const hint = document.createElement('p');
+      hint.className = 'lightbox-hint';
+      hint.textContent = 'Click or tap the image to zoom. Press Esc to close.';
+
+      stage.append(zoomedImage);
+      lightbox.append(stage, closeButton, hint);
+      document.body.append(lightbox);
+
+      let lastFocus: HTMLElement | null = null;
+
+      const largestSource = (source: HTMLImageElement) => {
+        const srcset = source.getAttribute('srcset');
+        if (!srcset) return source.currentSrc || source.src;
+        let best = source.currentSrc || source.src;
+        let bestWidth = 0;
+        for (const candidate of srcset.split(',')) {
+          const [url, descriptor] = candidate.trim().split(/\s+/);
+          if (!url || !descriptor || !descriptor.endsWith('w')) continue;
+          const width = Number.parseInt(descriptor, 10);
+          if (width >= bestWidth) {
+            bestWidth = width;
+            best = url;
+          }
+        }
+        return best;
+      };
+
+      const open = (trigger: HTMLButtonElement) => {
+        const source = trigger.querySelector('img');
+        if (!source) return;
+        lastFocus = trigger;
+        zoomedImage.src = largestSource(source);
+        zoomedImage.alt = source.alt;
+        lightbox.classList.remove('is-zoomed');
+        stage.scrollTop = 0;
+        stage.scrollLeft = 0;
+        lightbox.classList.add('is-open');
+        document.body.classList.add('is-locked');
+        requestAnimationFrame(() => closeButton.focus());
+      };
+
+      const close = () => {
+        lightbox.classList.remove('is-open');
+        lightbox.classList.remove('is-zoomed');
+        document.body.classList.remove('is-locked');
+        lastFocus?.focus();
+      };
+
+      const setZoomed = (zoomed: boolean) => {
+        lightbox.classList.toggle('is-zoomed', zoomed);
+        if (!zoomed) {
+          stage.scrollTop = 0;
+          stage.scrollLeft = 0;
+        }
+      };
+
+      zoomTriggers.forEach((trigger) => {
+        trigger.addEventListener('click', () => open(trigger));
+      });
+
+      closeButton.addEventListener('click', close);
+      zoomedImage.addEventListener('click', () => {
+        setZoomed(!lightbox.classList.contains('is-zoomed'));
+      });
+
+      lightbox.addEventListener('click', (event) => {
+        if (event.target === lightbox || event.target === stage) close();
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (!lightbox.classList.contains('is-open')) return;
+
+        if (event.key === 'Escape') {
+          close();
+          return;
+        }
+
+        if (event.key === 'Tab') {
+          event.preventDefault();
+          closeButton.focus();
+        }
+      });
+    }
+  </script>
+
+  <script>
+    const playerSelect = document.querySelector<HTMLSelectElement>('[data-player-select]');
+
+    if (playerSelect) {
+      const playerCard = document.querySelector<HTMLElement>('[data-player-card]');
+      const panels = Array.from(document.querySelectorAll<HTMLElement>('[data-player-panel]'));
+
+      const applyPlayer = (value: string) => {
+        panels.forEach((panel) => {
+          panel.hidden = panel.dataset.playerPanel !== value;
+        });
+        if (playerCard) playerCard.dataset.player = value;
+      };
+
+      applyPlayer(playerSelect.value);
+      playerSelect.addEventListener('change', () => applyPlayer(playerSelect.value));
+    }
+  </script>
+</Layout>

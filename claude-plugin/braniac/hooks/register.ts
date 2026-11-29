@@ -73,7 +73,117 @@ const WINDOW_FRESH_MS = 90_000
 const GIT_TIMEOUT_MS = 10_000
 const MAX_SNAPSHOT_FILES_PER_REPO = 2000
 
-type VsCodeWindow = { folders: string[]; at: number }
+type Editor = 'vscode' | 'intellij' | 'cli' | 'other'
+
+const EDITORS: Editor[] = ['vscode', 'intellij', 'cli', 'other']
+const EDITOR_KEY = `${PLUGIN}:editor`
+const SETUP_OFFERED_KEY = `${PLUGIN}:setup-offered`
+const SETUP_COMMAND = '/braniac:setup'
+
+const SETUP_INSTRUCTIONS: Record<Editor, string> = {
+  vscode: [
+    '1. Install the Braniac extension from the VS Code Marketplace (search for "Braniac") or, from a release, run `code --install-extension braniac.vsix`.',
+    '2. Open this project in VS Code. If you just installed the extension, run "Developer: Reload Window".',
+    '3. Open Braniac in the activity bar. The Guide shows each tour; run `/braniac:tour` after the next code change.',
+  ].join('\n'),
+  intellij: [
+    '1. In IntelliJ IDEA, open Settings > Plugins > Marketplace, search for "Braniac", install it and restart the IDE.',
+    '2. Open this project and choose View > Tool Windows > Braniac (the Guide tool window).',
+    '3. Run `/braniac:tour` after the next code change.',
+  ].join('\n'),
+  cli: [
+    '1. From your Braniac checkout, run `npm install` once, then `npm run cli -- <project-folder>` (the folder defaults to the current directory). It starts a local Guide server and opens the sidebar in your browser.',
+    '2. Keep that browser window beside the Claude Code terminal. Tours appear automatically; it has Back/Next and an Ask box, and Alt+] / Alt+[ / Alt+/ work there.',
+    '3. Run `/braniac:tour` after the next code change. `npm link ./cli` in the checkout makes `braniac-sidebar` available everywhere.',
+  ].join('\n'),
+  other: [
+    'Braniac tours are written by this Claude Code plugin and played by the VS Code extension, the IntelliJ IDEA plugin or the CLI browser sidebar.',
+    '1. Install the Braniac extension for VS Code, the Braniac plugin for IntelliJ IDEA, or run `npm run cli` from a Braniac checkout for the browser sidebar.',
+    '2. Open this project in that player.',
+    '3. Run `/braniac:tour` after the next code change. Without a player, tours are written under `~/.braniac/sessions` but nothing shows them.',
+  ].join('\n'),
+}
+
+function editorName(editor: Editor): string {
+  return editor === 'vscode'
+    ? 'VS Code'
+    : editor === 'intellij'
+      ? 'IntelliJ IDEA'
+      : editor === 'cli'
+        ? 'Claude Code CLI'
+        : 'another editor'
+}
+
+function playerName(editor: Editor | undefined): string {
+  return editor === 'intellij'
+    ? 'IntelliJ IDEA'
+    : editor === 'vscode'
+      ? 'VS Code'
+      : editor === 'cli'
+        ? 'Braniac sidebar'
+        : 'Braniac'
+}
+
+function playerHint(editor: Editor | undefined): string {
+  if (editor === 'intellij') {
+    return 'Install the Braniac plugin from the JetBrains Marketplace, then open this project in IntelliJ IDEA.'
+  }
+  if (editor === 'cli') {
+    return 'Start the Braniac browser sidebar beside your terminal: run `npm run cli -- <project-folder>` from a Braniac checkout.'
+  }
+  if (editor === 'other') {
+    return 'Install a Braniac player for VS Code or IntelliJ IDEA, or start the CLI browser sidebar from a Braniac checkout.'
+  }
+  if (editor === 'vscode') {
+    return 'Install the Braniac extension, then open this project in VS Code.'
+  }
+  return 'Open this project in VS Code with the Braniac extension, IntelliJ IDEA with the Braniac plugin, or start the CLI browser sidebar beside your terminal.'
+}
+
+function setupText(editor: Editor | undefined): string {
+  if (!editor) {
+    return [
+      'No editor is saved yet.',
+      '',
+      'Braniac tours need a player: the VS Code extension, the IntelliJ IDEA plugin or the CLI browser sidebar. Ask the user which one they use, then call this tool with `editor`.',
+    ].join('\n')
+  }
+  return [`Saved editor: ${editorName(editor)}.`, '', SETUP_INSTRUCTIONS[editor]].join('\n')
+}
+
+async function readEditor($: EngineInterface): Promise<Editor | undefined> {
+  try {
+    const value = await $.store.get(EDITOR_KEY)
+    return EDITORS.find((editor) => editor === value)
+  } catch {
+    return undefined
+  }
+}
+
+async function saveEditor($: EngineInterface, editor: Editor): Promise<boolean> {
+  try {
+    await $.store.set(EDITOR_KEY, editor)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function offerSetup($: EngineInterface): Promise<void> {
+  if (await readEditor($)) {
+    return
+  }
+  if ((await $.store.get(SETUP_OFFERED_KEY).catch(() => undefined)) === true) {
+    return
+  }
+  await $.store.set(SETUP_OFFERED_KEY, true).catch(() => undefined)
+  await $.prompt.suggest({ text: SETUP_COMMAND }).catch(() => undefined)
+  $.ui.toast(`Braniac: which editor do you use? Press Tab then Enter, or run ${SETUP_COMMAND}, for setup steps.`, {
+    timeoutMs: 10_000,
+  })
+}
+
+type EditorWindow = { folders: string[]; at: number }
 
 type SessionMeta = {
   sessionId: string
@@ -150,7 +260,7 @@ async function readProfile($: EngineInterface): Promise<LearnerProfile | undefin
 }
 
 const NO_INTERESTS =
-  'No topics of interest set: teach at mid-level, choosing what to teach from the code alone. The developer can pick topics with "Braniac: Edit Topics of Interest" in VS Code.'
+  'No topics of interest set: teach at mid-level, choosing what to teach from the code alone. The developer can pick topics with "Braniac: Edit Topics of Interest" in the Braniac sidebar or tool window.'
 
 function interestsText(profile: LearnerProfile | undefined): string {
   if (!profile) {
@@ -395,7 +505,7 @@ const isInside = (file: string, folder: string) => {
   return file.startsWith(base)
 }
 
-async function filesOpenInVsCode($: EngineInterface, files: string[]): Promise<string[]> {
+async function filesOpenInPlayer($: EngineInterface, files: string[]): Promise<string[]> {
   const dir = `${await braniacHome($)}/windows`
   let entries: { name: string }[]
   try {
@@ -404,9 +514,9 @@ async function filesOpenInVsCode($: EngineInterface, files: string[]): Promise<s
     return []
   }
   const now = await $.clock.now()
-  const windows: VsCodeWindow[] = []
+  const windows: EditorWindow[] = []
   for (const entry of entries) {
-    const window = await readJson<VsCodeWindow>($, `${dir}/${entry.name}`)
+    const window = await readJson<EditorWindow>($, `${dir}/${entry.name}`)
     if (window && now - window.at < WINDOW_FRESH_MS) {
       windows.push(window)
     }
@@ -431,7 +541,7 @@ async function freshWindowFolders($: EngineInterface): Promise<string[]> {
   const now = await $.clock.now()
   const folders: string[] = []
   for (const entry of entries) {
-    const window = await readJson<VsCodeWindow>($, `${dir}/${entry.name}`)
+    const window = await readJson<EditorWindow>($, `${dir}/${entry.name}`)
     if (window && now - window.at < WINDOW_FRESH_MS) {
       folders.push(...window.folders)
     }
@@ -521,11 +631,12 @@ async function startAutoTour($: EngineInterface): Promise<void> {
   if (existing.length === 0) {
     return
   }
-  const visible = await filesOpenInVsCode($, existing)
+  const visible = await filesOpenInPlayer($, existing)
   if (visible.length === 0) {
     const names = existing.map((file) => file.split('/').pop()).slice(0, 3).join(', ')
+    const editor = await readEditor($)
     $.ui.toast(
-      `Braniac skipped the tour: no VS Code window running Braniac 0.7+ has ${names} open. Open the project in VS Code (or reload its window) and ask for /braniac:tour.`,
+      `Braniac skipped the tour: no ${playerName(editor)} window has ${names} open. ${playerHint(editor)} Run ${SETUP_COMMAND} for the steps, or /braniac:tour to try again.`,
       { timeoutMs: 10_000 },
     )
     return
@@ -539,7 +650,7 @@ async function startAutoTour($: EngineInterface): Promise<void> {
 const START_TOUR_TOOL = {
   name: 'start_tour',
   description:
-    'Play a guided code tour in VS Code: the Braniac VS Code extension opens each file, highlights each step\'s block of code and shows the explanation, the code and navigation in the Braniac sidebar. Steps are grouped into sections by what the code does and play in the order given. Returns whether a VS Code window picked the tour up.',
+    'Play a guided code tour in the Braniac player (the VS Code extension, the IntelliJ IDEA plugin or the CLI browser sidebar): it opens each file, highlights each step\'s block of code and shows the explanation, the code and navigation in the Braniac sidebar or tool window. Steps are grouped into sections by what the code does and play in the order given. Returns whether a player picked the tour up.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -561,7 +672,7 @@ const START_TOUR_TOOL = {
 const SAY_TOOL = {
   name: 'say',
   description:
-    'Show a message (an answer to a question, a clarification) in the Braniac sidebar in VS Code, and highlight the code it is about. Anchored at file and line range, or at the step the user is on when left out.',
+    'Show a message (an answer to a question, a clarification) in the Braniac sidebar or tool window, and highlight the code it is about. Anchored at file and line range, or at the step the user is on when left out.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -587,8 +698,25 @@ const LEARNER_PROFILE_TOOL = {
 const TOUR_POSITION_TOOL = {
   name: 'tour_position',
   description:
-    'Which step of the code tour the user is looking at in VS Code right now: the file, line, code and explanation. Use it when the user asks about "this line" in the terminal.',
+    'Which step of the code tour the user is looking at in the Braniac player right now: the file, line, code and explanation. Use it when the user asks about "this line" in the terminal.',
   inputSchema: { type: 'object', properties: {} },
+  isDeferred: false,
+}
+
+const SETUP_TOOL = {
+  name: 'setup',
+  description:
+    'Save which editor the user uses for Braniac tours and return the setup steps for it. Call it from the /braniac:setup skill after the user picks VS Code, IntelliJ IDEA, the Claude Code CLI or another editor; call it without editor to read the saved choice and its steps.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      editor: {
+        type: 'string',
+        enum: [...EDITORS],
+        description: 'The editor the user picked. Leave out to read the saved choice.',
+      },
+    },
+  },
   isDeferred: false,
 }
 
@@ -598,6 +726,7 @@ async function registerTools($: EngineInterface): Promise<void> {
     $.tool.register(SAY_TOOL),
     $.tool.register(LEARNER_PROFILE_TOOL),
     $.tool.register(TOUR_POSITION_TOOL),
+    $.tool.register(SETUP_TOOL),
   ])
 }
 
@@ -637,6 +766,7 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     await registerTools($)
+    await offerSetup($).catch(() => undefined)
 
     lastQuestionId = (await readJson<Question>($, `${await sessionDir($)}/question.json`))?.id
     $.clock.every(POLL_MS, () => {
@@ -648,6 +778,7 @@ export const register: Register = (on, options) => {
 
   on('tool.run', { tool: 'mcp__braniac__start_tour' }, async ($, e, next) => {
     const input = e as unknown as Record<string, unknown>
+    const editor = await readEditor($)
     const parsed = toSections(input, await $.session.cwd())
     if (typeof parsed === 'string') {
       return { deny: parsed }
@@ -678,13 +809,13 @@ export const register: Register = (on, options) => {
       const position = await readJson<Position>($, `${dir}/position.json`)
       if (position?.tourId === id) {
         return {
-          result: `The tour "${title}" (${sections ? `${sections.length} sections, ` : ''}${steps.length} steps) is playing in VS Code. The user moves through it with the CodeLens buttons above the highlighted line, or Alt+] / Alt+[ (Option on macOS), and asks questions with Alt+/ or here in the terminal.`,
+          result: `The tour "${title}" (${sections ? `${sections.length} sections, ` : ''}${steps.length} steps) is playing in ${editor ? playerName(editor) : 'the Braniac player'}. The user moves through it with the Back/Next buttons in the player (or its CodeLens, in an editor), Alt+] / Alt+[ (Option on macOS), and asks questions from the Ask box (Alt+/) or here in the terminal.`,
         }
       }
     }
 
     return {
-      result: `The tour was written to ${dir}/tour.json, but no VS Code window picked it up within ${(PICKUP_TRIES * PICKUP_WAIT_MS) / 1000}s. Tell the user to make sure the Braniac VS Code extension is installed and VS Code has this project open; it plays the tour as soon as it starts, if that is within 10 minutes.`,
+      result: `The tour was written to ${dir}/tour.json, but no ${editor ? playerName(editor) : 'Braniac'} window picked it up within ${(PICKUP_TRIES * PICKUP_WAIT_MS) / 1000}s. Tell the user to make sure the Braniac player is installed and the project is open in that player. ${playerHint(editor)} Run ${SETUP_COMMAND} for the steps; it plays the tour as soon as it starts, if that is within 10 minutes.`,
     }
   }).catch(failed)
 
@@ -710,18 +841,34 @@ export const register: Register = (on, options) => {
       JSON.stringify({ id: `answer-${at}`, text, file, line, endLine, glossary: toGlossary(input.glossary), at }),
     )
 
-    return { result: `Shown in VS Code${file ? ` at ${file}:${lineSpan(line ?? 1, endLine)}` : ''}.` }
+    const editor = await readEditor($)
+    return {
+      result: `Shown in ${editor ? playerName(editor) : 'the Braniac player'}${file ? ` at ${file}:${lineSpan(line ?? 1, endLine)}` : ''}.`,
+    }
   }).catch(failed)
 
   on('tool.run', { tool: 'mcp__braniac__learner_profile' }, async $ => ({
     result: interestsText(await readProfile($).catch(() => undefined)),
   })).catch(failed)
 
+  on('tool.run', { tool: 'mcp__braniac__setup' }, async ($, e) => {
+    const input = e as unknown as Record<string, unknown>
+    const requested = str(input.editor)
+    const editor = requested === undefined ? undefined : EDITORS.find((known) => known === requested)
+    if (requested !== undefined && editor === undefined) {
+      return { deny: 'editor must be "vscode", "intellij", "cli" or "other"' }
+    }
+    if (editor !== undefined && !(await saveEditor($, editor))) {
+      return { deny: 'Braniac could not save the editor choice.' }
+    }
+    return { result: setupText(editor ?? (await readEditor($))) }
+  }).catch(() => ({ deny: 'Braniac could not save the editor choice.' }))
+
   on('tool.run', { tool: 'mcp__braniac__tour_position' }, async $ => {
     const dir = await sessionDir($)
     const position = await readJson<Position>($, `${dir}/position.json`)
     if (!position || position.ended || position.step === undefined) {
-      return { result: 'No tour is running in VS Code.' }
+      return { result: 'No tour is running in the Braniac player.' }
     }
     const tour = await readJson<{ id: string; steps: Step[]; sections?: Section[] }>($, `${dir}/tour.json`)
     const step = tour?.id === position.tourId ? tour.steps[position.step - 1] : undefined

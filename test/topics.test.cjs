@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { LEVELS, TOPICS, levelLabel, toProfile } = require('../out/topics.js');
+const { LEVELS, TOPICS, levelLabel, toProfile } = require('../out/shared/topics.js');
 
 test('normalises goals into the canonical topic order', () => {
   const profile = toProfile({ level: 'mid', goals: ['async', 'types'], updatedAt: 1 });

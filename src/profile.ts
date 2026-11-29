@@ -2,10 +2,10 @@ import * as fs from 'fs/promises';
 import * as vscode from 'vscode';
 import { readJson, writeJson } from './bridge';
 import { PROFILE_FILE } from './braniacPaths';
-import { Profile, toProfile } from './topics';
+import { Profile, toProfile } from '../shared/topics';
 
-export { LEVELS, MAX_FOCUS_LENGTH, TOPICS, levelLabel, toProfile } from './topics';
-export type { Goal, Level, Profile, TopicId } from './topics';
+export { LEVELS, MAX_FOCUS_LENGTH, TOPICS, levelLabel, toProfile } from '../shared/topics';
+export type { Goal, Level, Profile, TopicId } from '../shared/topics';
 
 const POLL_MS = 2000;
 
