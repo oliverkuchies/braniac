@@ -510,6 +510,13 @@ export async function renderState(
         <div class="eyebrow">${tour.isReplay ? `<span class="badge">Replay · ${escapeHtml(formatWhen(tour.createdAt))}</span> ` : ''}${isFirst ? counter : `${counter} · ${escapeHtml(tour.title)}`}</div>
         ${renderProgress(tour.sections, tour.index, tour.total)}
       </header>`);
+    const queued = state.queued ?? [];
+    if (queued.length > 0) {
+      const titles = queued.map((queuedTour) => escapeHtml(queuedTour.title)).join(', ');
+      parts.push(
+        `<div class="queue-notice">${icon('play')}<span>${plural(queued.length, 'tour')} queued — ${titles} will play next.</span></div>`,
+      );
+    }
     if (tour.current) {
       parts.push(await renderStep(md, tour.current, tour.index, tour.total, tour.question, intro, tour.sections));
     } else if (intro) {

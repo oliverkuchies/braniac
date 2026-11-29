@@ -31,6 +31,12 @@ export type Exchange = {
   glossary?: GlossaryEntry[];
 };
 
+export type QueuedTour = {
+  id: string;
+  sessionId: string;
+  title: string;
+};
+
 export type CurrentStep = {
   title: string;
   where: string;
@@ -104,6 +110,7 @@ export type GuideState = {
   glossary: GlossaryEntry[];
   askContext?: string;
   canAsk: boolean;
+  queued?: QueuedTour[];
 };
 
 export function bigO(complexity: Complexity | undefined): string {

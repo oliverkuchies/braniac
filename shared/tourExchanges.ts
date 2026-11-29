@@ -6,6 +6,21 @@ const MAX_EXCHANGES = 20;
 
 type Anchors = { file?: string; line?: number; endLine?: number };
 
+export type Attached = {
+  exchange: Exchange;
+  sessionId: string;
+  tourId: string;
+};
+
+function tourKey(sessionId: string, tourId: string): string {
+  return `${sessionId}\u0000${tourId}`;
+}
+
+function splitKey(key: string): { sessionId: string; tourId: string } {
+  const [sessionId = '', tourId = ''] = key.split('\u0000');
+  return { sessionId, tourId };
+}
+
 export function mergeGlossary(base: GlossaryEntry[] | undefined, exchanges: Exchange[]): GlossaryEntry[] {
   const byTerm = new Map<string, GlossaryEntry>();
   for (const entries of [base ?? [], ...exchanges.map((exchange) => exchange.glossary ?? [])]) {
@@ -19,23 +34,63 @@ export function mergeGlossary(base: GlossaryEntry[] | undefined, exchanges: Exch
 }
 
 export class TourExchanges {
-  private items: Exchange[] = [];
+  private readonly buffers = new Map<string, Exchange[]>();
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly latestBySession = new Map<string, string>();
+  private currentKey = '';
 
   constructor(private readonly onChange: () => void) {}
 
   get all(): Exchange[] {
-    return this.items;
+    return this.buffer(this.currentKey);
+  }
+
+  select(sessionId: string, tourId: string): void {
+    const key = tourKey(sessionId, tourId);
+    this.currentKey = key;
+    this.latestBySession.set(sessionId, key);
+  }
+
+  remember(sessionId: string, tourId: string): void {
+    this.latestBySession.set(sessionId, tourKey(sessionId, tourId));
   }
 
   replace(exchanges: Exchange[]): void {
     this.clearTimers();
-    this.items = exchanges.slice(-MAX_EXCHANGES);
-    for (const exchange of this.items) {
+    const items = this.buffer(this.currentKey);
+    items.length = 0;
+    items.push(...exchanges.slice(-MAX_EXCHANGES));
+    for (const exchange of items) {
       if (exchange.isPending) {
         this.scheduleTimeout(exchange);
       }
     }
+  }
+
+  add(exchange: Exchange): void {
+    const items = this.buffer(this.currentKey);
+    this.dropOldest(items, 1);
+    items.push(exchange);
+    this.scheduleTimeout(exchange);
+  }
+
+  answer(answer: Answer, anchors: Anchors, sessionId?: string): Attached {
+    if (sessionId === undefined) {
+      return this.attachTo(this.currentKey, answer, anchors);
+    }
+    return this.attachTo(this.keyForSession(sessionId), answer, anchors);
+  }
+
+  glossary(base: GlossaryEntry[] | undefined): GlossaryEntry[] {
+    return mergeGlossary(base, this.buffer(this.currentKey));
+  }
+
+  saved(): SavedExchange[] {
+    return this.savedFrom(this.buffer(this.currentKey));
+  }
+
+  savedFor(sessionId: string, tourId: string): SavedExchange[] {
+    return this.savedFrom(this.buffer(tourKey(sessionId, tourId)));
   }
 
   clearTimers(): void {
@@ -45,51 +100,71 @@ export class TourExchanges {
     this.timers.clear();
   }
 
-  add(exchange: Exchange): void {
-    this.dropOldest(1);
-    this.items.push(exchange);
-    this.scheduleTimeout(exchange);
+  dispose(): void {
+    this.clearTimers();
   }
 
-  answer(answer: Answer, anchors: Anchors): Exchange {
-    const pending = [...this.items].reverse().find((exchange) => exchange.isPending);
-    const file = answer.file ?? pending?.file ?? anchors.file;
-    const line = answer.line ?? pending?.line ?? anchors.line;
-    const endLine = answer.line !== undefined ? answer.endLine : (pending?.endLine ?? anchors.endLine);
-
+  private attachTo(key: string, answer: Answer, anchors: Anchors): Attached {
+    const items = this.buffer(key);
+    const pending = [...items].reverse().find((exchange) => exchange.isPending);
     if (pending) {
       pending.answer = answer.text;
       pending.isPending = false;
       pending.isStale = false;
-      pending.file = file;
-      pending.line = line;
-      pending.endLine = endLine;
+      pending.file = answer.file ?? pending.file ?? anchors.file;
+      pending.line = answer.line ?? pending.line ?? anchors.line;
+      pending.endLine = answer.line !== undefined ? answer.endLine : (pending.endLine ?? anchors.endLine);
       pending.glossary = answer.glossary;
       this.clearTimer(pending.id);
-      return pending;
+      const { sessionId, tourId } = splitKey(key);
+      return { exchange: pending, sessionId, tourId };
     }
 
-    this.dropOldest(1);
+    this.dropOldest(items, 1);
     const exchange: Exchange = {
       id: answer.id,
       answer: answer.text,
-      file,
-      line,
-      endLine,
+      file: answer.file ?? anchors.file,
+      line: answer.line ?? anchors.line,
+      endLine: answer.line !== undefined ? answer.endLine : anchors.endLine,
       isPending: false,
       isStale: false,
       glossary: answer.glossary,
     };
-    this.items.push(exchange);
-    return exchange;
+    items.push(exchange);
+    const { sessionId, tourId } = splitKey(key);
+    return { exchange, sessionId, tourId };
   }
 
-  glossary(base: GlossaryEntry[] | undefined): GlossaryEntry[] {
-    return mergeGlossary(base, this.items);
+  private keyForSession(sessionId: string): string {
+    const prefix = `${sessionId}\u0000`;
+    let candidate: string | undefined;
+    for (const [key, items] of this.buffers) {
+      if (key.startsWith(prefix) && items.some((exchange) => exchange.isPending)) {
+        candidate = key;
+      }
+    }
+    if (candidate !== undefined) {
+      return candidate;
+    }
+    const latest = this.latestBySession.get(sessionId);
+    if (latest !== undefined) {
+      return latest;
+    }
+    return tourKey(sessionId, '');
   }
 
-  saved(): SavedExchange[] {
-    return this.items.map((exchange) => ({
+  private buffer(key: string): Exchange[] {
+    let items = this.buffers.get(key);
+    if (!items) {
+      items = [];
+      this.buffers.set(key, items);
+    }
+    return items;
+  }
+
+  private savedFrom(items: Exchange[]): SavedExchange[] {
+    return items.map((exchange) => ({
       id: exchange.id,
       question: exchange.question,
       answer: exchange.answer,
@@ -100,13 +175,9 @@ export class TourExchanges {
     }));
   }
 
-  dispose(): void {
-    this.clearTimers();
-  }
-
-  private dropOldest(count: number): void {
-    while (this.items.length + count > MAX_EXCHANGES) {
-      const removed = this.items.shift();
+  private dropOldest(items: Exchange[], count: number): void {
+    while (items.length + count > MAX_EXCHANGES) {
+      const removed = items.shift();
       if (removed) {
         this.clearTimer(removed.id);
       }
