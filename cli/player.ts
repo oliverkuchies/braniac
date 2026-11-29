@@ -29,6 +29,7 @@ export class Player {
   private index = 0;
   private isReplay = false;
   private sessionId: string | undefined;
+  private readonly queue: Tour[] = [];
   private current: CurrentStep | undefined;
   private focus: Focus | undefined;
   private readonly exchanges = new TourExchanges(() => this.changed());
@@ -91,6 +92,7 @@ export class Player {
       history: this.history.sessions,
       historyScope: this.historyScope,
       plugin: this.plugin,
+      queued: this.queue.map((queued) => ({ id: queued.id, sessionId: queued.sessionId, title: queued.title })),
     };
   }
 
@@ -163,6 +165,10 @@ export class Player {
     if (tour) {
       await this.writePosition({ tourId: tour.id, ended: true, updatedAt: Date.now() });
       this.log(`Tour ended · ${tour.title}`);
+    }
+    const next = this.queue.shift();
+    if (next) {
+      await this.startTour(next, [], false, true);
     }
     this.changed();
   }
@@ -307,25 +313,40 @@ export class Player {
     isReplay = false,
     force = false,
   ): Promise<void> {
-    if (tour.steps.length === 0 || (!force && tour.id === this.tour?.id)) {
+    if (tour.steps.length === 0) {
+      return;
+    }
+    if (this.tour && !force) {
+      if (tour.id === this.tour.id || this.queue.some((queued) => queued.id === tour.id)) {
+        return;
+      }
+      this.queue.push(tour);
+      this.queue.sort((a, b) => a.createdAt - b.createdAt);
+      this.exchanges.remember(tour.sessionId, tour.id);
+      this.changed();
       return;
     }
     this.tour = tour;
     this.sessionId = tour.sessionId;
     this.isReplay = isReplay;
     this.index = 0;
+    this.exchanges.select(tour.sessionId, tour.id);
     this.exchanges.replace(exchanges);
     await this.goTo(0);
   }
 
   private async showAnswer(sessionId: string, answer: Answer): Promise<void> {
-    if (this.sessionId !== undefined && sessionId !== this.sessionId) {
-      return;
+    const active = this.tour?.sessionId === sessionId;
+    const attached = active
+      ? this.exchanges.answer(answer, { file: this.focus?.file })
+      : this.exchanges.answer(answer, { file: this.focus?.file }, sessionId);
+    if (active) {
+      this.sessionId = sessionId;
+      void this.saveExchanges();
+      this.log('Claude answered');
+    } else {
+      await this.saveExchangesFor(attached.sessionId, attached.tourId);
     }
-    this.sessionId = sessionId;
-    this.exchanges.answer(answer, { file: this.focus?.file });
-    void this.saveExchanges();
-    this.log('Claude answered');
     this.changed();
   }
 
@@ -336,6 +357,22 @@ export class Player {
     }
     try {
       await writeJson(historyFile(tour.sessionId, `${tour.id}.qa.json`), this.exchanges.saved());
+      void this.history.refresh().then(() => this.changed());
+    } catch {
+      return;
+    }
+  }
+
+  private async saveExchangesFor(sessionId: string, tourId: string): Promise<void> {
+    if (!isSafeId(sessionId) || !isSafeId(tourId)) {
+      return;
+    }
+    const saved = this.exchanges.savedFor(sessionId, tourId);
+    if (saved.length === 0) {
+      return;
+    }
+    try {
+      await writeJson(historyFile(sessionId, `${tourId}.qa.json`), saved);
       void this.history.refresh().then(() => this.changed());
     } catch {
       return;

@@ -76,6 +76,7 @@ export class TourController
   private sections: GuideSection[] = [];
   private spot: Spot | undefined;
   private isReplay = false;
+  private readonly queue: Tour[] = [];
 
   constructor(
     private readonly spotlight: Spotlight,
@@ -129,6 +130,11 @@ export class TourController
         ? `Asking about ${path.basename(target.file)}, ${lineLabel(target.line, target.endLine)}`
         : 'Open a file or start a tour to ask about code',
       canAsk: target !== undefined && (this.tour?.sessionId ?? this.sessionId) !== undefined,
+      queued: this.queue.map((queued) => ({
+        id: queued.id,
+        sessionId: queued.sessionId,
+        title: queued.title,
+      })),
     };
   }
 
@@ -143,7 +149,17 @@ export class TourController
   }
 
   async start(tour: Tour): Promise<void> {
-    if (tour.id === this.tour?.id || tour.steps.length === 0 || !this.isForThisWindow(tour)) {
+    if (tour.steps.length === 0 || !this.isForThisWindow(tour)) {
+      return;
+    }
+    if (this.tour) {
+      if (tour.id === this.tour.id || this.queue.some((queued) => queued.id === tour.id)) {
+        return;
+      }
+      this.queue.push(tour);
+      this.queue.sort((a, b) => a.createdAt - b.createdAt);
+      this.exchanges.remember(tour.sessionId, tour.id);
+      this.fire(false);
       return;
     }
     await this.begin(tour, [], false);
@@ -173,6 +189,7 @@ export class TourController
     this.sessionId = tour.sessionId;
     this.isReplay = isReplay;
     this.index = 0;
+    this.exchanges.select(tour.sessionId, tour.id);
     this.exchanges.replace(exchanges);
     this.resolvedLines.clear();
     await vscode.commands.executeCommand('setContext', TOUR_ACTIVE_CONTEXT, true);
@@ -314,15 +331,24 @@ export class TourController
   }
 
   async showAnswer(sessionId: string, answer: Answer): Promise<void> {
-    if (this.sessionId !== undefined && sessionId !== this.sessionId) {
-      return;
-    }
-    this.sessionId = sessionId;
-
-    const exchange = this.exchanges.answer(answer, { file: this.focus?.file });
-    void this.saveExchanges();
-    if (exchange.file && exchange.line !== undefined) {
-      await this.revealRange(exchange.file, exchange.line, exchange.endLine, '💡 Claude answered', answer.text);
+    const active = this.tour?.sessionId === sessionId;
+    const attached = active
+      ? this.exchanges.answer(answer, { file: this.focus?.file })
+      : this.exchanges.answer(answer, { file: this.focus?.file }, sessionId);
+    if (active) {
+      this.sessionId = sessionId;
+      void this.saveExchanges();
+      if (attached.exchange.file && attached.exchange.line !== undefined) {
+        await this.revealRange(
+          attached.exchange.file,
+          attached.exchange.line,
+          attached.exchange.endLine,
+          '💡 Claude answered',
+          answer.text,
+        );
+      }
+    } else {
+      await this.saveExchangesFor(attached.sessionId, attached.tourId);
     }
     this.fire(false);
   }
@@ -334,6 +360,22 @@ export class TourController
     }
     try {
       await writeJson(historyFile(tour.sessionId, `${tour.id}.qa.json`), this.exchanges.saved());
+      this.onExchangesSaved();
+    } catch {
+      return;
+    }
+  }
+
+  private async saveExchangesFor(sessionId: string, tourId: string): Promise<void> {
+    if (!isSafeId(sessionId) || !isSafeId(tourId)) {
+      return;
+    }
+    const saved = this.exchanges.savedFor(sessionId, tourId);
+    if (saved.length === 0) {
+      return;
+    }
+    try {
+      await writeJson(historyFile(sessionId, `${tourId}.qa.json`), saved);
       this.onExchangesSaved();
     } catch {
       return;
@@ -500,6 +542,11 @@ export class TourController
           `That's the whole tour of "${tour.title}". Ask Claude anything else in the sidebar or terminal.`,
         );
       }
+    }
+
+    const next = this.queue.shift();
+    if (next) {
+      await this.begin(next, [], false);
     }
   }
 

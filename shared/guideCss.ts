@@ -72,6 +72,13 @@ export const GUIDE_CSS = `
     border-radius: 8px;
     padding: 12px;
   }
+  .queue-notice {
+    display: flex; align-items: center; gap: 6px; margin: 0 0 12px;
+    padding: 8px 10px; border-radius: 6px; font-size: 0.9em;
+    background: color-mix(in srgb, var(--vscode-charts-blue, #3794ff) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--vscode-charts-blue, #3794ff) 35%, transparent);
+  }
+  .queue-notice .i { width: 14px; height: 14px; flex: none; color: var(--vscode-textLink-foreground); }
   .where {
     display: inline-block; font-size: 0.85em; margin-bottom: 8px;
     color: var(--vscode-textLink-foreground); text-decoration: none;
