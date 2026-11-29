@@ -50,13 +50,13 @@ describe('setup', () => {
 
     await $.session.start(SESSION)
 
-    const saved = await $.tool.call({ tool: 'mcp__braniac__setup', editor: 'intellij' })
-    expect(String(saved.result)).toContain('Saved editor: IntelliJ IDEA')
-    expect(String(saved.result)).toContain('Settings > Plugins > Marketplace')
+    const saved = await $.tool.call({ tool: 'mcp__braniac__setup', editor: 'vscode' })
+    expect(String(saved.result)).toContain('Saved editor: VS Code')
+    expect(String(saved.result)).toContain('code --install-extension braniac.vsix')
 
     const read = await $.tool.call({ tool: 'mcp__braniac__setup' })
-    expect(String(read.result)).toContain('Saved editor: IntelliJ IDEA')
-    expect(String(read.result)).toContain('View > Tool Windows > Braniac')
+    expect(String(read.result)).toContain('Saved editor: VS Code')
+    expect(String(read.result)).toContain('Open Braniac in the activity bar')
   })
 
   test('the setup tool supports the CLI browser sidebar', async ($, on) => {

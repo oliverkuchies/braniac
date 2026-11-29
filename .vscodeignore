@@ -1,7 +1,6 @@
 src/**
 shared/**
 cli/**
-intellij/**
 site/**
 test/**
 e2e/**
