@@ -17,8 +17,6 @@ import guideQuestions from '../assets/screenshots/guide-questions.png';
 import guideQuestionsLight from '../assets/screenshots/guide-questions-light.png';
 import guideHistory from '../assets/screenshots/guide-history.png';
 import guideHistoryLight from '../assets/screenshots/guide-history-light.png';
-import cliSidebar from '../assets/screenshots/cli-sidebar.png';
-import cliSidebarLight from '../assets/screenshots/cli-sidebar-light.png';
 
 const features = [
   {
@@ -223,131 +221,141 @@ const faqs = [
         </p>
       </div>
 
-      <div data-tabs>
-        <div class="tabs" role="tablist" aria-label="Tour screenshots">
+      <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="Tour screenshots">
+        <div class="carousel-tabs" role="group" aria-label="Choose a screenshot">
           {tabs.map((tab, index) => (
             <button
               class="tab"
               type="button"
-              role="tab"
-              id={`tab-${tab.id}`}
-              data-tab={tab.id}
-              aria-controls={`panel-${tab.id}`}
-              aria-selected={index === 0 ? 'true' : 'false'}
-              tabindex={index === 0 ? 0 : -1}
+              data-carousel-to={index}
+              aria-current={index === 0 ? 'true' : undefined}
             >
               {tab.label}
             </button>
           ))}
         </div>
 
-        <div class="tab-panel" role="tabpanel" id="panel-tour" data-panel="tour" aria-labelledby="tab-tour">
-          <div class="frame showcase-frame">
-            <div class="frame-bar">
-              <span class="lights"><i></i><i></i><i></i></span>
-              <span class="frame-title">Your change, explained</span>
-            </div>
-            <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the tour overview">
-              <Image
-                src={tourOverview}
-                class="shot shot-dark"
-                alt="The full VS Code window during a Braniac tour: highlighted code on the right and the Guide with an overview, a diagram and clear sections on the left."
-                widths={[960, 1440, 1920, 2400, 2880]}
-                sizes="(max-width: 1180px) 92vw, 1100px"
-                format="webp"
-                quality={90}
-                loading="lazy"
-              />
-              <Image
-                src={tourOverviewLight}
-                class="shot shot-light"
-                alt="The full VS Code window during a Braniac tour: highlighted code on the right and the Guide with an overview, a diagram and clear sections on the left."
-                widths={[960, 1440, 1920, 2400, 2880]}
-                sizes="(max-width: 1180px) 92vw, 1100px"
-                format="webp"
-                quality={90}
-                loading="lazy"
-              />
-              <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
-            </button>
+        <div class="carousel-viewport">
+          <div class="carousel-track" data-carousel-track>
+            <article class="carousel-slide" data-carousel-slide aria-roledescription="slide" aria-label={`1 of ${tabs.length}: ${tabs[0].label}`}>
+              <div class="frame showcase-frame">
+                <div class="frame-bar">
+                  <span class="lights"><i></i><i></i><i></i></span>
+                  <span class="frame-title">Your change, explained</span>
+                </div>
+                <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the tour overview">
+                  <Image
+                    src={tourOverview}
+                    class="shot shot-dark"
+                    alt="The full VS Code window during a Braniac tour: highlighted code on the right and the Guide with an overview, a diagram and clear sections on the left."
+                    widths={[960, 1440, 1920, 2400, 2880]}
+                    sizes="(max-width: 1180px) 92vw, 1100px"
+                    format="webp"
+                    quality={90}
+                    loading="lazy"
+                  />
+                  <Image
+                    src={tourOverviewLight}
+                    class="shot shot-light"
+                    alt="The full VS Code window during a Braniac tour: highlighted code on the right and the Guide with an overview, a diagram and clear sections on the left."
+                    widths={[960, 1440, 1920, 2400, 2880]}
+                    sizes="(max-width: 1180px) 92vw, 1100px"
+                    format="webp"
+                    quality={90}
+                    loading="lazy"
+                  />
+                  <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+                </button>
+              </div>
+            </article>
+
+            <article class="carousel-slide" data-carousel-slide aria-roledescription="slide" aria-label={`2 of ${tabs.length}: ${tabs[1].label}`} aria-hidden="true" inert>
+              <div class="frame showcase-frame">
+                <div class="frame-bar">
+                  <span class="lights"><i></i><i></i><i></i></span>
+                  <span class="frame-title">Under the hood</span>
+                </div>
+                <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the under the hood lesson">
+                  <Image
+                    src={underTheHood}
+                    class="shot shot-dark"
+                    alt="A Braniac step with an Under the hood card teaching the techniques behind the code."
+                    widths={[960, 1280, 1920, 2400, 2880]}
+                    sizes="(max-width: 1180px) 92vw, 1100px"
+                    format="webp"
+                    quality={92}
+                    loading="lazy"
+                  />
+                  <Image
+                    src={underTheHoodLight}
+                    class="shot shot-light"
+                    alt="A Braniac step with an Under the hood card teaching the techniques behind the code."
+                    widths={[960, 1280, 1920, 2400, 2880]}
+                    sizes="(max-width: 1180px) 92vw, 1100px"
+                    format="webp"
+                    quality={92}
+                    loading="lazy"
+                  />
+                  <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+                </button>
+              </div>
+            </article>
+
+            <article class="carousel-slide" data-carousel-slide aria-roledescription="slide" aria-label={`3 of ${tabs.length}: ${tabs[2].label}`} aria-hidden="true" inert>
+              <div class="frame showcase-frame">
+                <div class="frame-bar">
+                  <span class="lights"><i></i><i></i><i></i></span>
+                  <span class="frame-title">Complexity, in plain English</span>
+                </div>
+                <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the complexity callout">
+                  <Image
+                    src={tourComplexity}
+                    class="shot shot-dark"
+                    alt="A Braniac tour step with a callout showing how the code performs over time and space."
+                    widths={[960, 1440, 1920, 2400, 2880]}
+                    sizes="(max-width: 1180px) 92vw, 1100px"
+                    format="webp"
+                    quality={90}
+                    loading="lazy"
+                  />
+                  <Image
+                    src={tourComplexityLight}
+                    class="shot shot-light"
+                    alt="A Braniac tour step with a callout showing how the code performs over time and space."
+                    widths={[960, 1440, 1920, 2400, 2880]}
+                    sizes="(max-width: 1180px) 92vw, 1100px"
+                    format="webp"
+                    quality={90}
+                    loading="lazy"
+                  />
+                  <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+                </button>
+              </div>
+            </article>
           </div>
-          <div class="showcase-caption">
+
+          <button class="carousel-arrow carousel-arrow--prev" type="button" data-carousel-prev aria-label="Previous screenshot">
+            <Icon name="arrow-right" size={18} />
+          </button>
+          <button class="carousel-arrow carousel-arrow--next" type="button" data-carousel-next aria-label="Next screenshot">
+            <Icon name="arrow-right" size={18} />
+          </button>
+        </div>
+
+        <div class="carousel-captions">
+          <div class="showcase-caption is-active" data-carousel-caption>
             <div>
               <h3>{tabs[0].heading}</h3>
               <p><GlossText text={tabs[0].body} /></p>
             </div>
           </div>
-        </div>
-
-        <div class="tab-panel" role="tabpanel" id="panel-under-the-hood" data-panel="under-the-hood" aria-labelledby="tab-under-the-hood" hidden>
-          <div class="frame showcase-frame">
-            <div class="frame-bar">
-              <span class="lights"><i></i><i></i><i></i></span>
-              <span class="frame-title">Under the hood</span>
-            </div>
-            <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the under the hood lesson">
-              <Image
-                src={underTheHood}
-                class="shot shot-dark"
-                alt="A Braniac step with an Under the hood card teaching the techniques behind the code."
-                widths={[960, 1280, 1920, 2400, 2880]}
-                sizes="(max-width: 1180px) 92vw, 1100px"
-                format="webp"
-                quality={92}
-                loading="lazy"
-              />
-              <Image
-                src={underTheHoodLight}
-                class="shot shot-light"
-                alt="A Braniac step with an Under the hood card teaching the techniques behind the code."
-                widths={[960, 1280, 1920, 2400, 2880]}
-                sizes="(max-width: 1180px) 92vw, 1100px"
-                format="webp"
-                quality={92}
-                loading="lazy"
-              />
-              <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
-            </button>
-          </div>
-          <div class="showcase-caption">
+          <div class="showcase-caption" data-carousel-caption aria-hidden="true">
             <div>
               <h3>{tabs[1].heading}</h3>
               <p><GlossText text={tabs[1].body} /></p>
             </div>
           </div>
-        </div>
-
-        <div class="tab-panel" role="tabpanel" id="panel-complexity" data-panel="complexity" aria-labelledby="tab-complexity" hidden>
-          <div class="frame showcase-frame">
-            <div class="frame-bar">
-              <span class="lights"><i></i><i></i><i></i></span>
-              <span class="frame-title">Complexity, in plain English</span>
-            </div>
-            <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the complexity callout">
-              <Image
-                src={tourComplexity}
-                class="shot shot-dark"
-                alt="A Braniac tour step with a callout showing how the code performs over time and space."
-                widths={[960, 1440, 1920, 2400, 2880]}
-                sizes="(max-width: 1180px) 92vw, 1100px"
-                format="webp"
-                quality={90}
-                loading="lazy"
-              />
-              <Image
-                src={tourComplexityLight}
-                class="shot shot-light"
-                alt="A Braniac tour step with a callout showing how the code performs over time and space."
-                widths={[960, 1440, 1920, 2400, 2880]}
-                sizes="(max-width: 1180px) 92vw, 1100px"
-                format="webp"
-                quality={90}
-                loading="lazy"
-              />
-              <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
-            </button>
-          </div>
-          <div class="showcase-caption">
+          <div class="showcase-caption" data-carousel-caption aria-hidden="true">
             <div>
               <h3>{tabs[2].heading}</h3>
               <p><GlossText text={tabs[2].body} /></p>
@@ -449,58 +457,6 @@ const faqs = [
                 alt="Guide home showing topics of interest and past sessions grouped by project, with tour counts and replay buttons."
                 widths={[360, 560, 748]}
                 sizes="(max-width: 720px) 44vw, 250px"
-                format="webp"
-                quality={90}
-                loading="lazy"
-              />
-              <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
-            </button>
-          </figure>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="cli">
-    <div class="wrap">
-      <div class="split">
-        <div class="split-copy" data-reveal>
-          <h2 class="h2">Use Braniac from the terminal.</h2>
-          <p class="lede">
-            Run Claude Code in your terminal and leave the editor closed. Braniac opens beside your
-            prompt and follows the same tours (sections, diagrams, history and an Ask box) without
-            an editor.
-          </p>
-          <ul class="checklist">
-            <li><Icon name="check" size={15} /> The same tours and history as the editor</li>
-            <li><Icon name="check" size={15} /> Ask from the browser, answer in Claude Code</li>
-            <li><Icon name="check" size={15} /> Private and local: no account, no upload</li>
-          </ul>
-          <a class="btn btn--ghost btn--sm split-cta" href={site.latestRelease} target="_blank" rel="noopener">
-            <Icon name="terminal" size={16} />
-            Get the CLI sidebar
-          </a>
-        </div>
-
-        <div class="cli-stack" data-reveal style="transition-delay: 120ms">
-          <figure class="sidebar-shot cli-shot">
-            <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the CLI sidebar">
-              <Image
-                src={cliSidebar}
-                class="shot shot-dark"
-                alt="The Braniac CLI sidebar in a browser beside a terminal: a diagram, clear sections, an Under the hood lesson, the highlighted code and an Ask Claude bar."
-                widths={[420, 620, 840]}
-                sizes="(max-width: 900px) 80vw, 400px"
-                format="webp"
-                quality={90}
-                loading="lazy"
-              />
-              <Image
-                src={cliSidebarLight}
-                class="shot shot-light"
-                alt="The Braniac CLI sidebar in a browser beside a terminal: a diagram, clear sections, an Under the hood lesson, the highlighted code and an Ask Claude bar."
-                widths={[420, 620, 840]}
-                sizes="(max-width: 900px) 80vw, 400px"
                 format="webp"
                 quality={90}
                 loading="lazy"
@@ -731,6 +687,84 @@ const faqs = [
 
     window.addEventListener('scroll', () => hide(), { passive: true });
     window.addEventListener('resize', () => hide());
+  </script>
+
+  <script>
+    const carousel = document.querySelector<HTMLElement>('[data-carousel]');
+
+    if (carousel) {
+      const track = carousel.querySelector<HTMLElement>('[data-carousel-track]');
+      const slides = Array.from(carousel.querySelectorAll<HTMLElement>('[data-carousel-slide]'));
+      const tabs = Array.from(carousel.querySelectorAll<HTMLButtonElement>('[data-carousel-to]'));
+      const captions = Array.from(carousel.querySelectorAll<HTMLElement>('[data-carousel-caption]'));
+      const previous = carousel.querySelector<HTMLButtonElement>('[data-carousel-prev]');
+      const next = carousel.querySelector<HTMLButtonElement>('[data-carousel-next]');
+      let index = 0;
+
+      const show = (target: number) => {
+        const keepFocus = tabs.includes(document.activeElement as HTMLButtonElement);
+        index = (target + slides.length) % slides.length;
+        if (track) track.style.transform = `translateX(-${index * 100}%)`;
+
+        slides.forEach((slide, position) => {
+          const active = position === index;
+          slide.toggleAttribute('inert', !active);
+          if (active) {
+            slide.removeAttribute('aria-hidden');
+            slide.querySelectorAll<HTMLImageElement>('img[loading="lazy"]').forEach((image) => {
+              if (image.offsetParent === null) return;
+              image.loading = 'eager';
+            });
+          } else {
+            slide.setAttribute('aria-hidden', 'true');
+          }
+        });
+
+        captions.forEach((caption, position) => {
+          const active = position === index;
+          caption.classList.toggle('is-active', active);
+          if (active) caption.removeAttribute('aria-hidden');
+          else caption.setAttribute('aria-hidden', 'true');
+        });
+
+        tabs.forEach((tab, position) => {
+          if (position === index) tab.setAttribute('aria-current', 'true');
+          else tab.removeAttribute('aria-current');
+        });
+
+        if (keepFocus) tabs[index]?.focus({ preventScroll: true });
+      };
+
+      previous?.addEventListener('click', () => show(index - 1));
+      next?.addEventListener('click', () => show(index + 1));
+      tabs.forEach((tab, position) => tab.addEventListener('click', () => show(position)));
+
+      carousel.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+        event.preventDefault();
+        show(index + (event.key === 'ArrowRight' ? 1 : -1));
+      });
+
+      let start: { x: number; y: number } | null = null;
+
+      carousel.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'mouse') return;
+        start = { x: event.clientX, y: event.clientY };
+      });
+
+      carousel.addEventListener('pointerup', (event) => {
+        if (!start) return;
+        const deltaX = event.clientX - start.x;
+        const deltaY = event.clientY - start.y;
+        start = null;
+        if (Math.abs(deltaX) < 40 || Math.abs(deltaX) < Math.abs(deltaY)) return;
+        show(index + (deltaX < 0 ? 1 : -1));
+      });
+
+      carousel.addEventListener('pointercancel', () => {
+        start = null;
+      });
+    }
   </script>
 
   <script>

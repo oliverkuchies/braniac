@@ -21,7 +21,7 @@ Under the hood, the Claude Code plugin builds a block-by-block tour after a turn
 
   The CLI needs Node.js 26 (current LTS) or newer; the installer stops with an upgrade message on older versions.
 
-  The CLI watches the folder (the current directory by default), opens a dark Guide in a browser window, and prints its local address. Keep that window beside your terminal: tours appear automatically, with Back/Next, the Ask box and Alt+] / Alt+[ / Alt+/. Use `--no-open` to open the address yourself, `--theme light` for a light sidebar, or `--theme auto` to follow your system.
+  The CLI watches the folder (the current directory by default), opens a dark Guide in a browser window, and prints its local address. Keep that window beside your terminal: tours appear automatically, with Back/Next, the Ask box and Alt+] / Alt+[ / Alt+/. Use `--no-open` to open the address yourself. The sun/moon button in the Guide switches between light and dark and remembers the choice; `--theme light` / `--theme dark` set the starting theme for a run, or `--theme auto` to follow your system.
 - **Claude Code plugin:** install Braniac from the plugin store:
 
 ```sh

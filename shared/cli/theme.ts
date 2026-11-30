@@ -137,6 +137,30 @@ ${themeVariables('light')}
   }
   body.braniac-cli { height: 100vh; }
   body.has-ask #content { padding-bottom: 64px; }
+  #cli-bar {
+    display: flex; justify-content: flex-end;
+    padding: 8px 10px 0;
+  }
+  #theme-toggle {
+    display: grid; place-items: center;
+    width: 26px; height: 26px; padding: 0;
+    color: var(--vscode-foreground);
+    background: transparent;
+    border: 1px solid var(--vscode-editorWidget-border, rgba(128,128,128,.25));
+    border-radius: 6px;
+    font: inherit;
+    cursor: pointer;
+    opacity: 0.75;
+  }
+  #theme-toggle:hover {
+    opacity: 1;
+    background: var(--vscode-toolbar-hoverBackground, rgba(128,128,128,.15));
+  }
+  #theme-toggle:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+  #theme-toggle .i { width: 15px; height: 15px; }
+  #theme-toggle .sun, #theme-toggle .moon { display: none; }
+  body.vscode-dark #theme-toggle .sun { display: block; }
+  body.vscode-light #theme-toggle .moon { display: block; }
   #ask-bar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     display: flex; gap: 8px; align-items: center;

@@ -1,4 +1,5 @@
 import { guidePageHtml } from '../guidePage';
+import { icon } from '../html';
 import { CLI_PAGE_CSS, type CliTheme } from './theme';
 
 export type CliPageOptions = {
@@ -7,6 +8,14 @@ export type CliPageOptions = {
   mermaidSrc: string;
   guideSrc: string;
 };
+
+const THEME_TOGGLE = `
+<div id="cli-bar">
+  <button id="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
+    <span class="sun">${icon('sun')}</span>
+    <span class="moon">${icon('moon')}</span>
+  </button>
+</div>`;
 
 const DIAGRAM_OVERLAY = `
   <section id="diagram-overlay" hidden>
@@ -25,15 +34,37 @@ function bridgeScript(page: CliPageOptions): string {
 (function () {
   var doc = document;
   var root = doc.documentElement;
-  var theme = root.getAttribute('data-theme') || 'auto';
   var lightQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+  var themeToggle = doc.getElementById('theme-toggle');
 
+  function themeName() {
+    return root.getAttribute('data-theme') || 'auto';
+  }
   function isLight() {
+    var theme = themeName();
     return theme === 'light' || (theme === 'auto' && lightQuery !== null && lightQuery.matches);
   }
   function applyTheme() {
-    doc.body.classList.toggle('vscode-light', isLight());
-    doc.body.classList.toggle('vscode-dark', !isLight());
+    var light = isLight();
+    doc.body.classList.toggle('vscode-light', light);
+    doc.body.classList.toggle('vscode-dark', !light);
+    var label = 'Switch to ' + (light ? 'dark' : 'light') + ' theme';
+    themeToggle.setAttribute('aria-label', label);
+    themeToggle.title = label;
+  }
+  function setTheme(theme) {
+    root.setAttribute('data-theme', theme);
+    applyTheme();
+  }
+  function redrawDiagrams() {
+    var content = doc.getElementById('content');
+    if (!content || typeof window.renderDiagrams !== 'function') {
+      return;
+    }
+    if (typeof window.resetDiagrams === 'function') {
+      window.resetDiagrams(content);
+    }
+    window.renderDiagrams(content);
   }
 
   doc.body.classList.add('braniac-cli');
@@ -41,6 +72,27 @@ function bridgeScript(page: CliPageOptions): string {
   if (lightQuery && lightQuery.addEventListener) {
     lightQuery.addEventListener('change', applyTheme);
   }
+
+  themeToggle.addEventListener('click', function () {
+    var previous = themeName();
+    setTheme(isLight() ? 'dark' : 'light');
+    redrawDiagrams();
+    fetch('/message', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'theme', theme: themeName() }),
+    })
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error('status ' + response.status);
+        }
+      })
+      .catch(function (error) {
+        setTheme(previous);
+        redrawDiagrams();
+        console.error('Braniac could not save the theme.', error);
+      });
+  });
 
   function post(message) {
     fetch('/message', {
@@ -149,6 +201,7 @@ export function cliPageHtml(page: CliPageOptions): string {
     .replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n<title>Braniac Guide</title>')
     .replace(csp, `${csp} connect-src 'self';`)
     .replace('</head>', `<style>\n${CLI_PAGE_CSS}\n</style>\n</head>`)
+    .replace('<main id="content">', `${THEME_TOGGLE}\n  <main id="content">`)
     .replace('<div id="term-tooltip"', `${DIAGRAM_OVERLAY}${ASK_BAR}\n  <div id="term-tooltip"`)
     .replace(mermaidTag, `${bridgeScript(page)}\n${mermaidTag}\n${guideTag}`);
 }

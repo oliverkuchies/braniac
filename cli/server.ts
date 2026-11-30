@@ -36,6 +36,7 @@ type InMessage =
   | { type: 'replay'; sessionId: string; tourId: string }
   | { type: 'refreshHistory' }
   | { type: 'historyScope'; id: unknown }
+  | { type: 'theme'; theme: unknown }
   | { type: 'openDiagram'; source: string }
   | { type: 'saveProfile'; level: unknown; goals: unknown; focus: unknown }
   | { type: 'skipOnboarding' }
@@ -100,6 +101,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
 
   const clients = new Set<Client>();
   const log = options.onLog ?? ((line: string) => console.log(line));
+  let theme = options.theme;
 
   const player = new Player({
     folders: options.folders,
@@ -189,6 +191,12 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       case 'historyScope':
         await player.setHistoryScope(message.id);
         return;
+      case 'theme':
+        if (message.theme === 'light' || message.theme === 'dark') {
+          theme = message.theme;
+          await player.setTheme(message.theme);
+        }
+        return;
       case 'openDiagram':
         if (typeof message.source === 'string') {
           broadcast({ type: 'diagram', source: message.source });
@@ -233,7 +241,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       const nonce = crypto.randomBytes(16).toString('base64');
       const html = cliPageHtml({
         nonce,
-        theme: options.theme,
+        theme,
         mermaidSrc: '/assets/mermaid.min.js',
         guideSrc: '/assets/guide.js',
       });
