@@ -514,7 +514,7 @@ export async function renderState(
     if (queued.length > 0) {
       const titles = queued.map((queuedTour) => escapeHtml(queuedTour.title)).join(', ');
       parts.push(
-        `<div class="queue-notice">${icon('play')}<span>${plural(queued.length, 'tour')} queued — ${titles} will play next.</span></div>`,
+        `<div class="queue-notice">${icon('play')}<span>${plural(queued.length, 'tour')} queued: ${titles} will play next.</span></div>`,
       );
     }
     if (tour.current) {

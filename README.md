@@ -1,6 +1,6 @@
 # Braniac
 
-AI is writing more of the code you ship. It's a fast way to deliver — and an easy way to stop learning.
+AI is writing more of the code you ship. It's a fast way to deliver, and an easy way to stop learning.
 
 Braniac turns each change Claude Code makes into a guided tour inside your editor: what it does, the patterns behind it, the trade-offs, the terms worth knowing. It adapts to the topics you want to learn and keeps a history of past tours, so every task still teaches you something instead of becoming a diff you approve without understanding.
 
@@ -8,18 +8,20 @@ Under the hood, the Claude Code plugin builds a block-by-block tour after a turn
 
 ## Install
 
-- **VS Code:** search for Braniac in the [VS Code Marketplace](https://marketplace.visualstudio.com/search?term=braniac&target=VSCode), or install `braniac.vsix` from the [releases](https://github.com/oliverkuchies/braniac/releases).
-- **Claude Code CLI:** from a checkout of this repository, build once and launch the browser sidebar in the project you are working in:
+- **VS Code:** install Braniac from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=local.braniac), or install `braniac.vsix` from the [latest release](https://github.com/oliverkuchies/braniac/releases/latest).
+- **Claude Code CLI:** install the browser sidebar with the one-line installer, then run it in your project:
 
   ```sh
-  npm install && npm run cli -- /path/to/your/project
+  curl -fsSL https://raw.githubusercontent.com/oliverkuchies/braniac/main/scripts/install.sh | bash
+  braniac /path/to/your/project
   ```
 
-  The CLI watches the folder (the current directory by default), opens a dark Guide in a browser window, and prints its local address. Keep that window beside your terminal: tours appear automatically, with Back/Next, the Ask box and Alt+] / Alt+[ / Alt+/. Use `--no-open` to open the address yourself, `--theme light` for a light sidebar, `--theme auto` to follow your system, or `npm link ./cli` once to get a `braniac-sidebar` command anywhere.
-- **Claude Code plugin:** add the plugin marketplace and install Braniac:
+  The CLI needs Node.js 26 (current LTS) or newer; the installer stops with an upgrade message on older versions.
+
+  The CLI watches the folder (the current directory by default), opens a dark Guide in a browser window, and prints its local address. Keep that window beside your terminal: tours appear automatically, with Back/Next, the Ask box and Alt+] / Alt+[ / Alt+/. Use `--no-open` to open the address yourself, `--theme light` for a light sidebar, or `--theme auto` to follow your system.
+- **Claude Code plugin:** install Braniac from the plugin store:
 
 ```sh
-claude plugin marketplace add oliverkuchies/braniac
 claude plugin install braniac@braniac --scope user
 ```
 
@@ -42,6 +44,8 @@ The first session asks which editor or terminal you use and gives the matching s
 - `HANDOVER.md`: architecture, bridge protocol, build and release notes
 
 ## Build
+
+Requires Node.js 26 (current LTS) or newer.
 
 ```sh
 npm install

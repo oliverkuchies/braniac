@@ -1,4 +1,5 @@
 ---
+import { Image } from 'astro:assets';
 import Icon from './Icon.astro';
 import icon from '../assets/icon.png';
 import { site } from '../site';
@@ -16,7 +17,7 @@ const links = [
 <header class="site-header">
   <div class="wrap nav">
     <a class="brand" href="/" aria-label="Braniac home">
-      <img src={icon.src} alt="" width="32" height="32" />
+      <Image src={icon} alt="" width={32} densities={[1, 2]} loading="eager" />
       <span>Braniac</span>
     </a>
 

@@ -22,20 +22,24 @@ folder you can deploy anywhere.
 
 ## What to update
 
-- **Links and versions:** `src/site.ts` holds the repo URL, release and issue links, extension
-  and plugin versions, marketplace URLs, download paths and install commands.
-- **Extension download:** `public/downloads/braniac-0.17.15.vsix` is a copy of the packaged build.
-  When a new `.vsix` is built at the repo root, copy it here, update `vscodeVersion` in
-  `src/site.ts`, and update `install.vscode`. `vscodeMarketplace` is the marketplace link shown
-  beside the download.
-- **CLI sidebar:** the `install-card--cli` panel in `src/pages/index.astro` shows
-  `install.cli` from `src/site.ts` and links to `cliSource`. It is the second option in the
-  Platform switch and runs from a checkout (`npm run cli -- <project>`); there is no marketplace
-  listing yet.
+- **Links:** `src/site.ts` holds the repo URL, release and issue links, the marketplace URL and the
+  install commands.
+- **Extension / store:** the VS Code card's primary button links to the Marketplace listing
+  (`itemName=local.braniac`), and its secondary button points at the latest GitHub release
+  (`releases/latest`). Publish a stable `braniac.vsix` asset there.
+- **CLI sidebar:** the "Get the CLI sidebar" button in the CLI section links to the latest GitHub
+  release (`releases/latest`).
 - **Screenshots:** `src/assets/screenshots/` holds copies from `store/` at the repo root. Astro
-  resizes and converts them to WebP at build time. The tall `guide-questions.png` is cropped to the
-  Q&A block.
-- **Social image:** `public/og.png` is 1200×630 and referenced from the layout metadata.
+  serves them as WebP with a responsive `srcset` at several widths (including ≥2× each slot's display
+  size, so they stay crisp on retina screens) plus `sizes` for each slot. The tall `guide-questions.png`
+  is cropped to the Q&A block.
+- **Retina icons:** `public/favicon-16x16.png` / `favicon-32x32.png` and
+  `public/apple-touch-icon.png` (180) / `apple-touch-icon@2x.png` (360) are PNG variants generated
+  from `store/claude/icon-1024.png`; `public/favicon.svg` is the scalable source. The nav and footer
+  brand icon renders through Astro's `<Image>` with `densities={[1, 2]}`, so it serves a 2× asset on
+  retina displays instead of the full-size 256 px PNG.
+- **Social image:** `public/og.png` is 1200×630 and referenced from the layout metadata with its
+  dimensions (`og:image:width` / `og:image:height`).
 
 ## Structure
 

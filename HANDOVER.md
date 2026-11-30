@@ -8,10 +8,14 @@ They talk through files in `~/.braniac/`:
 |---|---|---|
 | Claude Code plugin | `claude-plugin/braniac/` | `braniac@braniac` (local marketplace at this repo's root), version 0.20.0 |
 | VS Code extension | repo root (`src/`, `package.json`) | `local.braniac`, version 0.17.15 |
-| CLI browser sidebar | `cli/` | `node cli/bin/braniac.cjs <folder>`, or `braniac-sidebar` after `npm link ./cli` |
+| CLI browser sidebar | `cli/` | `node cli/bin/braniac.cjs <folder>`, or `braniac` after `npm link ./cli` |
 | Shared Guide | `shared/` | built into both players |
 
 The repo lives at <https://github.com/oliverkuchies/braniac> and is licensed under the MIT licence.
+
+## Writing style
+
+Write English without em dashes. Use a comma, colon, full stop, or parentheses instead, and rewrite the sentence when none of those fit. This applies to the promo site, the README, the docs, and the user-facing copy in the plugin and extension.
 
 ## Repository layout
 
@@ -71,7 +75,7 @@ braniac/
 │   ├── files.ts                        Step line resolution, code range and language detection
 │   ├── pluginStatus.ts                 Claude plugin installed/enabled detection without vscode
 │   ├── profileStore.ts                 Reads/writes ~/.braniac/profile.json
-│   └── bin/braniac.cjs                 `braniac-sidebar` launcher (checks the build)
+│   └── bin/braniac.cjs                 `braniac` launcher (checks the build)
 ├── test/                               node:test unit tests for the pure modules
 ├── e2e/                                Playwright Test end-to-end suite: onboarding/, annotation/, questions/, history/, plugin/, bridge/, home/
 ├── playwright.config.ts                Serial Playwright config: real VS Code via Electron, isolated HOME per test
@@ -253,10 +257,10 @@ The CLI player lives in `cli/` and is a small Node server with no runtime depend
 npm install
 npm run cli -- /path/to/project        # builds, starts the server and opens the browser
 npm run cli -- --no-open --port 7000   # or leave the browser to the user
-npm link ./cli                         # then: braniac-sidebar [folder...]
+npm link ./cli                         # then: braniac [folder...]
 ```
 
-- **Build:** `npm run cli:build` runs the normal `tsc` (`cli/` is in `tsconfig.json`, so all pure modules are reused) and `scripts/build-cli.mjs`. The script bundles `shared/browserApp.ts` into `out/cli/client/guide.js` and copies `mermaid.min.js` there. `out/` is gitignored; `cli/bin/braniac.cjs` is the `braniac-sidebar` launcher and tells the user to build when `out/cli/main.js` is missing.
+- **Build:** `npm run cli:build` runs the normal `tsc` (`cli/` is in `tsconfig.json`, so all pure modules are reused) and `scripts/build-cli.mjs`. The script bundles `shared/browserApp.ts` into `out/cli/client/guide.js` and copies `mermaid.min.js` there. `out/` is gitignored; `cli/bin/braniac.cjs` is the `braniac` launcher and tells the user to build when `out/cli/main.js` is missing.
 - **Server:** `cli/main.ts` parses folders (default: the current directory), `--port` (default: any free port), `--host` (default: 127.0.0.1), `--theme dark|light|auto` (default: dark, to match a terminal) and `--no-open`, then starts a plain `http` server. `/` serves the page, `/assets/guide.js` and `/assets/mermaid.min.js` are the only static files, `/events` is Server-Sent Events for state and diagrams, and `/message` accepts the same message shapes the VS Code webview sends. The server binds to localhost, checks the `Origin` of POSTs, caps bodies at 1 MB and rejects unknown asset names. It opens the browser with `open`/`xdg-open`/`start`.
 - **Page:** `shared/cli/page.ts` wraps the shared `guidePageHtml()` with `cspSource: 'self'`, adds `shared/cli/theme.ts` (the `--vscode-*` palette for dark, light and `prefers-color-scheme`, with dark as the default), a bottom Ask bar, a full-page diagram overlay, and a bridge. The bridge defines `acquireVsCodeApi` so the Guide client's `postMessage` calls become `fetch('/message')` POSTs, turns SSE messages into the `braniacState` window messages `browserApp.ts` already understands, and adds Alt+] / Alt+[ / Alt+/ shortcuts. `guide.js` is loaded before the inline Guide client script, so the `ready` message it sends is answered after both the renderer and the client are listening.
 - **State:** `cli/player.ts` mirrors the editor players. It polls `~/.braniac/sessions` every 750 ms, accepts tours younger than 10 minutes whose steps are under the watched folders, re-finds each step's first line within ±40 using `cli/files.ts`, reads the displayed code from disk, writes `position.json`, `question.json`, `<tourId>.qa.json` and `windows/cli-<pid>-<rand>.json` (every 30 s), and picks up `answer.json` files newer than its own start. The Ask bar posts a normal question; answers appear under Questions, proactive `say` messages under Updates.
@@ -346,7 +350,7 @@ What else was used during development:
 - **Dependency advisory:** one low-severity KaTeX advisory remains in Mermaid 11.17.2; the fix is Mermaid 12 (major).
 - **Line resolution** re-finds a step's first line within ±40 lines using its exact text; larger drift points at the original line.
 - **Multiple players** with the same folder will all play a tour, including the CLI sidebar.
-- **The CLI player reads code from disk, not from an editor buffer.** Unsaved edits are not reflected, and a step's file is not opened or highlighted; clicking the file prints `file:line` in the terminal instead. It also needs a local Node install and a one-time `npm run cli:build`.
+- **The CLI player reads code from disk, not from an editor buffer.** Unsaved edits are not reflected, and a step's file is not opened or highlighted; clicking the file prints `file:line` in the terminal instead. It also needs a local Node.js 26 (current LTS) or newer and a one-time `npm run cli:build`.
 - **The CLI server is local-only by default** (127.0.0.1, a random free port, Origin-checked POSTs). Binding `--host 0.0.0.0` exposes the Guide and its Ask box to the network; there is no authentication token.
 - **Naming:** the user chose "Braniac" (not "Brainiac"). Internal ids use `braniac` throughout.
 
