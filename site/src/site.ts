@@ -1,34 +1,13 @@
-const vscodeVersion = '0.17.15';
-const pluginVersion = '0.20.0';
-
 export const site = {
   name: 'Braniac',
-  title: 'Braniac — learn to code while Claude writes',
+  title: 'Braniac: learn to code while Claude writes',
   description:
     'Braniac turns Claude Code file changes into guided, block-by-block lessons in VS Code or a browser sidebar beside your terminal, with plain-English explanations, diagrams, Big-O notes and an Ask button that goes back to Claude.',
   repo: 'https://github.com/oliverkuchies/braniac',
   releases: 'https://github.com/oliverkuchies/braniac/releases',
+  latestRelease: 'https://github.com/oliverkuchies/braniac/releases/latest',
   issues: 'https://github.com/oliverkuchies/braniac/issues',
   license: 'https://github.com/oliverkuchies/braniac/blob/main/LICENSE',
-  vscodeVersion,
-  pluginVersion,
-  cliSource: 'https://github.com/oliverkuchies/braniac/tree/main/cli',
-  vscodeMarketplace: 'https://marketplace.visualstudio.com/search?term=braniac&target=VSCode',
-  vscodeDownload: `/downloads/braniac-${vscodeVersion}.vsix`,
-  install: {
-    claude: [
-      'claude plugin marketplace add oliverkuchies/braniac',
-      'claude plugin install braniac@braniac --scope user',
-    ],
-    claudeLocal: [
-      'claude plugin marketplace add /path/to/braniac',
-      'claude plugin install braniac@braniac --scope user',
-    ],
-    vscode: `code --install-extension braniac-${vscodeVersion}.vsix --force`,
-    cli: [
-      'git clone https://github.com/oliverkuchies/braniac',
-      'cd braniac && npm install && npm run cli -- /path/to/project',
-    ],
-    reload: '/reload-plugins',
-  },
+  vscodeMarketplace: 'https://marketplace.visualstudio.com/items?itemName=local.braniac',
+  vscodeDownload: 'https://github.com/oliverkuchies/braniac/releases/latest',
 };

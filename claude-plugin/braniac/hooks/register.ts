@@ -79,21 +79,22 @@ const EDITORS: Editor[] = ['vscode', 'cli', 'other']
 const EDITOR_KEY = `${PLUGIN}:editor`
 const SETUP_OFFERED_KEY = `${PLUGIN}:setup-offered`
 const SETUP_COMMAND = '/braniac:setup'
+const INSTALL_CLI = 'curl -fsSL https://raw.githubusercontent.com/oliverkuchies/braniac/main/scripts/install.sh | bash'
 
 const SETUP_INSTRUCTIONS: Record<Editor, string> = {
   vscode: [
-    '1. Install the Braniac extension from the VS Code Marketplace (search for "Braniac") or, from a release, run `code --install-extension braniac.vsix`.',
+    '1. Install the Braniac extension from the VS Code Marketplace (search for "Braniac", or run `code --install-extension local.braniac`).',
     '2. Open this project in VS Code. If you just installed the extension, run "Developer: Reload Window".',
     '3. Open Braniac in the activity bar. The Guide shows each tour; run `/braniac:tour` after the next code change.',
   ].join('\n'),
   cli: [
-    '1. From your Braniac checkout, run `npm install` once, then `npm run cli -- <project-folder>` (the folder defaults to the current directory). It starts a local Guide server and opens the sidebar in your browser.',
-    '2. Keep that browser window beside the Claude Code terminal. Tours appear automatically; it has Back/Next and an Ask box, and Alt+] / Alt+[ / Alt+/ work there.',
-    '3. Run `/braniac:tour` after the next code change. `npm link ./cli` in the checkout makes `braniac-sidebar` available everywhere.',
+    `1. Install the CLI sidebar: \`${INSTALL_CLI}\`. This puts the \`braniac\` command on your PATH.`,
+    '2. Run `braniac <project-folder>` beside your Claude Code terminal (the folder defaults to the current directory). It opens the Guide in a browser window; tours appear automatically, with Back/Next, an Ask box and Alt+] / Alt+[ / Alt+/.',
+    '3. Run `/braniac:tour` after the next code change to see a tour.',
   ].join('\n'),
   other: [
     'Braniac tours are written by this Claude Code plugin and played by the VS Code extension or the CLI browser sidebar.',
-    '1. Install the Braniac extension for VS Code, or run `npm run cli` from a Braniac checkout for the browser sidebar.',
+    `1. Install the Braniac extension for VS Code, or install the CLI sidebar with \`${INSTALL_CLI}\`.`,
     '2. Open this project in that player.',
     '3. Run `/braniac:tour` after the next code change. Without a player, tours are written under `~/.braniac/sessions` but nothing shows them.',
   ].join('\n'),
@@ -117,10 +118,10 @@ function playerName(editor: Editor | undefined): string {
 
 function playerHint(editor: Editor | undefined): string {
   if (editor === 'cli') {
-    return 'Start the Braniac browser sidebar beside your terminal: run `npm run cli -- <project-folder>` from a Braniac checkout.'
+    return `Install the Braniac CLI sidebar with \`${INSTALL_CLI}\`, then run \`braniac <project-folder>\` beside your terminal.`
   }
   if (editor === 'other') {
-    return 'Install a Braniac player for VS Code, or start the CLI browser sidebar from a Braniac checkout.'
+    return `Install a Braniac player for VS Code, or install the CLI sidebar with \`${INSTALL_CLI}\`.`
   }
   if (editor === 'vscode') {
     return 'Install the Braniac extension, then open this project in VS Code.'

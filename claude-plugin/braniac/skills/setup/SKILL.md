@@ -17,9 +17,9 @@ Question: "Which editor or terminal do you use?"
 Header: "Editor"
 Options:
 
-- "VS Code" — "The Braniac extension plays tours in the Guide sidebar."
-- "Claude Code CLI" — "A browser sidebar sits beside your terminal and follows the tour."
-- "Another editor" — "Braniac needs a player to show tours."
+- "VS Code": "The Braniac extension plays tours in the Guide sidebar."
+- "Claude Code CLI": "A browser sidebar sits beside your terminal and follows the tour."
+- "Another editor": "Braniac needs a player to show tours."
 
 The user may pick Other; treat any other answer as `other`.
 

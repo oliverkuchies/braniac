@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  NODE_VERSION: 22.12.0
+  NODE_VERSION: 26.13.1
   VSCODE_VERSION: 1.144.1
   VSCE_VERSION: 3.9.2
   CLAUDE_CODE_VERSION: 2.1.332

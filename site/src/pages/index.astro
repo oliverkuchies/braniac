@@ -19,37 +19,37 @@ const features = [
     icon: 'layers',
     accent: '#f472b6',
     title: 'Sections, not a wall of text',
-    body: 'Types, logic, tests, tooling — grouped by the role the code plays and ordered foundations-first. The progress bar gives each section its own colour.',
+    body: 'Types, logic and tests, grouped by the role they play and ordered so each one builds on the last.',
   },
   {
     icon: 'braces',
     accent: '#38bdf8',
     title: 'Under the hood, every step',
-    body: 'Up to three short lessons on the exact syntax the block uses, and what the simpler alternative would have cost. Teaching, not a syntax recital.',
+    body: 'Short lessons on the techniques behind each change, and what the simpler path would have cost.',
   },
   {
     icon: 'gauge',
     accent: '#c084fc',
-    title: 'Big-O where it matters',
-    body: 'Loops, sorts and queries get a Time and Space callout, a note on what n actually is, and a cheaper alternative when one exists.',
+    title: 'Cost, where it matters',
+    body: 'How a change performs as it scales, with time and memory in plain English and a cheaper option when one exists.',
   },
   {
     icon: 'book',
     accent: '#4ade80',
     title: 'A glossary that does the work',
-    body: 'The first mention of a term gets a tooltip in every section. Hover [[jitter]] or [[exponential-backoff|exponential backoff]] right here to see it live. SQL keywords and functions come defined out of the box.',
+    body: 'Every term worth knowing, defined right where it appears, so you are never lost in the jargon.',
   },
   {
     icon: 'message',
     accent: '#facc15',
     title: 'Ask Claude from the guide',
-    body: 'Hit Alt+/ or the Ask button and the answer lands in the guide, anchored to the line you are reading. No tab-hopping, no copy-pasting code.',
+    body: 'Ask a follow-up and the answer lands in the guide, anchored to the code you are reading.',
   },
   {
     icon: 'history',
     accent: '#818cf8',
     title: 'Every tour kept',
-    body: 'Past sessions for the open project, grouped by Claude session and folder. Replay any tour with its questions and answers intact.',
+    body: 'Every tour stays in your history. Replay any of them, with its questions and answers intact.',
   },
 ] as const;
 
@@ -58,59 +58,53 @@ const tabs = [
     id: 'tour',
     label: 'The tour',
     heading: 'Your change, mapped before the details.',
-    body: 'Sections for types, logic and tests, a Mermaid diagram of how the pieces fit, and a step counter that never loses your place. Each step highlights the block in the editor (or shows it in the browser sidebar) and explains it in the Guide.',
-    chips: ['Mermaid diagrams', 'Section chips', 'Step counter'],
+    body: 'Sections for types, logic and tests, a diagram of how the pieces fit, and a walkthrough that never loses your place.',
   },
   {
     id: 'under-the-hood',
     label: 'Under the hood',
     heading: 'The lesson, not the textbook.',
-    body: 'Up to three teaching bullets on the techniques the block actually uses ([[generics]], [[satisfies]], [[await]] inside a try), with the simpler alternative and what it would have cost. Glossary terms get tooltips right in the text.',
-    chips: ['Teaching bullets', 'Alternatives', 'Glossary'],
+    body: 'Short, focused explanations of the techniques behind a change, plus the simpler alternative you could have used.',
   },
   {
     id: 'complexity',
     label: 'Complexity',
     heading: 'The cost, called out where it counts.',
-    body: 'Algorithmic blocks get [[big-o|Big-O]] time and extra space, a note on what n is and what dominates, and a cheaper option where one exists. [[n-plus-1|N+1]] round trips included.',
-    chips: ['Time · Space', 'n explained', 'N+1 detection'],
+    body: 'How a change performs as it scales, what dominates, and a cheaper way when one exists.',
   },
 ];
 
 const faqs = [
   {
     q: 'Does my code leave my machine?',
-    a: 'No. The plugin writes JSON into ~/.braniac, the player — the VS Code extension or the CLI browser sidebar — reads it, and the only model involved is the Claude Code session you already have open. There is no Braniac account, server or telemetry.',
+    a: 'No. Everything runs locally, the only model involved is the Claude session you already have open, and there is no Braniac account, server or telemetry.',
   },
   {
     q: 'Do I need Claude Code to use it?',
-    a: 'For guided tours, yes — the Claude Code plugin is what reads the diff and writes the walkthrough. The VS Code extension or CLI browser sidebar is the player, so on its own it has nothing to show.',
+    a: 'Yes. Braniac works alongside Claude Code, turning its changes into lessons. The VS Code extension or the CLI sidebar is where the tour appears.',
   },
   {
     q: 'Can I use it without opening an editor?',
-    a: 'Yes. The CLI browser sidebar starts a small server on your machine and opens the Guide in your browser, so you can keep Claude Code in the terminal and the lesson beside it. It has the same tours, sections, diagrams, history and Ask box, and writes the files under ~/.braniac just like the editor players. It needs Node and a one-time build from the Braniac checkout.',
+    a: 'Yes. Use the CLI sidebar and keep Claude Code in your terminal. The same tours, diagrams, history and Ask box appear beside it.',
   },
   {
     q: 'What does it cost?',
-    a: 'Braniac is free and MIT licensed. Automatic tours are real Claude Code turns, though, so they use your existing plan or API tokens. One tour is one turn.',
+    a: 'Braniac is free and open source. Automatic tours use your existing Claude plan or credits.',
   },
   {
     q: 'Can I turn off automatic tours?',
-    a: 'Yes. Set autoTour to false in /config, then run /braniac:tour whenever you want a walkthrough. You can also tour a specific file or line range by passing it to the command.',
+    a: 'Yes. Tour on demand instead of after every change.',
   },
   {
-    q: 'Does it work with files Claude edited outside its tools?',
-    a: 'Yes, inside a watched git repository. The plugin snapshots the repo at the start and end of each turn, so changes made by scripts, formatters or git checkouts are picked up too. Files outside git and deleted files are not toured.',
+    q: 'Does it catch unexpected changes?',
+    a: 'Yes. Braniac follows the changes Claude makes across your project, however they were made.',
   },
   {
     q: 'Does it work on Windows?',
-    a: 'Partially. Paths assume a POSIX home directory, though there is some handling for USERPROFILE and drive letters. macOS and Linux are the well-tested paths today.',
+    a: 'macOS and Linux are the best-tested today, with Windows support improving.',
   },
 ];
 
-const claudeCommands = site.install.claude;
-const cliCommands = site.install.cli;
-const vscodeCommand = site.install.vscode;
 ---
 
 <Layout>
@@ -129,9 +123,9 @@ const vscodeCommand = site.install.vscode;
           </h1>
 
           <p class="hero-lead" data-reveal style="transition-delay: 120ms">
-            Braniac turns each change Claude makes into a lesson in VS Code or a
-            browser sidebar beside your terminal. Block by block, in plain English — with diagrams,
-            Big-O notes, glossary tooltips, and an Ask button that goes straight back to Claude.
+            Braniac turns each change Claude makes into a lesson in VS Code or beside your terminal.
+            Block by block, in plain English, with diagrams, clear explanations, a glossary, and an
+            Ask button that goes back to Claude.
           </p>
 
           <div class="hero-actions" data-reveal style="transition-delay: 180ms">
@@ -147,7 +141,7 @@ const vscodeCommand = site.install.vscode;
 
           <ul class="hero-meta" data-reveal style="transition-delay: 240ms">
             <li><Icon name="check" size={14} /> Free &amp; MIT licensed</li>
-            <li><Icon name="check" size={14} /> Runs locally in ~/.braniac</li>
+            <li><Icon name="check" size={14} /> Private by design</li>
             <li>
               <a href={site.repo} target="_blank" rel="noopener" style="display: inline-flex; gap: 7px; align-items: center;">
                 <Icon name="github" size={14} /> Open source
@@ -160,12 +154,12 @@ const vscodeCommand = site.install.vscode;
           <div class="frame">
             <div class="frame-bar">
               <span class="lights"><i></i><i></i><i></i></span>
-              <span class="frame-title">retry.ts — uploads-service</span>
+              <span class="frame-title">A real tour</span>
             </div>
             <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the tour overview">
               <Image
                 src={tourOverview}
-                alt="Braniac's Guide sidebar beside retry.ts in VS Code, showing step 1 of 6 with a Mermaid diagram, section chips and an Under the hood lesson."
+                alt="Braniac's Guide beside your code in VS Code, showing a step with a diagram, clear sections and an Under the hood lesson."
                 widths={[720, 1080, 1440, 1920, 2400, 2880]}
                 sizes="(max-width: 1080px) 92vw, 600px"
                 format="webp"
@@ -181,7 +175,7 @@ const vscodeCommand = site.install.vscode;
             <span class="chip-icon"><Icon name="gauge" size={15} /></span>
             <span>
               <small>COMPLEXITY</small>
-              Time O(n) · Space O(1)
+              Time · Space
             </span>
           </div>
 
@@ -195,7 +189,7 @@ const vscodeCommand = site.install.vscode;
 
           <p class="hero-caption">
             <span class="dot"></span>
-            A real tour of retry.ts — generated from the demo workspace.
+            A real tour, generated from a sample project.
           </p>
         </div>
       </div>
@@ -207,8 +201,8 @@ const vscodeCommand = site.install.vscode;
       <div class="section-head section-head--center" data-reveal>
         <h2 class="h2 h2-wide">What a tour looks like.</h2>
         <p class="lede">
-          The diff shows you what changed. Braniac teaches you why it matters, which line to look
-          at, and what you'd write yourself next time.
+          A change tells you what happened. Braniac explains why it matters, which line to look at,
+          and what you would write yourself next time.
         </p>
       </div>
 
@@ -234,12 +228,12 @@ const vscodeCommand = site.install.vscode;
           <div class="frame showcase-frame">
             <div class="frame-bar">
               <span class="lights"><i></i><i></i><i></i></span>
-              <span class="frame-title">uploads-service — retry.ts</span>
+              <span class="frame-title">Your change, explained</span>
             </div>
             <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the tour overview">
               <Image
                 src={tourOverview}
-                alt="The full VS Code window during a Braniac tour: highlighted code on the right and the Guide sidebar with overview, diagram and section chips on the left."
+                alt="The full VS Code window during a Braniac tour: highlighted code on the right and the Guide with an overview, a diagram and clear sections on the left."
                 widths={[960, 1440, 1920, 2400, 2880]}
                 sizes="(max-width: 1180px) 92vw, 1100px"
                 format="webp"
@@ -261,12 +255,12 @@ const vscodeCommand = site.install.vscode;
           <div class="frame showcase-frame">
             <div class="frame-bar">
               <span class="lights"><i></i><i></i><i></i></span>
-              <span class="frame-title">Guide — withRetry loops with backoff</span>
+              <span class="frame-title">Under the hood</span>
             </div>
             <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the under the hood lesson">
               <Image
                 src={underTheHood}
-                alt="A Braniac step titled withRetry loops with backoff, with an Under the hood card teaching generics, await inside try, and exponential backoff."
+                alt="A Braniac step with an Under the hood card teaching the techniques behind the code."
                 widths={[960, 1280, 1920, 2400, 2880]}
                 sizes="(max-width: 1180px) 92vw, 1100px"
                 format="webp"
@@ -288,12 +282,12 @@ const vscodeCommand = site.install.vscode;
           <div class="frame showcase-frame">
             <div class="frame-bar">
               <span class="lights"><i></i><i></i><i></i></span>
-              <span class="frame-title">Guide — complexity callout</span>
+              <span class="frame-title">Complexity, in plain English</span>
             </div>
             <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the complexity callout">
               <Image
                 src={tourComplexity}
-                alt="A Braniac tour step with a purple Complexity callout showing Time O(n) and Space O(1) chips beside the explanation."
+                alt="A Braniac tour step with a callout showing how the code performs over time and space."
                 widths={[960, 1440, 1920, 2400, 2880]}
                 sizes="(max-width: 1180px) 92vw, 1100px"
                 format="webp"
@@ -319,8 +313,8 @@ const vscodeCommand = site.install.vscode;
       <div class="section-head" data-reveal>
         <h2 class="h2">What's inside the Guide.</h2>
         <p class="lede">
-          Sections, lessons on the techniques, complexity notes, glossary tooltips, a history of
-          past tours and an Ask button that goes back to Claude.
+          Sections, lessons on the techniques, notes on cost, a glossary, a history of past tours
+          and an Ask button that goes back to Claude.
         </p>
       </div>
 
@@ -346,14 +340,14 @@ const vscodeCommand = site.install.vscode;
         <div class="split-copy" data-reveal>
           <h2 class="h2">Ask follow-ups.<br />Replay the past.</h2>
           <p class="lede">
-            A tour is not a one-way lecture. Questions go back to the same Claude session and answers
-            land under the step you asked from. Every tour is kept, so the walkthrough you got three
-            weeks ago is still there when you come back to the code.
+            A tour is not a one-way lecture. Ask follow-ups and the answers appear right where you are
+            reading. Every tour is kept, so the walkthrough you got three weeks ago is still there
+            when you come back to the code.
           </p>
           <ul class="checklist">
-            <li><Icon name="check" size={15} /> Ask with <kbd>Alt</kbd>+<kbd>/</kbd> — no prompt to rewrite</li>
-            <li><Icon name="check" size={15} /> Questions, answers and updates threaded per step</li>
-            <li><Icon name="check" size={15} /> Filter history to this project or all projects</li>
+            <li><Icon name="check" size={15} /> Ask a follow-up without rewriting a prompt</li>
+            <li><Icon name="check" size={15} /> Answers anchored to the code you are reading</li>
+            <li><Icon name="check" size={15} /> Keep every tour, so yesterday's walkthrough is still there</li>
           </ul>
           <a class="btn btn--ghost btn--sm split-cta" href="#install">
             <Icon name="download" size={16} />
@@ -366,7 +360,7 @@ const vscodeCommand = site.install.vscode;
             <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the Q&A view">
               <Image
                 src={guideQuestions}
-                alt="Guide sidebar showing questions and answers about jitter, 429 handling and await, each anchored to a line in retry.ts."
+                alt="The Guide showing questions and answers anchored to the code you are reading."
                 widths={[360, 560, 748]}
                 sizes="(max-width: 720px) 44vw, 250px"
                 format="webp"
@@ -401,18 +395,18 @@ const vscodeCommand = site.install.vscode;
         <div class="split-copy" data-reveal>
           <h2 class="h2">Use Braniac from the terminal.</h2>
           <p class="lede">
-            Run Claude Code in the terminal and leave the editor closed. The CLI player starts a
-            local Guide server, opens a browser window next to your prompt, and follows the same
-            tours: sections, Mermaid diagrams, glossary tooltips, history and an Ask box.
+            Run Claude Code in your terminal and leave the editor closed. Braniac opens beside your
+            prompt and follows the same tours (sections, diagrams, history and an Ask box) without
+            an editor.
           </p>
           <ul class="checklist">
-            <li><Icon name="check" size={15} /> Same tours and history as the editor players</li>
+            <li><Icon name="check" size={15} /> The same tours and history as the editor</li>
             <li><Icon name="check" size={15} /> Ask from the browser, answer in Claude Code</li>
-            <li><Icon name="check" size={15} /> Local only: 127.0.0.1, no account, no upload</li>
+            <li><Icon name="check" size={15} /> Private and local: no account, no upload</li>
           </ul>
-          <a class="btn btn--ghost btn--sm split-cta" href="#install">
+          <a class="btn btn--ghost btn--sm split-cta" href={site.latestRelease} target="_blank" rel="noopener">
             <Icon name="terminal" size={16} />
-            Set up the CLI sidebar
+            Get the CLI sidebar
           </a>
         </div>
 
@@ -421,7 +415,7 @@ const vscodeCommand = site.install.vscode;
             <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the CLI sidebar">
               <Image
                 src={cliSidebar}
-                alt="The Braniac CLI sidebar in a browser beside a terminal: a Mermaid retry diagram, section chips, an Under the hood lesson, the highlighted code and an Ask Claude bar."
+                alt="The Braniac CLI sidebar in a browser beside a terminal: a diagram, clear sections, an Under the hood lesson, the highlighted code and an Ask Claude bar."
                 widths={[420, 620, 840]}
                 sizes="(max-width: 900px) 80vw, 400px"
                 format="webp"
@@ -441,9 +435,8 @@ const vscodeCommand = site.install.vscode;
       <div class="section-head" data-reveal>
         <h2 class="h2">How Braniac works.</h2>
         <p class="lede">
-          The Claude Code plugin notices what changed. The VS Code extension or
-          the CLI browser sidebar plays the tour. They talk through JSON in
-          <code>~/.braniac</code> — no servers, no account, no upload.
+          Braniac works alongside Claude Code. When a change is made, it becomes a guided tour in
+          VS Code or beside your terminal: private, local and free.
         </p>
       </div>
 
@@ -455,8 +448,7 @@ const vscodeCommand = site.install.vscode;
           </div>
           <h3>Claude finishes a turn</h3>
           <p>
-            The plugin snapshots the files that changed — including edits made by scripts,
-            formatters or a stray <code>git checkout</code> inside a watched repository.
+            You ask Claude to build or fix something, and it changes your code.
           </p>
         </article>
 
@@ -467,8 +459,8 @@ const vscodeCommand = site.install.vscode;
           </div>
           <h3>Braniac writes the tour</h3>
           <p>
-            Claude loads the teaching voice and builds a sectioned, block-level walkthrough: what
-            changed, how it works, what to watch out for.
+            Braniac turns the change into a sectioned, step-by-step walkthrough: what changed, how it
+            works, and what to watch out for.
           </p>
         </article>
 
@@ -479,17 +471,14 @@ const vscodeCommand = site.install.vscode;
           </div>
           <h3>You get the lesson</h3>
           <p>
-            The Guide opens and the block is highlighted in the editor (or shown in the browser
-            sidebar). Move with <kbd>⌥]</kbd> and <kbd>⌥[</kbd>, ask anything with <kbd>⌥/</kbd>.
-            In the CLI sidebar, the same <kbd>Alt</kbd>+<kbd>]</kbd>,
-            <kbd>Alt</kbd>+<kbd>[</kbd> and <kbd>Alt</kbd>+<kbd>/</kbd> shortcuts do the same job.
+            The tour opens beside your code, each step highlighted and explained in plain English.
+            Move at your own pace and ask anything as you go.
           </p>
         </article>
       </div>
 
       <p class="steps-note">
-        Prefer to drive? Run <code>/braniac:tour</code> whenever you like, or switch automatic tours
-        off with <code>autoTour: false</code> in <code>/config</code>.
+        Prefer to drive? Ask for a tour whenever you like, or switch automatic tours off.
       </p>
     </div>
   </section>
@@ -499,136 +488,29 @@ const vscodeCommand = site.install.vscode;
       <div class="section-head section-head--center" data-reveal>
         <h2 class="h2 h2-wide">Install Braniac</h2>
         <p class="lede">
-          The Claude plugin builds the tours; the VS Code extension or the
-          CLI browser sidebar plays them. Install the Claude plugin and one player. Requires Claude
-          Code with plugin support, plus VS Code 1.90+ or Node for the CLI
-          sidebar — the extension is in the marketplace, the sidebar runs from the repo.
+          Install the Claude plugin and one player: the VS Code extension or the CLI sidebar.
         </p>
       </div>
 
       <div class="install-grid">
-        <article
-          class="install-card install-card--player"
-          data-player-card
-          data-player="vscode"
-          data-reveal
-        >
-          <div class="player-switch">
-            <label class="player-switch-label" for="player-select">Platform</label>
-            <select id="player-select" class="player-select" data-player-select>
-              <option value="vscode">VS Code</option>
-              <option value="cli">Claude Code CLI</option>
-            </select>
+        <article class="install-card install-card--player" data-player="vscode" data-reveal>
+          <div class="install-head">
+            <span class="install-logo"><Icon name="vscode" size={21} /></span>
+            <h3>VS Code extension</h3>
           </div>
-
-          <div class="player-panel" data-player-panel="vscode">
-            <div class="install-head">
-              <span class="install-logo"><Icon name="vscode" size={21} /></span>
-              <h3>VS Code extension</h3>
-              <span class="version">v{site.vscodeVersion}</span>
-            </div>
-            <p>
-              Highlights each block, renders the Guide sidebar, Mermaid diagrams, glossary tooltips
-              and the Ask command.
-            </p>
-
-            <div class="cmd">
-              <div class="cmd-head">
-                <span>Terminal</span>
-                <button
-                  class="copy-btn"
-                  type="button"
-                  data-copy={vscodeCommand}
-                  aria-label="Copy VS Code install command"
-                >
-                  <Icon name="copy" size={12} />
-                  <span data-copy-label>Copy</span>
-                </button>
-              </div>
-              <pre><code><span class="prompt">$</span> {vscodeCommand}</code></pre>
-            </div>
-
-            <div class="install-actions">
-              <a class="btn btn--primary btn--sm" href={site.vscodeDownload} download>
-                <Icon name="download" size={16} />
-                Download .vsix
-              </a>
-              <a class="btn btn--ghost btn--sm" href={site.vscodeMarketplace} target="_blank" rel="noopener">
-                <Icon name="vscode" size={16} />
-                VS Code Marketplace
-              </a>
-              <a class="btn btn--ghost btn--sm" href={site.releases} target="_blank" rel="noopener">
-                Release notes
-              </a>
-            </div>
-
-            <p class="install-note">
-              <Icon name="info" size={14} />
-              <span>
-                After installing, run &ldquo;Developer: Reload Window&rdquo; in VS Code.
-              </span>
-            </p>
-          </div>
-
-          <div class="player-panel" data-player-panel="cli" hidden>
-            <div class="install-head">
-              <span class="install-logo"><Icon name="terminal" size={21} /></span>
-              <h3>CLI browser sidebar</h3>
-              <span class="version">from source</span>
-            </div>
-            <p>
-              Runs the same Guide on a local server and opens it in a browser window beside your
-              terminal. Back/Next, the Ask box, Mermaid diagrams, history and topics all work without
-              an editor.
-            </p>
-
-            <div class="cmd">
-              <div class="cmd-head">
-                <span>Terminal</span>
-                <button
-                  class="copy-btn"
-                  type="button"
-                  data-copy={cliCommands.join('\n')}
-                  aria-label="Copy CLI sidebar install commands"
-                >
-                  <Icon name="copy" size={12} />
-                  <span data-copy-label>Copy</span>
-                </button>
-              </div>
-              <pre><code>{cliCommands.map((command) => (
-                <span class="cmd-line"><span class="prompt">$</span> {command}</span>
-              ))}</code></pre>
-            </div>
-
-            <div class="install-actions">
-              <button
-                class="btn btn--primary btn--sm"
-                type="button"
-                data-copy={cliCommands.join('\n')}
-                aria-label="Copy CLI sidebar install commands"
-              >
-                <Icon name="copy" size={16} />
-                <span data-copy-label>Copy install command</span>
-              </button>
-              <a
-                class="btn btn--ghost btn--sm"
-                href={site.cliSource}
-                target="_blank"
-                rel="noopener"
-              >
-                <Icon name="github" size={16} />
-                Browse the CLI source
-              </a>
-            </div>
-
-            <p class="install-note">
-              <Icon name="info" size={14} />
-              <span>
-                Opens a dark Guide at a local address and prints it. Use <code>--no-open</code> to
-                open it yourself, <code>--theme light</code> for a light window, or
-                <code>npm link ./cli</code> for a global <code>braniac-sidebar</code> command.
-              </span>
-            </p>
+          <p>
+            See every change explained right beside your code, with diagrams, a glossary and the Ask
+            button.
+          </p>
+          <div class="install-actions">
+            <a class="btn btn--primary btn--sm" href={site.vscodeMarketplace} target="_blank" rel="noopener">
+              <Icon name="vscode" size={16} />
+              Get it in the Marketplace
+            </a>
+            <a class="btn btn--ghost btn--sm" href={site.vscodeDownload}>
+              <Icon name="download" size={16} />
+              Download
+            </a>
           </div>
         </article>
 
@@ -636,65 +518,19 @@ const vscodeCommand = site.install.vscode;
           <div class="install-head">
             <span class="install-logo"><Icon name="claude" size={21} strokeWidth={2.2} /></span>
             <h3>Claude Code plugin</h3>
-            <span class="version">v{site.pluginVersion}</span>
           </div>
           <p>
-            Tracks edited files after each Claude turn, writes the tour, and relays your sidebar
-            questions back to the session.
+            Turns every change Claude makes into a guided, block-by-block lesson in VS Code or beside
+            your terminal.
           </p>
-
-          <div class="cmd">
-            <div class="cmd-head">
-              <span>Claude Code</span>
-              <button
-                class="copy-btn"
-                type="button"
-                data-copy={claudeCommands.join('\n')}
-                aria-label="Copy Claude Code install commands"
-              >
-                <Icon name="copy" size={12} />
-                <span data-copy-label>Copy</span>
-              </button>
-            </div>
-            <pre><code>{claudeCommands.map((command) => (
-              <span class="cmd-line"><span class="prompt">$</span> {command}</span>
-            ))}</code></pre>
-          </div>
-
           <div class="install-actions">
-            <button
-              class="btn btn--primary btn--sm"
-              type="button"
-              data-copy={claudeCommands.join('\n')}
-              aria-label="Copy Claude Code install commands"
-            >
-              <Icon name="copy" size={16} />
-              <span data-copy-label>Copy install command</span>
-            </button>
-            <a
-              class="btn btn--ghost btn--sm"
-              href={`${site.repo}/tree/main/claude-plugin/braniac`}
-              target="_blank"
-              rel="noopener"
-            >
-              <Icon name="github" size={16} />
-              Browse the plugin
+            <a class="btn btn--primary btn--sm" href={site.latestRelease} target="_blank" rel="noopener">
+              <Icon name="claude" size={16} strokeWidth={2.2} />
+              Get the plugin
             </a>
           </div>
-
-          <p class="install-note">
-            <Icon name="info" size={14} />
-            <span>
-              Start a new session or run <code>{site.install.reload}</code>. Set <code>autoTour: false</code> in <code>/config</code> to tour on demand only.
-            </span>
-          </p>
         </article>
       </div>
-
-      <p class="steps-note" data-reveal>
-        Installing from a local clone? Use
-        <code>claude plugin marketplace add /path/to/braniac</code> instead.
-      </p>
     </div>
   </section>
 
@@ -921,25 +757,6 @@ const vscodeCommand = site.install.vscode;
           closeButton.focus();
         }
       });
-    }
-  </script>
-
-  <script>
-    const playerSelect = document.querySelector<HTMLSelectElement>('[data-player-select]');
-
-    if (playerSelect) {
-      const playerCard = document.querySelector<HTMLElement>('[data-player-card]');
-      const panels = Array.from(document.querySelectorAll<HTMLElement>('[data-player-panel]'));
-
-      const applyPlayer = (value: string) => {
-        panels.forEach((panel) => {
-          panel.hidden = panel.dataset.playerPanel !== value;
-        });
-        if (playerCard) playerCard.dataset.player = value;
-      };
-
-      applyPlayer(playerSelect.value);
-      playerSelect.addEventListener('change', () => applyPlayer(playerSelect.value));
     }
   </script>
 </Layout>

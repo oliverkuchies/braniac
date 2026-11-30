@@ -52,7 +52,7 @@ describe('setup', () => {
 
     const saved = await $.tool.call({ tool: 'mcp__braniac__setup', editor: 'vscode' })
     expect(String(saved.result)).toContain('Saved editor: VS Code')
-    expect(String(saved.result)).toContain('code --install-extension braniac.vsix')
+    expect(String(saved.result)).toContain('code --install-extension local.braniac')
 
     const read = await $.tool.call({ tool: 'mcp__braniac__setup' })
     expect(String(read.result)).toContain('Saved editor: VS Code')
@@ -71,11 +71,11 @@ describe('setup', () => {
 
     const saved = await $.tool.call({ tool: 'mcp__braniac__setup', editor: 'cli' })
     expect(String(saved.result)).toContain('Saved editor: Claude Code CLI')
-    expect(String(saved.result)).toContain('npm run cli')
+    expect(String(saved.result)).toContain('curl -fsSL')
 
     const read = await $.tool.call({ tool: 'mcp__braniac__setup' })
     expect(String(read.result)).toContain('Saved editor: Claude Code CLI')
-    expect(String(read.result)).toContain('browser window beside the Claude Code terminal')
+    expect(String(read.result)).toContain('braniac <project-folder>')
   })
 
   test('an editor already saved needs no suggestion', async ($, on) => {

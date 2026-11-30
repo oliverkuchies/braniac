@@ -13,10 +13,10 @@ type Options = {
   open: boolean;
 };
 
-const HELP = `Braniac CLI sidebar
+const HELP = `Braniac
 
 Usage:
-  braniac-sidebar [folder...] [options]
+  braniac [folder...] [options]
 
 Shows the Braniac Guide in a browser window that sits beside your terminal and
 follows the tours the Claude Code plugin writes to ~/.braniac/sessions.
@@ -33,6 +33,9 @@ Options:
 The first folder defaults to the current directory.`;
 
 function version(): string {
+  if (process.env.BRANIAC_VERSION) {
+    return process.env.BRANIAC_VERSION;
+  }
   try {
     const file = path.resolve(__dirname, '..', '..', 'package.json');
     return (JSON.parse(fs.readFileSync(file, 'utf8')) as { version?: string }).version ?? '0.0.0';
@@ -43,7 +46,7 @@ function version(): string {
 
 function fail(message: string): never {
   console.error(`Braniac: ${message}`);
-  console.error('Run "braniac-sidebar --help" for usage.');
+  console.error('Run "braniac --help" for usage.');
   process.exit(1);
 }
 
@@ -155,7 +158,7 @@ async function main(): Promise<void> {
   });
 
   console.log('');
-  console.log('Braniac CLI sidebar');
+  console.log('Braniac');
   console.log(`  Guide:   ${running.url}`);
   console.log(`  Folders: ${options.folders.join(', ')}`);
   console.log('  Keep this window running beside your CLI; tours appear here automatically.');
