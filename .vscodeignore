@@ -8,7 +8,6 @@ e2e/**
 playwright.config.ts
 test-results/**
 playwright-report/**
-HANDOVER.md
 .gitignore
 .vscode/**
 tsconfig.json

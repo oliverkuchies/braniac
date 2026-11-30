@@ -51,6 +51,21 @@ const { title = site.title, description = site.description } = Astro.props;
         }
       </style>
     </noscript>
+    <script is:inline>
+      (() => {
+        let stored = null;
+        try {
+          stored = localStorage.getItem('braniac-theme');
+        } catch {}
+        const theme =
+          stored === 'light' || stored === 'dark'
+            ? stored
+            : window.matchMedia('(prefers-color-scheme: light)').matches
+              ? 'light'
+              : 'dark';
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -61,6 +76,43 @@ const { title = site.title, description = site.description } = Astro.props;
     <Footer />
 
     <script>
+      const root = document.documentElement;
+      const themeToggle = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+      const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      const systemLight = window.matchMedia('(prefers-color-scheme: light)');
+
+      const storedTheme = () => {
+        try {
+          return localStorage.getItem('braniac-theme');
+        } catch {
+          return null;
+        }
+      };
+
+      const applyTheme = (theme: 'light' | 'dark', persist: boolean) => {
+        root.dataset.theme = theme;
+        const next = theme === 'light' ? 'dark' : 'light';
+        const label = `Switch to ${next} theme`;
+        themeToggle?.setAttribute('aria-label', label);
+        if (themeToggle) themeToggle.title = label;
+        themeColor?.setAttribute('content', theme === 'light' ? '#f7f8fc' : '#060810');
+        if (!persist) return;
+        try {
+          localStorage.setItem('braniac-theme', theme);
+        } catch {}
+      };
+
+      applyTheme(root.dataset.theme === 'light' ? 'light' : 'dark', false);
+
+      themeToggle?.addEventListener('click', () => {
+        applyTheme(root.dataset.theme === 'light' ? 'dark' : 'light', true);
+      });
+
+      systemLight.addEventListener('change', (event: MediaQueryListEvent) => {
+        if (storedTheme()) return;
+        applyTheme(event.matches ? 'light' : 'dark', false);
+      });
+
       const header = document.querySelector<HTMLElement>('.site-header');
 
       const syncHeader = () => {

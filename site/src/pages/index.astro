@@ -8,11 +8,17 @@ import { site } from '../site';
 import '../styles/home.css';
 
 import tourOverview from '../assets/screenshots/tour-overview.png';
+import tourOverviewLight from '../assets/screenshots/tour-overview-light.png';
 import underTheHood from '../assets/screenshots/under-the-hood.png';
+import underTheHoodLight from '../assets/screenshots/under-the-hood-light.png';
 import tourComplexity from '../assets/screenshots/tour-complexity.png';
+import tourComplexityLight from '../assets/screenshots/tour-complexity-light.png';
 import guideQuestions from '../assets/screenshots/guide-questions.png';
+import guideQuestionsLight from '../assets/screenshots/guide-questions-light.png';
 import guideHistory from '../assets/screenshots/guide-history.png';
+import guideHistoryLight from '../assets/screenshots/guide-history-light.png';
 import cliSidebar from '../assets/screenshots/cli-sidebar.png';
+import cliSidebarLight from '../assets/screenshots/cli-sidebar-light.png';
 
 const features = [
   {
@@ -159,6 +165,7 @@ const faqs = [
             <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the tour overview">
               <Image
                 src={tourOverview}
+                class="shot shot-dark"
                 alt="Braniac's Guide beside your code in VS Code, showing a step with a diagram, clear sections and an Under the hood lesson."
                 widths={[720, 1080, 1440, 1920, 2400, 2880]}
                 sizes="(max-width: 1080px) 92vw, 600px"
@@ -166,6 +173,16 @@ const faqs = [
                 quality={92}
                 loading="eager"
                 fetchpriority="high"
+              />
+              <Image
+                src={tourOverviewLight}
+                class="shot shot-light"
+                alt="Braniac's Guide beside your code in VS Code, showing a step with a diagram, clear sections and an Under the hood lesson."
+                widths={[720, 1080, 1440, 1920, 2400, 2880]}
+                sizes="(max-width: 1080px) 92vw, 600px"
+                format="webp"
+                quality={92}
+                loading="lazy"
               />
               <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
             </button>
@@ -233,6 +250,17 @@ const faqs = [
             <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the tour overview">
               <Image
                 src={tourOverview}
+                class="shot shot-dark"
+                alt="The full VS Code window during a Braniac tour: highlighted code on the right and the Guide with an overview, a diagram and clear sections on the left."
+                widths={[960, 1440, 1920, 2400, 2880]}
+                sizes="(max-width: 1180px) 92vw, 1100px"
+                format="webp"
+                quality={90}
+                loading="lazy"
+              />
+              <Image
+                src={tourOverviewLight}
+                class="shot shot-light"
                 alt="The full VS Code window during a Braniac tour: highlighted code on the right and the Guide with an overview, a diagram and clear sections on the left."
                 widths={[960, 1440, 1920, 2400, 2880]}
                 sizes="(max-width: 1180px) 92vw, 1100px"
@@ -260,6 +288,17 @@ const faqs = [
             <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the under the hood lesson">
               <Image
                 src={underTheHood}
+                class="shot shot-dark"
+                alt="A Braniac step with an Under the hood card teaching the techniques behind the code."
+                widths={[960, 1280, 1920, 2400, 2880]}
+                sizes="(max-width: 1180px) 92vw, 1100px"
+                format="webp"
+                quality={92}
+                loading="lazy"
+              />
+              <Image
+                src={underTheHoodLight}
+                class="shot shot-light"
                 alt="A Braniac step with an Under the hood card teaching the techniques behind the code."
                 widths={[960, 1280, 1920, 2400, 2880]}
                 sizes="(max-width: 1180px) 92vw, 1100px"
@@ -287,6 +326,17 @@ const faqs = [
             <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the complexity callout">
               <Image
                 src={tourComplexity}
+                class="shot shot-dark"
+                alt="A Braniac tour step with a callout showing how the code performs over time and space."
+                widths={[960, 1440, 1920, 2400, 2880]}
+                sizes="(max-width: 1180px) 92vw, 1100px"
+                format="webp"
+                quality={90}
+                loading="lazy"
+              />
+              <Image
+                src={tourComplexityLight}
+                class="shot shot-light"
                 alt="A Braniac tour step with a callout showing how the code performs over time and space."
                 widths={[960, 1440, 1920, 2400, 2880]}
                 sizes="(max-width: 1180px) 92vw, 1100px"
@@ -360,6 +410,17 @@ const faqs = [
             <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the Q&A view">
               <Image
                 src={guideQuestions}
+                class="shot shot-dark"
+                alt="The Guide showing questions and answers anchored to the code you are reading."
+                widths={[360, 560, 748]}
+                sizes="(max-width: 720px) 44vw, 250px"
+                format="webp"
+                quality={90}
+                loading="lazy"
+              />
+              <Image
+                src={guideQuestionsLight}
+                class="shot shot-light"
                 alt="The Guide showing questions and answers anchored to the code you are reading."
                 widths={[360, 560, 748]}
                 sizes="(max-width: 720px) 44vw, 250px"
@@ -374,6 +435,17 @@ const faqs = [
             <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the tour history">
               <Image
                 src={guideHistory}
+                class="shot shot-dark"
+                alt="Guide home showing topics of interest and past sessions grouped by project, with tour counts and replay buttons."
+                widths={[360, 560, 748]}
+                sizes="(max-width: 720px) 44vw, 250px"
+                format="webp"
+                quality={90}
+                loading="lazy"
+              />
+              <Image
+                src={guideHistoryLight}
+                class="shot shot-light"
                 alt="Guide home showing topics of interest and past sessions grouped by project, with tour counts and replay buttons."
                 widths={[360, 560, 748]}
                 sizes="(max-width: 720px) 44vw, 250px"
@@ -415,6 +487,17 @@ const faqs = [
             <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the CLI sidebar">
               <Image
                 src={cliSidebar}
+                class="shot shot-dark"
+                alt="The Braniac CLI sidebar in a browser beside a terminal: a diagram, clear sections, an Under the hood lesson, the highlighted code and an Ask Claude bar."
+                widths={[420, 620, 840]}
+                sizes="(max-width: 900px) 80vw, 400px"
+                format="webp"
+                quality={90}
+                loading="lazy"
+              />
+              <Image
+                src={cliSidebarLight}
+                class="shot shot-light"
                 alt="The Braniac CLI sidebar in a browser beside a terminal: a diagram, clear sections, an Under the hood lesson, the highlighted code and an Ask Claude bar."
                 widths={[420, 620, 840]}
                 sizes="(max-width: 900px) 80vw, 400px"
@@ -651,6 +734,19 @@ const faqs = [
   </script>
 
   <script>
+    document.querySelectorAll<HTMLElement>('.grad').forEach((phrase) => {
+      phrase.addEventListener('mouseenter', () => {
+        if (phrase.classList.contains('is-glistening')) return;
+        phrase.classList.add('is-glistening');
+      });
+
+      phrase.addEventListener('animationend', () => {
+        phrase.classList.remove('is-glistening');
+      });
+    });
+  </script>
+
+  <script>
     const zoomTriggers = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-zoom]'));
 
     if (zoomTriggers.length) {
@@ -703,7 +799,10 @@ const faqs = [
       };
 
       const open = (trigger: HTMLButtonElement) => {
-        const source = trigger.querySelector('img');
+        const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+        const source =
+          trigger.querySelector<HTMLImageElement>(`img.shot-${theme}`) ??
+          trigger.querySelector<HTMLImageElement>('img');
         if (!source) return;
         lastFocus = trigger;
         zoomedImage.src = largestSource(source);

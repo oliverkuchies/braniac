@@ -7,6 +7,7 @@
   --panel-raised: #111a2c;
   --line: rgba(148, 163, 184, 0.14);
   --line-strong: rgba(148, 163, 184, 0.28);
+  --line-hover: rgba(148, 163, 184, 0.24);
   --text: #e8ecf6;
   --muted: #9aa5bc;
   --faint: #6b768f;
@@ -18,12 +19,145 @@
   --violet: #c084fc;
   --green: #4ade80;
   --sky: #38bdf8;
+  --sky-soft: #7dd3fc;
+  --surface-1: rgba(255, 255, 255, 0.025);
+  --surface-2: rgba(255, 255, 255, 0.035);
+  --surface-3: rgba(255, 255, 255, 0.04);
+  --surface-4: rgba(255, 255, 255, 0.05);
+  --surface-5: rgba(255, 255, 255, 0.07);
+  --surface-6: rgba(255, 255, 255, 0.08);
+  --inset: rgba(255, 255, 255, 0.06);
+  --inset-strong: rgba(255, 255, 255, 0.08);
+  --accent-ink: #ffffff;
+  --frame-bg: #0a0f1c;
+  --code-bg: #070b14;
+  --code-text: #c7d2e5;
+  --card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
+  --card-bg-soft: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.008));
+  --glass: rgba(6, 8, 16, 0.76);
+  --glass-soft: rgba(6, 8, 16, 0.72);
+  --drawer-bg: rgba(7, 10, 18, 0.97);
+  --overlay: rgba(4, 6, 12, 0.92);
+  --popover: rgba(10, 15, 28, 0.97);
+  --chip-bg: rgba(10, 15, 28, 0.9);
+  --chip-bg-soft: rgba(10, 15, 28, 0.8);
+  --chip-bg-faint: rgba(10, 15, 28, 0.75);
+  --glow-a: rgba(244, 114, 182, 0.13);
+  --glow-b: rgba(99, 102, 241, 0.16);
+  --hero-glow: rgba(244, 114, 182, 0.16);
+  --art-glow-a: rgba(244, 114, 182, 0.4);
+  --art-glow-b: rgba(99, 102, 241, 0.34);
+  --stack-glow: rgba(244, 114, 182, 0.22);
+  --band-glow-a: rgba(244, 114, 182, 0.2);
+  --band-glow-b: rgba(99, 102, 241, 0.22);
+  --install-glow: rgba(99, 102, 241, 0.1);
+  --grid-line: rgba(148, 163, 184, 0.06);
+  --grid-line-strong: rgba(148, 163, 184, 0.07);
+  --selection-bg: rgba(244, 114, 182, 0.35);
+  --selection-ink: #ffffff;
+  --brand-grad: linear-gradient(180deg, #fff, #c8d1e5);
+  --grad-start: #fbcfe8;
+  --btn-primary-bg: linear-gradient(180deg, var(--amber-soft), var(--amber));
+  --btn-primary-ink: #1d1702;
+  --btn-primary-inset: rgba(255, 255, 255, 0.35);
+  --btn-primary-glow: rgba(250, 204, 21, 0.7);
+  --btn-primary-glow-hover: rgba(250, 204, 21, 0.8);
+  --shadow-frame:
+    0 1px 0 var(--inset) inset,
+    0 40px 100px -30px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(0, 0, 0, 0.4);
+  --shadow-shot:
+    0 1px 0 var(--inset) inset,
+    0 30px 70px -30px rgba(0, 0, 0, 0.9);
+  --shadow-chip: 0 18px 40px -18px rgba(0, 0, 0, 0.9);
+  --shadow-pop: 0 22px 46px -18px rgba(0, 0, 0, 0.9);
+  --shadow-lightbox:
+    0 30px 80px -30px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(148, 163, 184, 0.2);
   --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
   --font-body: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --radius: 18px;
   --max: 1180px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f7f8fc;
+  --bg-soft: #ffffff;
+  --panel: rgba(255, 255, 255, 0.8);
+  --panel-solid: #ffffff;
+  --panel-raised: #ffffff;
+  --line: rgba(15, 23, 42, 0.1);
+  --line-strong: rgba(15, 23, 42, 0.18);
+  --line-hover: rgba(15, 23, 42, 0.22);
+  --text: #101728;
+  --muted: #4c5972;
+  --faint: #636d84;
+  --pink: #db2777;
+  --pink-soft: #be185d;
+  --amber: #d97706;
+  --amber-soft: #92400e;
+  --indigo: #4f46e5;
+  --violet: #7c3aed;
+  --green: #15803d;
+  --sky: #0369a1;
+  --sky-soft: #0369a1;
+  --surface-1: rgba(15, 23, 42, 0.02);
+  --surface-2: rgba(15, 23, 42, 0.025);
+  --surface-3: rgba(15, 23, 42, 0.035);
+  --surface-4: rgba(15, 23, 42, 0.045);
+  --surface-5: rgba(15, 23, 42, 0.06);
+  --surface-6: rgba(15, 23, 42, 0.08);
+  --inset: rgba(255, 255, 255, 0.9);
+  --inset-strong: #ffffff;
+  --accent-ink: #0b1220;
+  --frame-bg: #ffffff;
+  --code-bg: #f3f5fa;
+  --code-text: #1e2839;
+  --card-bg: linear-gradient(180deg, #ffffff, #f7f9fd);
+  --card-bg-soft: linear-gradient(180deg, #ffffff, #fafbfe);
+  --glass: rgba(247, 248, 252, 0.8);
+  --glass-soft: rgba(255, 255, 255, 0.85);
+  --drawer-bg: rgba(248, 249, 253, 0.98);
+  --overlay: rgba(246, 247, 251, 0.94);
+  --popover: #ffffff;
+  --chip-bg: rgba(255, 255, 255, 0.94);
+  --chip-bg-soft: rgba(255, 255, 255, 0.9);
+  --chip-bg-faint: rgba(255, 255, 255, 0.9);
+  --glow-a: rgba(236, 72, 153, 0.1);
+  --glow-b: rgba(99, 102, 241, 0.1);
+  --hero-glow: rgba(236, 72, 153, 0.12);
+  --art-glow-a: rgba(236, 72, 153, 0.26);
+  --art-glow-b: rgba(99, 102, 241, 0.22);
+  --stack-glow: rgba(236, 72, 153, 0.14);
+  --band-glow-a: rgba(236, 72, 153, 0.12);
+  --band-glow-b: rgba(99, 102, 241, 0.12);
+  --install-glow: rgba(99, 102, 241, 0.07);
+  --grid-line: rgba(15, 23, 42, 0.05);
+  --grid-line-strong: rgba(15, 23, 42, 0.05);
+  --selection-bg: rgba(219, 39, 119, 0.2);
+  --selection-ink: #101728;
+  --brand-grad: linear-gradient(180deg, #0b1220, #3a455c);
+  --grad-start: #f472b6;
+  --btn-primary-bg: linear-gradient(180deg, #fde047, #facc15);
+  --btn-primary-ink: #1d1702;
+  --btn-primary-inset: rgba(255, 255, 255, 0.5);
+  --btn-primary-glow: rgba(250, 204, 21, 0.45);
+  --btn-primary-glow-hover: rgba(250, 204, 21, 0.6);
+  --shadow-frame:
+    0 1px 0 var(--inset) inset,
+    0 30px 70px -34px rgba(15, 23, 42, 0.26),
+    0 0 0 1px rgba(15, 23, 42, 0.06);
+  --shadow-shot:
+    0 1px 0 var(--inset) inset,
+    0 26px 60px -34px rgba(15, 23, 42, 0.24);
+  --shadow-chip: 0 18px 40px -20px rgba(15, 23, 42, 0.2);
+  --shadow-pop: 0 22px 46px -20px rgba(15, 23, 42, 0.24);
+  --shadow-lightbox:
+    0 30px 80px -34px rgba(15, 23, 42, 0.28),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
 }
 
 * {
@@ -43,8 +177,8 @@ body {
   line-height: 1.6;
   color: var(--text);
   background:
-    radial-gradient(900px 600px at 88% -8%, rgba(244, 114, 182, 0.13), transparent 62%),
-    radial-gradient(800px 700px at 3% 2%, rgba(99, 102, 241, 0.16), transparent 60%),
+    radial-gradient(900px 600px at 88% -8%, var(--glow-a), transparent 62%),
+    radial-gradient(800px 700px at 3% 2%, var(--glow-b), transparent 60%),
     var(--bg);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -58,15 +192,15 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 72px 72px;
   mask-image: radial-gradient(ellipse 90% 65% at 50% 0%, black 10%, transparent 78%);
 }
 
 ::selection {
-  background: rgba(244, 114, 182, 0.35);
-  color: #fff;
+  background: var(--selection-bg);
+  color: var(--selection-ink);
 }
 
 img,
@@ -165,10 +299,28 @@ pre {
 }
 
 .grad {
-  background: linear-gradient(100deg, #fbcfe8 0%, var(--pink) 42%, var(--amber) 100%);
+  background-image:
+    linear-gradient(110deg, transparent 45%, rgba(255, 255, 255, 0.95) 50%, transparent 55%),
+    linear-gradient(100deg, var(--grad-start) 0%, var(--pink) 42%, var(--amber) 100%);
+  background-repeat: no-repeat;
+  background-size: 200% 100%, 100% 100%;
+  background-position: 105% 0, 0 0;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+.grad.is-glistening {
+  animation: grad-glisten 0.8s ease-in-out;
+}
+
+@keyframes grad-glisten {
+  from {
+    background-position: 105% 0, 0 0;
+  }
+  to {
+    background-position: -10% 0, 0 0;
+  }
 }
 
 .btn {
@@ -211,27 +363,27 @@ pre {
 }
 
 .btn--primary {
-  --btn-bg: linear-gradient(180deg, var(--amber-soft), var(--amber));
+  --btn-bg: var(--btn-primary-bg);
   --btn-border: rgba(250, 204, 21, 0.5);
-  --btn-color: #1d1702;
+  --btn-color: var(--btn-primary-ink);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.35) inset,
-    0 12px 34px -14px rgba(250, 204, 21, 0.7);
+    0 1px 0 var(--btn-primary-inset) inset,
+    0 12px 34px -14px var(--btn-primary-glow);
 }
 
 .btn--primary:hover {
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.35) inset,
-    0 18px 44px -14px rgba(250, 204, 21, 0.8);
+    0 1px 0 var(--btn-primary-inset) inset,
+    0 18px 44px -14px var(--btn-primary-glow-hover);
 }
 
 .btn--ghost {
-  --btn-bg: rgba(255, 255, 255, 0.04);
+  --btn-bg: var(--surface-3);
   backdrop-filter: blur(8px);
 }
 
 .btn--ghost:hover {
-  --btn-bg: rgba(255, 255, 255, 0.07);
+  --btn-bg: var(--surface-5);
   border-color: rgba(244, 114, 182, 0.55);
 }
 
@@ -249,7 +401,7 @@ pre {
   padding: 7px 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--surface-2);
   color: var(--muted);
   font-size: 0.78rem;
   font-weight: 500;

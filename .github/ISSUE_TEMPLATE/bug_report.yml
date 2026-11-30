@@ -1,0 +1,73 @@
+name: Bug report
+description: Something in Braniac does not work as expected.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please remove private code, tokens, and file names you would not share publicly.
+
+        For a security problem, use the Security tab instead of this form.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Install ...
+        2. Run ...
+        3. See ...
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where does it happen
+      multiple: true
+      options:
+        - VS Code extension
+        - CLI browser sidebar
+        - Claude Code plugin
+        - Promo site
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The version of the part that failed, and where you installed it from.
+      placeholder: "0.17.15, installed from the VS Code Marketplace"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, VS Code version, and Node.js or Claude Code version where relevant.
+      placeholder: "macOS 15.3, VS Code 1.144.1, Node 26.6.0, Claude Code 2.1.332"
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or logs
+      description: Optional. Drag in images, or paste output from the VS Code Developer Tools console or the terminal.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: This report contains no private code, tokens, or personal data.
+          required: true

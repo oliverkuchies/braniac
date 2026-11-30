@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Install and usage help
+    url: https://github.com/oliverkuchies/braniac#install
+    about: Setup steps for the VS Code extension, the CLI sidebar, and the Claude Code plugin.
+  - name: Security report
+    url: https://github.com/oliverkuchies/braniac/security/advisories/new
+    about: Report vulnerabilities privately. Please do not open a public issue.
