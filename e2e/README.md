@@ -43,4 +43,4 @@ Not covered here, deliberately:
 - A real Claude turn whose `turn.complete` fires the automatic tour (`startAutoTour`), and the plugin's tool handlers (`start_tour`, `say`, `tour_position`, `learner_profile`).
 - The plugin's git snapshots and skill loading.
 
-Those are verified separately with `claude plugin validate claude-plugin/braniac` and headless `claude -p` sessions, as described in `HANDOVER.md`.
+Those are verified separately with `claude plugin validate claude-plugin/braniac` and headless `claude -p` sessions.

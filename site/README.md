@@ -29,10 +29,16 @@ folder you can deploy anywhere.
   (`releases/latest`). Publish a stable `braniac.vsix` asset there.
 - **CLI sidebar:** the "Get the CLI sidebar" button in the CLI section links to the latest GitHub
   release (`releases/latest`).
-- **Screenshots:** `src/assets/screenshots/` holds copies from `store/` at the repo root. Astro
-  serves them as WebP with a responsive `srcset` at several widths (including ≥2× each slot's display
-  size, so they stay crisp on retina screens) plus `sizes` for each slot. The tall `guide-questions.png`
-  is cropped to the Q&A block.
+- **Screenshots:** `src/assets/screenshots/` holds copies from `store/` at the repo root, one pair per
+  shot: the plain name is the dark capture and the `-light` name is the same shot from the light
+  theme (`store/vscode/`, `store/stories/`, `store/cli/`). The page renders both and shows the one
+  that matches the selected theme, including in the zoom preview. Astro serves them as WebP with a
+  responsive `srcset` at several widths (including ≥2× each slot's display size, so they stay crisp
+  on retina screens) plus `sizes` for each slot. The tall `guide-questions.png` is cropped to the Q&A
+  block.
+- **Theme:** light and dark both ship. An inline script in the layout applies the saved choice (or the
+  system preference) before the first paint, and the sun/moon button in the nav stores the choice in
+  `localStorage['braniac-theme']` and updates `meta[name="theme-color"]`.
 - **Retina icons:** `public/favicon-16x16.png` / `favicon-32x32.png` and
   `public/apple-touch-icon.png` (180) / `apple-touch-icon@2x.png` (360) are PNG variants generated
   from `store/claude/icon-1024.png`; `public/favicon.svg` is the scalable source. The nav and footer

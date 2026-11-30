@@ -195,8 +195,11 @@ async function guideFrame(window, selector) {
 
 const scenarios = {
   'tour-under-the-hood': { theme: 'dark', tour: true, step: 1 },
+  'tour-under-the-hood-light': { theme: 'light', tour: true, step: 1 },
   'tour-overview': { theme: 'dark', tour: true, step: 0 },
+  'tour-overview-light': { theme: 'light', tour: true, step: 0 },
   'tour-complexity': { theme: 'dark', tour: true, step: 3 },
+  'tour-complexity-light': { theme: 'light', tour: true, step: 3 },
   'tour-light': { theme: 'light', tour: true, step: 2 },
   'onboarding': { theme: 'dark', onboarding: true },
   'home': { theme: 'dark', home: true },

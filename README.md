@@ -1,5 +1,8 @@
 # Braniac
 
+[![Checks](https://github.com/oliverkuchies/braniac/actions/workflows/checks.yml/badge.svg)](https://github.com/oliverkuchies/braniac/actions/workflows/checks.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 AI is writing more of the code you ship. It's a fast way to deliver, and an easy way to stop learning.
 
 Braniac turns each change Claude Code makes into a guided tour inside your editor: what it does, the patterns behind it, the trade-offs, the terms worth knowing. It adapts to the topics you want to learn and keeps a history of past tours, so every task still teaches you something instead of becoming a diff you approve without understanding.
@@ -40,8 +43,8 @@ The first session asks which editor or terminal you use and gives the matching s
 - `e2e/`: Playwright end-to-end tests against real VS Code
 - `stories/`: Storybook renderings of the Guide
 - `site/`: the Astro promo site
-- `.github/workflows/checks.yml`: pinned CI for tests, packaging and the plugin
-- `HANDOVER.md`: architecture, bridge protocol, build and release notes
+- `.github/`: CI workflows, issue forms, the pull request template and Dependabot
+- `CONTRIBUTING.md`: local setup, the checks to run and the pull request workflow
 
 ## Build
 
@@ -73,6 +76,12 @@ npm run storybook # Guide stories on port 6006
 ```
 
 The e2e suite needs VS Code at `/Applications/Visual Studio Code.app`; set `VSCODE_APP` to override.
+
+## Contributing
+
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers local setup, the checks to run and what a pull request should include.
+
+This project follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report security issues privately as described in [SECURITY.md](SECURITY.md), not in a public issue.
 
 ## License
 

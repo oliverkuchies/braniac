@@ -191,8 +191,9 @@
     "test:e2e": "npm run copy-mermaid && npm run compile && playwright test",
     "screenshots:stories": "npm run build-storybook && node scripts/screenshots/stories.mjs store/stories",
     "screenshots:vscode": "npm run compile && node scripts/screenshots/vscode.mjs store/vscode",
+    "screenshots:cli": "npm run cli:build && node scripts/screenshots/cli.mjs store/cli",
     "screenshots:claude": "node scripts/screenshots/claude.mjs store/vscode store/claude",
-    "screenshots": "npm run screenshots:stories && npm run screenshots:vscode && npm run screenshots:claude"
+    "screenshots": "npm run screenshots:stories && npm run screenshots:vscode && npm run screenshots:cli && npm run screenshots:claude"
   },
   "devDependencies": {
     "@storybook/html-vite": "10.6.9",
