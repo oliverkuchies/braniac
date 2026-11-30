@@ -2,6 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { readCliState } from './cliState';
 import { startServer } from './server';
 import type { CliTheme } from '../shared/cli/theme';
 
@@ -9,7 +10,7 @@ type Options = {
   folders: string[];
   host: string;
   port: number;
-  theme: CliTheme | 'auto';
+  theme?: CliTheme | 'auto';
   open: boolean;
 };
 
@@ -25,7 +26,7 @@ Options:
   --folder <path>     Watch an extra project folder (repeatable)
   --port <number>     Port for the local server (default: any free port)
   --host <address>    Address to bind (default: 127.0.0.1)
-  --theme <mode>      dark, light or auto (default: dark)
+  --theme <mode>      dark, light or auto (default: the saved choice, then dark)
   --no-open           Do not open a browser window
   -h, --help          Show this help
   -v, --version       Show the version
@@ -55,7 +56,6 @@ function parseArgs(argv: string[]): Options {
     folders: [],
     host: '127.0.0.1',
     port: 0,
-    theme: 'dark',
     open: true,
   };
 
@@ -148,12 +148,15 @@ function openBrowser(url: string): void {
 
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
+  const saved = await readCliState();
+  const theme =
+    options.theme ?? (saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : 'dark');
 
   const running = await startServer({
     folders: options.folders,
     host: options.host,
     port: options.port,
-    theme: options.theme,
+    theme,
     onLog: (line) => console.log(`Braniac · ${line}`),
   });
 

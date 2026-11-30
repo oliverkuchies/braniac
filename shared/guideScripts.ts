@@ -8,8 +8,10 @@ export const MERMAID_SETUP = `
     return classes.contains('vscode-light') || classes.contains('vscode-high-contrast-light') ? 'default' : 'dark';
   }
   let isDiagramReady = false;
+  let diagramThemeName = null;
   function setUpDiagrams() {
-    if (isDiagramReady) {
+    const theme = diagramTheme();
+    if (isDiagramReady && diagramThemeName === theme) {
       return true;
     }
     if (!window.mermaid) {
@@ -18,11 +20,20 @@ export const MERMAID_SETUP = `
     window.mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',
-      theme: diagramTheme(),
+      theme: theme,
       fontFamily: getComputedStyle(document.body).fontFamily,
     });
     isDiagramReady = true;
+    diagramThemeName = theme;
     return true;
+  }
+  function resetDiagrams(root) {
+    for (const block of root.querySelectorAll('.mermaid-block')) {
+      block.querySelector('.mermaid-view')?.remove();
+      block.querySelector('.mermaid-error')?.remove();
+      block.classList.remove('rendered', 'failed');
+      delete block.dataset.done;
+    }
   }
   async function renderDiagrams(root) {
     for (const block of root.querySelectorAll('.mermaid-block:not([data-done])')) {

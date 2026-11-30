@@ -22,6 +22,9 @@ test('the CLI page wires the server bridge before the Guide client', () => {
   assert.match(html, /<title>Braniac Guide<\/title>/);
   assert.match(html, /id="ask-bar"/);
   assert.match(html, /new EventSource\('\/events'\)/);
+  assert.match(html, /id="theme-toggle"/);
+  assert.match(html, /type: 'theme', theme: themeName\(\)/);
+  assert.match(html, /window.resetDiagrams/);
 });
 
 test('the CLI page helps light and auto themes and the diagram overlay', () => {

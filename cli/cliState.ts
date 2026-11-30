@@ -1,10 +1,12 @@
 import { readJson, writeJson } from './bridge';
 import { CLI_STATE_FILE } from './paths';
+import type { CliTheme } from '../shared/cli/theme';
 import type { HistoryScope } from '../shared/guideHtml';
 
 export type CliState = {
   onboardingDismissed?: boolean;
   historyScope?: HistoryScope;
+  theme?: CliTheme;
 };
 
 export async function readCliState(): Promise<CliState> {

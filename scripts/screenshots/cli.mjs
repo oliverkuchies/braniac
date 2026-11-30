@@ -42,7 +42,7 @@ function start(home, theme) {
   return new Promise((resolveStart, rejectStart) => {
     const child = spawn(
       process.execPath,
-      [join(repo, 'cli/bin/braniac.cjs'), workspace, '--no-open', '--theme', theme],
+      [join(repo, 'out/cli/main.js'), workspace, '--no-open', '--theme', theme],
       { cwd: repo, env: { ...process.env, BRANIAC_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'] },
     );
     let log = '';

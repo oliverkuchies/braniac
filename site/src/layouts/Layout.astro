@@ -10,6 +10,7 @@ interface Props {
 }
 
 const { title = site.title, description = site.description } = Astro.props;
+const ogImage = new URL(`${site.base}og.png`, Astro.site).href;
 ---
 
 <!doctype html>
@@ -20,22 +21,22 @@ const { title = site.title, description = site.description } = Astro.props;
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="theme-color" content="#060810" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="apple-touch-icon" sizes="360x360" href="/apple-touch-icon@2x.png" />
+    <link rel="icon" type="image/svg+xml" href={`${site.base}favicon.svg`} />
+    <link rel="icon" type="image/png" sizes="32x32" href={`${site.base}favicon-32x32.png`} />
+    <link rel="icon" type="image/png" sizes="16x16" href={`${site.base}favicon-16x16.png`} />
+    <link rel="apple-touch-icon" sizes="180x180" href={`${site.base}apple-touch-icon.png`} />
+    <link rel="apple-touch-icon" sizes="360x360" href={`${site.base}apple-touch-icon@2x.png`} />
 
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content="/og.png" />
+    <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content="/og.png" />
+    <meta name="twitter:image" content={ogImage} />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -263,36 +264,6 @@ const { title = site.title, description = site.description } = Astro.props;
             button.removeAttribute('data-copied');
             if (label) label.textContent = original;
           }, 1800);
-        });
-      });
-
-      document.querySelectorAll<HTMLElement>('[data-tabs]').forEach((group) => {
-        const tabs = Array.from(group.querySelectorAll<HTMLButtonElement>('[data-tab]'));
-        const panels = Array.from(group.querySelectorAll<HTMLElement>('[data-panel]'));
-
-        const select = (id: string) => {
-          tabs.forEach((tab) => {
-            const active = tab.dataset.tab === id;
-            tab.setAttribute('aria-selected', String(active));
-            tab.tabIndex = active ? 0 : -1;
-          });
-          panels.forEach((panel) => {
-            panel.hidden = panel.dataset.panel !== id;
-          });
-        };
-
-        tabs.forEach((tab, index) => {
-          tab.addEventListener('click', () => select(tab.dataset.tab ?? ''));
-
-          tab.addEventListener('keydown', (event) => {
-            let next: HTMLButtonElement | undefined;
-            if (event.key === 'ArrowRight') next = tabs[(index + 1) % tabs.length];
-            if (event.key === 'ArrowLeft') next = tabs[(index - 1 + tabs.length) % tabs.length];
-            if (!next) return;
-            event.preventDefault();
-            next.focus();
-            select(next.dataset.tab ?? '');
-          });
         });
       });
     </script>
