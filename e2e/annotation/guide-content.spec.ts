@@ -98,7 +98,7 @@ test('defines SQL terms only in SQL code blocks and fenced SQL', async ({ files,
     ],
   };
   const frame = await session.startTour('session-sql', tour);
-  await expect(frame.locator('pre code .sql-term[data-term="SELECT"]')).toBeVisible();
+  await expect(frame.locator('pre code .sql-term[data-term="SELECT"]').first()).toBeVisible();
   await expect(frame.locator('pre code .sql-term[data-term="LEFT JOIN"]').first()).toBeVisible();
   await expect(frame.locator('.md pre code.language-sql .sql-term')).not.toHaveCount(0);
   await expect(
