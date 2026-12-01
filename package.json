@@ -2,7 +2,7 @@
   "name": "braniac",
   "displayName": "Braniac",
   "description": "AI writes code faster than you can learn from it. Braniac turns Claude Code's changes into guided tours in your editor or a browser sidebar — what shipped, the techniques behind it, and what's worth learning — so you keep growing instead of just approving diffs.",
-  "version": "0.17.15",
+  "version": "0.17.16",
   "publisher": "local",
   "license": "MIT",
   "private": true,
@@ -189,10 +189,10 @@
     "typecheck:stories": "tsc -p tsconfig.stories.json",
     "test": "npm run compile && node --test test/*.test.cjs",
     "test:e2e": "npm run copy-mermaid && npm run compile && playwright test",
-    "screenshots:stories": "npm run build-storybook && node scripts/screenshots/stories.mjs store/stories",
-    "screenshots:vscode": "npm run compile && node scripts/screenshots/vscode.mjs store/vscode",
-    "screenshots:cli": "npm run cli:build && node scripts/screenshots/cli.mjs store/cli",
-    "screenshots:claude": "node scripts/screenshots/claude.mjs store/vscode store/claude",
+    "screenshots:stories": "npm run build-storybook && node scripts/screenshots/stories.mjs site/assets/store/stories",
+    "screenshots:vscode": "npm run compile && node scripts/screenshots/vscode.mjs site/assets/store/vscode",
+    "screenshots:cli": "npm run cli:build && node scripts/screenshots/cli.mjs site/assets/store/cli",
+    "screenshots:claude": "node scripts/screenshots/claude.mjs site/assets/store/vscode site/assets/store/claude",
     "screenshots": "npm run screenshots:stories && npm run screenshots:vscode && npm run screenshots:cli && npm run screenshots:claude"
   },
   "devDependencies": {

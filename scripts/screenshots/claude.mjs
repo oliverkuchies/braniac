@@ -4,8 +4,8 @@ import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 
 const repo = resolve(import.meta.dirname, '../..');
-const vscodeDir = resolve(process.argv[2] ?? join(repo, 'store/vscode'));
-const outDir = resolve(process.argv[3] ?? join(repo, 'store/claude'));
+const vscodeDir = resolve(process.argv[2] ?? join(repo, 'site/assets/store/vscode'));
+const outDir = resolve(process.argv[3] ?? join(repo, 'site/assets/store/claude'));
 const SHOTS = ['tour-overview', 'tour-under-the-hood', 'tour-complexity', 'onboarding', 'home'];
 const ICON_SIZE = 1024;
 

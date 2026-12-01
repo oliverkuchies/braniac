@@ -1,4 +1,9 @@
+const base = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+
 export const site = {
+  base,
   name: 'Braniac',
   title: 'Braniac: learn to code while Claude writes',
   description:

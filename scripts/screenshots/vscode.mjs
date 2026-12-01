@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { _electron as electron } from 'playwright';
 
 const repo = resolve(import.meta.dirname, '../..');
-const outDir = resolve(process.argv[2] ?? join(repo, 'store/vscode'));
+const outDir = resolve(process.argv[2] ?? join(repo, 'site/assets/store/vscode'));
 const only = process.argv[3]?.split(',');
 const appPath = process.env.VSCODE_APP ?? '/Applications/Visual Studio Code.app';
 const executablePath = join(appPath, 'Contents/MacOS/Code');

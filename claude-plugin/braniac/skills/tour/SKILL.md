@@ -60,7 +60,7 @@ Before writing any steps, load the `braniac:voice` skill with the Skill tool (un
 - Skip changes that are only whitespace, formatting or comments, unless they are all the user chose.
 - `what`: the block's purpose and the one line that matters. At most 40 words. Don't walk through the code line by line; the sidebar shows it.
 - `title`: at most 5 words, naming the function or area (for example "retryUpload gives up").
-- `explain` ("Under the hood"): teach the techniques the block relies on (generics, type constraints, indexed access types, framework APIs, patterns): what each piece of syntax does here and why it beats the simpler alternative. Up to 3 bullets of 30 words, plus an optional 1–3 line snippet of the alternative. Follow the voice skill's "Teach the code" section. Leave it out only when the block uses nothing beyond basics.
+- `explain` ("Under the hood"): teach the techniques the block relies on (generics, type constraints, indexed access types, framework APIs, patterns): what each piece of syntax does here and why it beats the simpler alternative. Up to 3 bullets of 30 words, plus an optional 1–3 line fenced snippet of the alternative, labelled with its language (sql, ts, bash…). Follow the voice skill's "Teach the code" section. Leave it out only when the block uses nothing beyond basics.
 - `complexity` (optional, algorithmic code only): Big-O `time` and `space`, and a `note` of at most 25 words saying what n is, which line dominates, and any cheaper alternative. Follow the voice skill's "Complexity" section.
 - `note` (optional, at most 20 words): the one thing about this block worth acting on or knowing (a risk, a better alternative, a non-obvious reason). Most steps get none.
 
@@ -68,7 +68,7 @@ Before writing any steps, load the `braniac:voice` skill with the Skill tool (un
 
 For every step:
 
-- `what`, `explain` and `note` are Markdown: `inline code` for identifiers. `what` and `note` are one short paragraph or up to three bullets with no code blocks (the sidebar already shows the step's code); `explain` is bullets and may hold one short snippet.
+- `what`, `explain` and `note` are Markdown: `inline code` for identifiers. Fence every code example with its language (sql, ts, bash…) so it is highlighted. A SQL fragment that reads better in a sentence uses the inline marker: start the inline code with `sql:`, for example `sql:WHERE id = 1`; the marker is stripped and the keywords get definitions. Otherwise a fragment (a WHERE clause, a join, a single call) is still an example and goes in a sql fence. `what` and `note` are one short paragraph or up to three bullets with no code blocks (the sidebar already shows the step's code); `explain` is bullets and may hold one short fenced snippet.
 - A small Mermaid diagram (```mermaid) only when it replaces a paragraph, at most one per tour, usually in the overview.
 
 - `file`: absolute path. `line` and `endLine`: 1-based, as the file is on disk now. When the range does not end at the working tree, read the files to confirm the lines.
