@@ -33,7 +33,7 @@ nvm use
 npm ci
 ```
 
-`README.md` lists what lives in each folder. In short: `shared/` is the editor-independent Guide, `src/` is the VS Code extension, `cli/` is the terminal player, `claude-plugin/braniac/` is the Claude Code plugin and `site/` is the Astro promo site.
+`README.md` lists what lives in each folder. In short: `shared/` is the editor-independent tour UI, `src/` is the VS Code extension, `cli/` is the terminal player, `claude-plugin/braniac/` is the Claude Code plugin and `site/` is the Astro promo site.
 
 ## Run the extension
 
@@ -75,7 +75,7 @@ Run the ones that cover what you changed. CI runs the full set on every pull req
 ```sh
 npm test                   # unit tests (node:test)
 npm run typecheck:stories  # story types
-npm run build-storybook    # Guide stories build
+npm run build-storybook    # Tour stories build
 npm run cli:build          # CLI bundle
 ```
 
@@ -111,7 +111,7 @@ npm run build
 
 ## Style
 
-- TypeScript everywhere, including the plugin hooks and the shared Guide. Keep shared behaviour in `shared/` so the extension and the CLI both get it.
+- TypeScript everywhere, including the plugin hooks and the shared tour UI. Keep shared behaviour in `shared/` so the extension and the CLI both get it.
 - Use the existing patterns before adding a new one. There is no lint or formatter step, so match the surrounding code.
 - Write English without em dashes. Use a comma, colon, full stop, or parentheses instead. This applies to the README, the site, docs and all user-facing copy.
 - User-facing copy exists in the extension, the CLI, the plugin and the promo site. When a message changes, search for the same wording in the other players and update it there too.
@@ -124,7 +124,7 @@ npm run build
 - Fill in the pull request template. Link the issue it closes.
 - Add or update tests for behaviour changes, and a screenshot for visible UI changes.
 - CI has to pass before review. The e2e job runs on macOS and takes the longest.
-- A maintainer reviews every pull request. Expect questions about the bridge format or the shared Guide when a change crosses players.
+- A maintainer reviews every pull request. Expect questions about the bridge format or the shared tour UI when a change crosses players.
 
 ## Licence
 

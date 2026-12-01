@@ -700,7 +700,7 @@ export class TourController
     }
     const section = sectionAt(this.sections, this.index);
     this.statusBar.text = `$(book) Tour ${this.index + 1}/${this.tour.steps.length}${section ? ` · ${section.title}` : ''}`;
-    this.statusBar.tooltip = `${this.tour.title}. Click to open the guide.`;
+    this.statusBar.tooltip = `${this.tour.title}. Click to open Tours.`;
     this.statusBar.show();
   }
 }

@@ -31,6 +31,6 @@ This is a small project without a bug bounty. Reports are acknowledged on a best
 
 Braniac reads and writes JSON under `~/.braniac/` and reads Claude Code session data. Anything that lets another local process, or a web page, read or write those files without permission is in scope.
 
-The CLI server binds to `127.0.0.1` by default, checks the `Origin` header on POSTs, caps request bodies, and rejects unknown assets. Passing `--host 0.0.0.0` deliberately exposes the Guide and its Ask box to the network without authentication; that exposure is documented behaviour. Reports that bypass the localhost binding or the `Origin` check are in scope.
+The CLI server binds to `127.0.0.1` by default, checks the `Origin` header on POSTs, caps request bodies, and rejects unknown assets. Passing `--host 0.0.0.0` deliberately exposes the Tours sidebar and its Ask box to the network without authentication; that exposure is documented behaviour. Reports that bypass the localhost binding or the `Origin` check are in scope.
 
 The promo site in `site/` is static and has no server-side code.

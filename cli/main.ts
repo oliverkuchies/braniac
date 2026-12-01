@@ -19,7 +19,7 @@ const HELP = `Braniac
 Usage:
   braniac [folder...] [options]
 
-Shows the Braniac Guide in a browser window that sits beside your terminal and
+Shows your Braniac tours in a browser window that sits beside your terminal and
 follows the tours the Claude Code plugin writes to ~/.braniac/sessions.
 
 Options:
@@ -162,7 +162,7 @@ async function main(): Promise<void> {
 
   console.log('');
   console.log('Braniac');
-  console.log(`  Guide:   ${running.url}`);
+  console.log(`  Tours:   ${running.url}`);
   console.log(`  Folders: ${options.folders.join(', ')}`);
   console.log('  Keep this window running beside your CLI; tours appear here automatically.');
   console.log('  Press Ctrl+C to stop the sidebar.');

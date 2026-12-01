@@ -20,7 +20,7 @@
 ## Checklist
 
 - [ ] `npm test` passes
-- [ ] `npm run typecheck:stories` and `npm run build-storybook` pass when the Guide changed
+- [ ] `npm run typecheck:stories` and `npm run build-storybook` pass when the tour UI changed
 - [ ] `npm run cli:build` passes when `shared/` or `cli/` changed
 - [ ] `npm run notices` was run and `ThirdPartyNotices.txt` is committed when dependencies changed
 - [ ] `npm run test:e2e` passes on macOS, or I explain below why it was not run

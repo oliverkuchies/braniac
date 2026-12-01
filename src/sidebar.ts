@@ -197,7 +197,7 @@ export class GuideView implements vscode.WebviewViewProvider, vscode.Disposable 
       );
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      html = `<p class="mermaid-error">Braniac could not draw the guide: ${escapeHtml(reason)}</p>`;
+      html = `<p class="mermaid-error">Braniac could not draw this diagram: ${escapeHtml(reason)}</p>`;
     }
     if (count !== this.renderCount || this.view !== view) {
       return;

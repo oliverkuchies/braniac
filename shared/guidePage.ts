@@ -42,7 +42,7 @@ export function guidePageHtml(page: PageOptions): string {
 </style>
 </head>
 <body>
-  <main id="content"><p class="muted">Loading the Braniac guide…</p></main>
+  <main id="content"><p class="muted">Loading your tours…</p></main>
   <section class="plugin-cover" role="alert">
     <span class="plugin-cover-icon">${icon('plug')}</span>
     <h2>Braniac plugin is turned off</h2>

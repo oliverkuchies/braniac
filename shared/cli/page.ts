@@ -19,7 +19,7 @@ const THEME_TOGGLE = `
 
 const DIAGRAM_OVERLAY = `
   <section id="diagram-overlay" hidden>
-    <button id="diagram-back" type="button">← Back to guide</button>
+    <button id="diagram-back" type="button">← Back to Tours</button>
     <div id="diagram-root"></div>
   </section>`;
 
@@ -159,7 +159,7 @@ function bridgeScript(page: CliPageOptions): string {
     var message = JSON.parse(event.data);
     if (message.type === 'state') {
       setCanAsk(Boolean(message.payload && message.payload.canAsk));
-      doc.title = message.payload && message.payload.tour ? message.payload.tour.title + ' · Braniac' : 'Braniac Guide';
+      doc.title = message.payload && message.payload.tour ? message.payload.tour.title + ' · Braniac' : 'Braniac Tours';
       window.postMessage({ type: 'braniacState', payload: message.payload }, '*');
     } else if (message.type === 'diagram') {
       showDiagram(message.source);
@@ -198,7 +198,7 @@ export function cliPageHtml(page: CliPageOptions): string {
   const csp = `script-src 'nonce-${page.nonce}';`;
   return base
     .replace('<html lang="en">', `<html lang="en" data-theme="${page.theme}">`)
-    .replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n<title>Braniac Guide</title>')
+    .replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n<title>Braniac Tours</title>')
     .replace(csp, `${csp} connect-src 'self';`)
     .replace('</head>', `<style>\n${CLI_PAGE_CSS}\n</style>\n</head>`)
     .replace('<main id="content">', `${THEME_TOGGLE}\n  <main id="content">`)
