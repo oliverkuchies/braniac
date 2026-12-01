@@ -1,4 +1,4 @@
-import { SQL_FUNCTION_TERMS, SQL_LANGUAGES, SQL_MARKER_TERMS, SQL_TERMS } from './sqlTerms';
+import { SQL_LANGUAGES, SQL_TERMS } from './sqlTerms';
 
 export const MERMAID_SETUP = `
   const diagramCache = new Map();
@@ -171,8 +171,6 @@ export const SQL_SETUP = `
   const sqlLanguages = ${JSON.stringify(SQL_LANGUAGES)};
   const sqlTerms = ${JSON.stringify(SQL_TERMS)};
   const sqlByName = new Map(sqlTerms.map((entry) => [entry.term.toLowerCase(), entry]));
-  const sqlMarkers = new Set(${JSON.stringify(SQL_MARKER_TERMS.map((term) => term.toLowerCase()))});
-  const sqlFunctions = new Set(${JSON.stringify(SQL_FUNCTION_TERMS.map((term) => term.toLowerCase()))});
   const sqlNotEdge = '[^\\\\p{L}\\\\p{N}_-]';
   const sqlPattern = new RegExp(
     '(^|' + sqlNotEdge + ')(' + sqlTerms.map((entry) => escapeRegex(entry.term)).join('|') + ')(?=' + sqlNotEdge + '|$)',
@@ -207,34 +205,6 @@ export const SQL_SETUP = `
       matches.push({ start: start, end: start + match[2].length, text: match[2], entry: entry });
     }
     return matches;
-  }
-
-  function looksLikeSql(text) {
-    let bare = text.trim();
-    while (bare && '\`\\'"'.includes(bare[0])) {
-      bare = bare.slice(1);
-    }
-    while (bare && '\`\\'"'.includes(bare[bare.length - 1])) {
-      bare = bare.slice(0, -1);
-    }
-    bare = bare.trim();
-    if (bare.endsWith('()')) {
-      const name = bare.slice(0, -2);
-      if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && sqlFunctions.has(name.toLowerCase())) {
-        return true;
-      }
-    }
-    const matches = findSqlMatches(text);
-    let count = 0;
-    for (const match of matches) {
-      const word = match.text;
-      const isUpper = word.length > 1 && word === word.toUpperCase() && /[A-Z]/.test(word);
-      if (isUpper || sqlMarkers.has(match.entry.term.toLowerCase())) {
-        return true;
-      }
-      count++;
-    }
-    return count >= 2;
   }
 
   function annotateSql(element, skipSelector) {
@@ -297,25 +267,10 @@ export const SQL_SETUP = `
     for (const block of root.querySelectorAll('pre code')) {
       if (isSqlBlock(block)) {
         annotateSql(block, '.term, .hljs-comment, .hljs-quote, .hljs-string, .hljs-regexp');
-        continue;
-      }
-      for (const stringNode of block.querySelectorAll('.hljs-string, .hljs-template-string')) {
-        const parent = stringNode.parentElement;
-        if (parent && parent.closest('.hljs-string, .hljs-template-string')) {
-          continue;
-        }
-        if (looksLikeSql(stringNode.textContent)) {
-          annotateSql(stringNode, '.term, .hljs-comment, .hljs-quote, .hljs-regexp');
-        }
       }
     }
-    for (const code of root.querySelectorAll('code')) {
-      if (code.closest('pre') || code.closest('.mermaid-block, .mermaid-source')) {
-        continue;
-      }
-      if (looksLikeSql(code.textContent)) {
-        annotateSql(code, '.term');
-      }
+    for (const code of root.querySelectorAll(':not(pre) > code.language-sql')) {
+      annotateSql(code, '.term');
     }
   }
 `;

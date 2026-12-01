@@ -11,4 +11,11 @@ const markdownIt = new MarkdownIt({
       : '',
 });
 
+markdownIt.renderer.rules.code_inline = (tokens, idx) => {
+  const { content } = tokens[idx];
+  const sql = /^sql:\s*([\s\S]*)$/.exec(content);
+  const text = markdownIt.utils.escapeHtml(sql ? sql[1] : content);
+  return sql ? `<code class="language-sql">${text}</code>` : `<code>${text}</code>`;
+};
+
 export const renderMarkdown: Markdown = async (text) => markdownIt.render(text);
