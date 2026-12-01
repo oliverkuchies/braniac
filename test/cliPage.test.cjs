@@ -19,7 +19,7 @@ test('the CLI page wires the server bridge before the Guide client', () => {
   assert.ok(client > guide, 'the renderer must load before the Guide client posts ready');
   assert.match(html, /data-theme="dark"/);
   assert.match(html, /connect-src 'self'/);
-  assert.match(html, /<title>Braniac Guide<\/title>/);
+  assert.match(html, /<title>Braniac Tours<\/title>/);
   assert.match(html, /id="ask-bar"/);
   assert.match(html, /new EventSource\('\/events'\)/);
   assert.match(html, /id="theme-toggle"/);

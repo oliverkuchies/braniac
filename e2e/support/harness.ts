@@ -348,7 +348,7 @@ async function findFrame(window: Page, selector: string, timeout = 45_000): Prom
 }
 
 async function openGuide(window: Page, selector = '#content'): Promise<Frame> {
-  await runCommand(window, 'Braniac: Open Guide');
+  await runCommand(window, 'Braniac: Open Tours');
   await window.waitForTimeout(500);
   await widenSidebar(window);
   return findFrame(window, selector);

@@ -236,7 +236,7 @@ for (const [name, scenario] of Object.entries(scenarios)) {
         }
         await runCommand(window, 'Notifications: Clear All Notifications');
       } else {
-        await runCommand(window, 'Braniac: Open Guide');
+        await runCommand(window, 'Braniac: Open Tours');
         await widenSidebar(window);
         if (scenario.onboarding) {
           const frame = await guideFrame(window, '.onboarding');

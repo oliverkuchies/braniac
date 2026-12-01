@@ -85,11 +85,11 @@ const SETUP_INSTRUCTIONS: Record<Editor, string> = {
   vscode: [
     '1. Install the Braniac extension from the VS Code Marketplace (search for "Braniac", or run `code --install-extension local.braniac`).',
     '2. Open this project in VS Code. If you just installed the extension, run "Developer: Reload Window".',
-    '3. Open Braniac in the activity bar. The Guide shows each tour; run `/braniac:tour` after the next code change.',
+    '3. Open Braniac in the activity bar. The Tours view shows each tour; run `/braniac:tour` after the next code change.',
   ].join('\n'),
   cli: [
     `1. Install the CLI sidebar: \`${INSTALL_CLI}\`. This puts the \`braniac\` command on your PATH.`,
-    '2. Run `braniac <project-folder>` beside your Claude Code terminal (the folder defaults to the current directory). It opens the Guide in a browser window; tours appear automatically, with Back/Next, an Ask box and Alt+] / Alt+[ / Alt+/.',
+    '2. Run `braniac <project-folder>` beside your Claude Code terminal (the folder defaults to the current directory). It opens the tours window in a browser; tours appear automatically, with Back/Next, an Ask box and Alt+] / Alt+[ / Alt+/.',
     '3. Run `/braniac:tour` after the next code change to see a tour.',
   ].join('\n'),
   other: [

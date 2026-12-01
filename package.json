@@ -61,7 +61,7 @@
       },
       {
         "command": "braniac.tour.guide",
-        "title": "Braniac: Open Guide",
+        "title": "Braniac: Open Tours",
         "icon": "$(book)"
       },
       {
@@ -170,7 +170,7 @@
         {
           "type": "webview",
           "id": "braniac.guide",
-          "name": "Guide"
+          "name": "Tours"
         }
       ]
     }
