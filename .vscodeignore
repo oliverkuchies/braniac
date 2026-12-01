@@ -22,6 +22,5 @@ stories/**
 fixtures/**
 scripts/**
 storybook-static/**
-store/**
 tsconfig.stories.json
 debug-storybook.log

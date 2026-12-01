@@ -191,39 +191,6 @@
   z-index: 2;
 }
 
-.hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 7px 7px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface-2);
-  font-size: 0.78rem;
-  color: var(--muted);
-  margin-bottom: 26px;
-}
-
-.hero-badge strong {
-  font-weight: 500;
-  color: var(--text);
-}
-
-.hero-badge .tag {
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(250, 204, 21, 0.14);
-  color: var(--amber-soft);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.hero-badge .spark {
-  color: var(--amber);
-}
-
 .hero h1 {
   font-size: clamp(2.65rem, 5.4vw, 4.5rem);
   line-height: 1.01;
@@ -950,14 +917,6 @@ body.is-locked {
   background: rgba(250, 204, 21, 0.08);
 }
 
-.step-label {
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-
 .step h3 {
   font-size: 1.08rem;
   margin-bottom: 9px;
@@ -1536,11 +1495,6 @@ kbd {
     grid-row: span 2;
     flex-direction: column;
     gap: 10px;
-  }
-
-  .step-label {
-    writing-mode: vertical-rl;
-    rotate: 180deg;
   }
 
   .step h3 {
