@@ -447,8 +447,8 @@ const STEP_SCHEMA = {
     endLine: { type: 'number', description: '1-based last line of the block (a function, method, class or cohesive group of statements). Leave out only for a single-line step.' },
     code: { type: 'string', description: 'The exact text of the first line, trimmed. Used to re-find the step if lines moved.' },
     title: { type: 'string', description: 'At most 5 words, naming the function or area.' },
-    what: { type: 'string', description: 'The block\'s purpose and the one line that matters. At most 40 words (20 for a single line). Markdown: `inline code` for identifiers, one short paragraph or up to three bullets. No code blocks: the sidebar already shows the code.' },
-    explain: { type: 'string', description: 'Optional "Under the hood": teach the language features, type-system techniques, framework APIs or patterns this block relies on that a mid-level developer may not know. For each, say what that exact syntax does here and why it beats the simpler alternative. Up to 3 bullets of at most 30 words; a 1–3 line snippet of the alternative is welcome. Leave out only when the block uses nothing beyond basics. Markdown.' },
+    what: { type: 'string', description: 'The block\'s purpose and the one line that matters. At most 40 words (20 for a single line). Markdown: `inline code` for identifiers; an inline SQL fragment starts its code with `sql:` (the marker is stripped), e.g. `sql:WHERE id = 1`; one short paragraph or up to three bullets. No code blocks: the sidebar already shows the code.' },
+    explain: { type: 'string', description: 'Optional "Under the hood": teach the language features, type-system techniques, framework APIs or patterns this block relies on that a mid-level developer may not know. For each, say what that exact syntax does here and why it beats the simpler alternative. Up to 3 bullets of at most 30 words; a 1–3 line fenced snippet of the alternative is welcome, labelled with its language (sql, ts, bash…). SQL keywords only get their definitions in a SQL code block, sql fence or `sql:` inline fragment; a fuller fragment (a WHERE clause, a join, one call) is still an example, so fence it as sql too. Leave out only when the block uses nothing beyond basics. Markdown.' },
     complexity: {
       type: 'object',
       description: 'Optional "Complexity", only for algorithmic code: loops over collections, recursion, sorting, searching, data-structure choices, batching, or database access in a loop. Leave out for wiring, config, types and straight-line code.',
@@ -665,7 +665,7 @@ const SAY_TOOL = {
   inputSchema: {
     type: 'object',
     properties: {
-      text: { type: 'string', description: 'The answer, at most 40 words: answer the question and stop. Markdown with `inline code` for identifiers; a code snippet only if it is 1–3 lines and says it better than words.' },
+      text: { type: 'string', description: 'The answer, at most 40 words: answer the question and stop. Markdown with `inline code` for identifiers; an inline SQL fragment starts its code with `sql:` (the marker is stripped), e.g. `sql:WHERE id = 1`; a fenced code snippet labelled with its language only if it is 1–3 lines and says it better than words.' },
       file: { type: 'string', description: 'Absolute path of the file the answer is about.' },
       line: { type: 'number', description: '1-based first line of the code the answer is about.' },
       endLine: { type: 'number', description: '1-based last line, when the answer is about several lines.' },

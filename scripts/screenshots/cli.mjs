@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 
 const repo = resolve(import.meta.dirname, '../..');
-const outDir = resolve(process.argv[2] ?? join(repo, 'store/cli'));
+const outDir = resolve(process.argv[2] ?? join(repo, 'site/assets/store/cli'));
 const themes = (process.argv[3] ?? 'dark,light').split(',');
 const VIEWPORT = { width: 420, height: 900 };
 const workspace = join(repo, 'fixtures/demo/uploads-service');
@@ -42,7 +42,7 @@ function start(home, theme) {
   return new Promise((resolveStart, rejectStart) => {
     const child = spawn(
       process.execPath,
-      [join(repo, 'cli/bin/braniac.cjs'), workspace, '--no-open', '--theme', theme],
+      [join(repo, 'out/cli/main.js'), workspace, '--no-open', '--theme', theme],
       { cwd: repo, env: { ...process.env, BRANIAC_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'] },
     );
     let log = '';

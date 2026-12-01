@@ -6,6 +6,7 @@ import { HistoryStore, isInWorkspace } from './history';
 import { historyFile, SESSIONS_ROOT, sessionFile } from './paths';
 import { ProfileStore } from './profileStore';
 import type { GuidePayload } from '../shared/host';
+import type { CliTheme } from '../shared/cli/theme';
 import type { HistoryScope } from '../shared/guideHtml';
 import { basename, lineLabel, stepTitle } from '../shared/labels';
 import { sectionAt, sectionsOf } from '../shared/model';
@@ -39,6 +40,7 @@ export class Player {
   private onboardingDismissed = false;
   private isEditingProfile = false;
   private plugin: PluginStatus = 'enabled';
+  private savedTheme: CliTheme | undefined;
   private readonly startedAt = Date.now();
   private readonly seen = new Map<string, number>();
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -54,6 +56,7 @@ export class Player {
     const state = await readCliState();
     this.onboardingDismissed = state.onboardingDismissed === true;
     this.historyScope = state.historyScope === 'all' ? 'all' : 'project';
+    this.savedTheme = state.theme === 'light' || state.theme === 'dark' ? state.theme : undefined;
     await this.profiles.load();
     await this.history.refresh();
     this.timer = setInterval(() => void this.poll(), POLL_MS);
@@ -263,6 +266,12 @@ export class Player {
     this.changed();
   }
 
+  async setTheme(theme: CliTheme): Promise<void> {
+    this.savedTheme = theme;
+    await this.persistCliState();
+    this.changed();
+  }
+
   async setHistoryScope(id: unknown): Promise<void> {
     if (id !== 'project' && id !== 'all') {
       return;
@@ -396,6 +405,7 @@ export class Player {
       await writeCliState({
         onboardingDismissed: this.onboardingDismissed,
         historyScope: this.historyScope,
+        ...(this.savedTheme ? { theme: this.savedTheme } : {}),
       });
     } catch {
       return;

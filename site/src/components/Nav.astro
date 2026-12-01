@@ -7,7 +7,6 @@ import { site } from '../site';
 const links = [
   { href: '#tour', label: 'The tour' },
   { href: '#features', label: 'Features' },
-  { href: '#cli', label: 'CLI sidebar' },
   { href: '#how', label: 'How it works' },
   { href: '#install', label: 'Install' },
   { href: '#faq', label: 'FAQ' },
@@ -16,7 +15,7 @@ const links = [
 
 <header class="site-header">
   <div class="wrap nav">
-    <a class="brand" href="/" aria-label="Braniac home">
+    <a class="brand" href={site.base} aria-label="Braniac home">
       <Image src={icon} alt="" width={32} densities={[1, 2]} loading="eager" />
       <span>Braniac</span>
     </a>

@@ -5,7 +5,7 @@ import { serveDirectory } from './serve.mjs';
 
 const repo = resolve(import.meta.dirname, '../..');
 const staticDir = join(repo, 'storybook-static');
-const outDir = resolve(process.argv[2] ?? join(repo, 'store/stories'));
+const outDir = resolve(process.argv[2] ?? join(repo, 'site/assets/store/stories'));
 const themes = (process.argv[3] ?? 'dark,light').split(',');
 
 const index = JSON.parse(readFileSync(join(staticDir, 'index.json'), 'utf8'));

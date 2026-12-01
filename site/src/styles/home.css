@@ -191,39 +191,6 @@
   z-index: 2;
 }
 
-.hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 7px 7px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface-2);
-  font-size: 0.78rem;
-  color: var(--muted);
-  margin-bottom: 26px;
-}
-
-.hero-badge strong {
-  font-weight: 500;
-  color: var(--text);
-}
-
-.hero-badge .tag {
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(250, 204, 21, 0.14);
-  color: var(--amber-soft);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.hero-badge .spark {
-  color: var(--amber);
-}
-
 .hero h1 {
   font-size: clamp(2.65rem, 5.4vw, 4.5rem);
   line-height: 1.01;
@@ -686,7 +653,7 @@ body.is-locked {
   padding-top: clamp(64px, 8vw, 100px);
 }
 
-.tabs {
+.carousel-tabs {
   display: flex;
   gap: 6px;
   width: max-content;
@@ -701,8 +668,91 @@ body.is-locked {
   scrollbar-width: none;
 }
 
-.tabs::-webkit-scrollbar {
+.carousel-tabs::-webkit-scrollbar {
   display: none;
+}
+
+.carousel-viewport {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+.carousel-track {
+  display: flex;
+  transition: transform 0.55s var(--ease);
+  will-change: transform;
+}
+
+.carousel-slide {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+.carousel-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--chip-bg);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  box-shadow: var(--shadow-chip);
+  cursor: pointer;
+  opacity: 0.82;
+  transform: translateY(-50%);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.carousel-arrow:hover {
+  opacity: 1;
+  border-color: var(--pink);
+}
+
+.carousel-arrow:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
+  opacity: 1;
+}
+
+.carousel-arrow--prev {
+  left: 16px;
+}
+
+.carousel-arrow--next {
+  right: 16px;
+}
+
+.carousel-arrow--prev svg {
+  transform: rotate(180deg);
+}
+
+.carousel-captions {
+  display: grid;
+}
+
+.carousel-captions .showcase-caption {
+  grid-area: 1 / 1;
+  margin-top: 26px;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.35s ease,
+    visibility 0.35s ease;
+}
+
+.carousel-captions .showcase-caption.is-active {
+  opacity: 1;
+  visibility: visible;
 }
 
 .tab {
@@ -726,7 +776,7 @@ body.is-locked {
   color: var(--text);
 }
 
-.tab[aria-selected='true'] {
+.tab[aria-current='true'] {
   background: rgba(250, 204, 21, 0.12);
   border-color: rgba(250, 204, 21, 0.32);
   color: var(--amber-soft);
@@ -740,25 +790,6 @@ body.is-locked {
 .showcase-frame .frame img {
   aspect-ratio: 16 / 10;
   object-fit: cover;
-}
-
-.tab-panel {
-  animation: panel-in 0.45s var(--ease);
-}
-
-.tab-panel[hidden] {
-  display: none;
-}
-
-@keyframes panel-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 .showcase-caption {
@@ -884,14 +915,6 @@ body.is-locked {
   font-size: 0.8rem;
   color: var(--amber-soft);
   background: rgba(250, 204, 21, 0.08);
-}
-
-.step-label {
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--faint);
 }
 
 .step h3 {
@@ -1228,19 +1251,6 @@ kbd {
   height: auto;
 }
 
-.cli-stack {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.cli-shot {
-  width: min(400px, 100%);
-}
-
-.cli-shot .zoom-btn {
-  display: block;
-}
-
 .steps-note {
   margin-top: 30px;
   color: var(--faint);
@@ -1487,11 +1497,6 @@ kbd {
     gap: 10px;
   }
 
-  .step-label {
-    writing-mode: vertical-rl;
-    rotate: 180deg;
-  }
-
   .step h3 {
     margin-top: 6px;
   }
@@ -1509,13 +1514,6 @@ kbd {
     max-width: 560px;
     width: 100%;
     margin-inline: auto;
-  }
-
-  .cli-stack {
-    max-width: 420px;
-    width: 100%;
-    margin-inline: auto;
-    justify-content: center;
   }
 
   .repo-band {
@@ -1628,10 +1626,23 @@ kbd {
     margin-bottom: 24px;
   }
 
-  .tabs {
+  .carousel-tabs {
     width: 100%;
     justify-content: flex-start;
     border-radius: 14px;
+  }
+
+  .carousel-arrow {
+    width: 36px;
+    height: 36px;
+  }
+
+  .carousel-arrow--prev {
+    left: 8px;
+  }
+
+  .carousel-arrow--next {
+    right: 8px;
   }
 
   .tab {
