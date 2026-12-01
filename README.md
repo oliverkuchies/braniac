@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="media/icon.png" width="104" height="104" alt="Braniac logo: a brain wearing glasses with a code badge">
+</p>
+
 # Braniac
 
 [![Checks](https://github.com/oliverkuchies/braniac/actions/workflows/checks.yml/badge.svg)](https://github.com/oliverkuchies/braniac/actions/workflows/checks.yml)
@@ -116,15 +120,6 @@ sequenceDiagram
     V->>V: shows it in the tour
 ```
 
-The plugin, the extension and the CLI only talk through JSON files in `~/.braniac/`. There is no hosted service, no account and no database. The model in the loop is the Claude session you already have open.
-
-- The plugin watches for changes from Claude's Edit and Write tools, and snapshots watched git repositories at the start and end of a turn so changes made by scripts, formatters or `git checkout` are caught too.
-- If `autoTour` is on, the plugin asks Claude for a tour after the turn ends. The tour skill reads the diff and writes the structured steps.
-- A player polls `~/.braniac/sessions/`, picks up the tour, highlights each step in the editor (or shows the code in the browser), and writes the current position back.
-- Questions and answers travel the same way: `question.json` one way, `answer.json` the other.
-
-Tours from before 0.10.0, legacy fields from older versions and flat tours without sections are still rendered. Nothing in your history is deleted.
-
 ## Configuration
 
 | Setting | Where | Default |
@@ -134,73 +129,6 @@ Tours from before 0.10.0, legacy fields from older versions and flat tours witho
 | CLI theme | `--theme dark`, `light` or `auto`, or the sun/moon button | dark |
 
 Topics of interest are stored in `~/.braniac/profile.json`, not in VS Code settings, so the plugin can read them and adapt the next tour or answer. A chosen level or topic applies from the next tour, with no reload.
-
-## Privacy
-
-- Tours, questions, answers and your profile live under `~/.braniac/` on your machine.
-- The only model involved is the Claude Code session you already run, so your existing Claude plan and privacy terms apply.
-- The CLI server binds to `127.0.0.1` by default, checks the `Origin` header on POSTs, caps request bodies and only serves the page and its assets. Passing `--host 0.0.0.0` is the one way to expose it to the network, and there is no authentication token.
-- Extension telemetry is off by default and has no endpoint configured. No code, prompts, file names or personal data are sent.
-
-## Known limitations
-
-- **Automatic tours cost a Claude turn.** A tour is a real model request, so it uses tokens from your Claude plan or credits.
-- **Non-Edit/Write changes are found by snapshot, only inside git repositories.** Files outside a watched repository, deleted files, and files that end the turn clean are not toured.
-- **Reloads are mandatory.** VS Code keeps running old extension code until **Developer: Reload Window**, and Claude sessions keep old plugin code until `/reload-plugins`.
-- **Line drift is limited.** A step re-finds its first line within about 40 lines using the saved code, so a larger move points at the original line.
-- **The CLI reads from disk.** Unsaved editor buffers are not reflected, and a step is not opened or highlighted in an editor. Clicking a file prints its absolute `file:line` in the terminal instead.
-- **Paths assume POSIX conventions.** Windows has partial handling, mostly through `USERPROFILE` and drive letters.
-- **Several players can show the same tour.** Every open player whose folders contain the changed files will play it.
-- **Braniac is early software.** The `~/.braniac/` format may change between releases. The bridge types live in [`shared/protocol.ts`](shared/protocol.ts).
-
-## Repository layout
-
-| Path | What it is |
-|---|---|
-| `claude-plugin/braniac/` | Claude Code plugin: hooks, tools and skills |
-| `src/` | VS Code extension |
-| `cli/` | Browser sidebar for terminals: local server, polling, history and profile IO |
-| `shared/` | Editor-independent Guide: types, sections, topics, HTML, CSS and browser renderer |
-| `fixtures/demo/` | Sample workspace used by the demo tour, Storybook and the e2e suite |
-| `test/` | `node:test` unit tests for the pure modules |
-| `e2e/` | Playwright end-to-end tests against a real VS Code window |
-| `stories/` | Storybook renderings of the Guide |
-| `site/` | Astro promo site and the screenshots used here |
-| `scripts/` | Build, screenshot, installer and licence-notice scripts |
-
-## Development
-
-Requires Node.js 26 or newer. `.nvmrc` pins the version CI uses.
-
-```sh
-nvm use
-npm ci
-npm run compile
-```
-
-Press F5 in VS Code and pick **Run Extension** to launch the Extension Development Host. It runs `npm run watch` as its pre-launch task, so changes recompile on save.
-
-```sh
-npm test                   # unit tests
-npm run typecheck:stories  # Storybook types
-npm run build-storybook    # build the Guide stories
-npm run storybook          # or serve them on port 6006
-npm run cli:build          # build the CLI server and browser assets
-npm run test:e2e           # real VS Code via Playwright (macOS)
-```
-
-The e2e suite needs VS Code at `/Applications/Visual Studio Code.app`; set `VSCODE_APP` to override. CI runs the whole set on every push and pull request, including the plugin checks and a licence-notice drift check.
-
-For plugin changes, validate and test the plugin, then refresh the installed copy:
-
-```sh
-claude plugin validate claude-plugin/braniac
-claude plugin test claude-plugin/braniac
-claude plugin marketplace update braniac
-claude plugin update braniac@braniac
-```
-
-Claude Code runs a copy from `~/.claude/plugins/cache/`, not this repository, so bump the version in `claude-plugin/braniac/.claude-plugin/plugin.json` before updating and reload plugins in each session.
 
 ## Contributing
 
