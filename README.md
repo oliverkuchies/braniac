@@ -88,7 +88,7 @@ npm link ./cli
 braniac /path/to/your/project
 ```
 
-The CLI needs Node.js 26 (current LTS) or newer. It opens a dark window in your browser and prints its local address. Keep it beside your terminal: tours appear automatically, with Back and Next, the Ask box, and `Alt+]` / `Alt+[` / `Alt+/`. Use `--no-open` to open the address yourself, `--theme light` or `--theme auto` to change the starting theme, and `--port` or `--host` to control the server.
+The CLI needs Node.js 26 (current LTS) or newer. It opens a dark window in your browser and prints its local address. Keep it beside your terminal: tours appear automatically, with Back and Next and the Ask box. Use `--no-open` to open the address yourself, `--theme light` or `--theme auto` to change the starting theme, and `--port` or `--host` to control the server.
 
 Without a player open, Braniac skips the tour and shows a short message explaining how to install one.
 
