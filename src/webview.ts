@@ -1,12 +1,13 @@
 import * as vscode from 'vscode';
 import type { PageOptions } from '../shared/guidePage';
 import { escapeHtml } from '../shared/html';
+import { markInlineSqlHtml } from '../shared/sqlInline';
 
 export async function renderMarkdown(text: string): Promise<string> {
   try {
     const html = await vscode.commands.executeCommand<unknown>('markdown.api.render', text);
     if (typeof html === 'string') {
-      return html;
+      return markInlineSqlHtml(html);
     }
   } catch {
     return plainText(text);
