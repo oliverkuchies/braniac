@@ -48,7 +48,7 @@ test('defines glossary terms in prose, not in code', async ({ files, launch }) =
   await expect(tooltip).toContainText('Safe to repeat');
 });
 
-test('defines SQL terms in SQL code and inline SQL', async ({ files, launch }) => {
+test('defines SQL terms only in SQL code blocks and fenced SQL', async ({ files, launch }) => {
   files.writeProfile();
   files.writeWorkspace('db/query.sql', [
     'SELECT id, email',
@@ -56,6 +56,11 @@ test('defines SQL terms in SQL code and inline SQL', async ({ files, launch }) =
     'LEFT JOIN teams ON teams.id = users.team_id',
     'WHERE users.active = true',
     'ORDER BY users.created_at DESC;',
+    '',
+  ].join('\n'));
+  files.writeWorkspace('src/bridge.ts', [
+    "export const CONTROL_SELECT = 'controls.select';",
+    'export const FIELDS = { index: 0, count: 0 };',
     '',
   ].join('\n'));
 
@@ -73,20 +78,46 @@ test('defines SQL terms in SQL code and inline SQL', async ({ files, launch }) =
         endLine: 5,
         code: 'SELECT id, email',
         title: 'Active users query',
-        what: 'Reads the active users and their teams. Inline SQL such as `SELECT * FROM users WHERE id = 1` is defined too.',
+        what: 'Reads the active users and their teams, keeping only `sql:WHERE users.active = true` rows; `index` and `count` stay plain.',
+        explain: [
+          'The same shape in a fenced snippet:',
+          '',
+          '```sql',
+          'SELECT * FROM users WHERE id = 1',
+          '```',
+        ].join('\n'),
+      },
+      {
+        file: files.paths.workspace + '/src/bridge.ts',
+        line: 1,
+        endLine: 2,
+        code: "export const CONTROL_SELECT = 'controls.select';",
+        title: 'Bridge constants',
+        what: 'The `{ index, count }` fields keep their names.',
       },
     ],
   };
   const frame = await session.startTour('session-sql', tour);
   await expect(frame.locator('pre code .sql-term[data-term="SELECT"]')).toBeVisible();
   await expect(frame.locator('pre code .sql-term[data-term="LEFT JOIN"]').first()).toBeVisible();
-  await expect(frame.locator('.md code .sql-term')).not.toHaveCount(0);
+  await expect(frame.locator('.md pre code.language-sql .sql-term')).not.toHaveCount(0);
+  await expect(
+    frame.locator('.md :not(pre) > code.language-sql .sql-term[data-term="WHERE"]'),
+  ).toBeVisible();
+  await expect(
+    frame.locator('.md :not(pre) > code:not(.language-sql) .sql-term'),
+  ).toHaveCount(0);
 
   await frame.locator('pre code .sql-term[data-term="SELECT"]').first().hover();
   const tooltip = frame.locator('#term-tooltip');
   await expect(tooltip).toBeVisible();
   await expect(tooltip.locator('strong')).toHaveText('SELECT');
   await expect(tooltip).toContainText('Chooses the columns or values the query returns');
+
+  await frame.locator('.step-link').nth(1).click();
+  await expect(frame.locator('.card.step h3')).toHaveText('Bridge constants');
+  await expect(frame.locator('pre code .sql-term')).toHaveCount(0);
+  await expect(frame.locator('.md :not(pre) > code .sql-term')).toHaveCount(0);
 });
 
 test('renders a legacy flat tour with its old callouts', async ({ files, launch }) => {
