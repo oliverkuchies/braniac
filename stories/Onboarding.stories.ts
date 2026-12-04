@@ -60,13 +60,24 @@ export const PickTopics: Story = {
   },
 };
 
-export const Review: Story = {
-  name: '3 · Anything specific',
+export const Quiz: Story = {
+  name: '3 · The quiz',
   args: { scene: firstRun },
   play: async (context) => {
     await PickTopics.play?.(context);
     const document = await frameDocument(context.canvasElement, '.onboarding');
-    click(document, '[data-ob-nav="3"]');
+    click(document, '[data-ob-step="2"] [data-ob-nav="3"]');
+    click(document, '[data-ob-quiz-count="5"]');
+  },
+};
+
+export const AnythingSpecific: Story = {
+  name: '4 · Anything specific',
+  args: { scene: firstRun },
+  play: async (context) => {
+    await Quiz.play?.(context);
+    const document = await frameDocument(context.canvasElement, '.onboarding');
+    click(document, '[data-ob-step="3"] [data-ob-nav="4"]');
     const focus = document.querySelector('.ob-focus') as HTMLTextAreaElement;
     focus.value = 'Getting fluent in NestJS';
   },

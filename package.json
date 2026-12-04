@@ -2,21 +2,40 @@
   "name": "braniac",
   "displayName": "Braniac",
   "description": "AI writes code faster than you can learn from it. Braniac turns Claude Code's changes into guided tours in your editor or a browser sidebar — what shipped, the techniques behind it, and what's worth learning — so you keep growing instead of just approving diffs.",
-  "version": "0.17.16",
-  "publisher": "local",
+  "version": "0.1.0",
+  "publisher": "oliverkuchies",
   "license": "MIT",
   "private": true,
+  "homepage": "https://oliverkuchies.github.io/braniac",
   "repository": {
     "type": "git",
     "url": "https://github.com/oliverkuchies/braniac.git"
+  },
+  "bugs": {
+    "url": "https://github.com/oliverkuchies/braniac/issues"
   },
   "engines": {
     "vscode": "^1.90.0",
     "node": ">=26"
   },
   "categories": [
+    "Education",
     "Other"
   ],
+  "keywords": [
+    "claude",
+    "claude-code",
+    "ai",
+    "learning",
+    "education",
+    "code-tour",
+    "code-review",
+    "mentor"
+  ],
+  "galleryBanner": {
+    "color": "#0f172a",
+    "theme": "dark"
+  },
   "icon": "media/icon.png",
   "activationEvents": [
     "onStartupFinished"
@@ -49,7 +68,7 @@
       },
       {
         "command": "braniac.tour.ask",
-        "title": "Braniac: Ask Claude a Question"
+        "title": "Braniac: Ask Braniac a Question"
       },
       {
         "command": "braniac.tour.end",
@@ -200,6 +219,7 @@
     "@types/markdown-it": "14.2.0",
     "@types/node": "^26.6.11",
     "@types/vscode": "^1.90.0",
+    "esbuild": "0.28.2",
     "highlight.js": "11.12.0",
     "markdown-it": "15.0.3",
     "mermaid": "12.4.0",

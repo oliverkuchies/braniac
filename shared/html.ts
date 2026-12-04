@@ -18,6 +18,54 @@ export function icon(name: keyof typeof ICON_PATHS): string {
   return `<svg class="i" viewBox="0 0 16 16" aria-hidden="true">${ICON_PATHS[name]}</svg>`;
 }
 
+const MASCOT_LOBES = `
+      <circle cx="10" cy="13" r="4.5"/>
+      <circle cx="13.5" cy="9" r="4.75"/>
+      <circle cx="18.5" cy="9" r="4.75"/>
+      <circle cx="22" cy="13" r="4.5"/>
+      <circle cx="11.25" cy="18.25" r="4.25"/>
+      <circle cx="16" cy="18.75" r="4.5"/>
+      <circle cx="20.75" cy="18.25" r="4.25"/>
+      <circle cx="16" cy="13.5" r="5.75"/>`;
+
+export function mascot(): string {
+  return `<svg class="mascot" viewBox="0 0 32 32" aria-hidden="true">
+    <g class="mc-outline" fill="#831843" stroke="#831843" stroke-width="2">${MASCOT_LOBES}</g>
+    <g class="mc-brain" fill="#f9a8d4">${MASCOT_LOBES}</g>
+    <g class="mc-gyri" fill="none" stroke="#be185d" stroke-width="0.75" stroke-linecap="round">
+      <path d="M16 5.5 C15 7.75 17 9.25 16 11.5"/>
+      <path d="M10.5 10.5 C12 10 12.75 11.25 14 10.75"/>
+      <path d="M18 10.75 C19.25 11.25 20 10 21.5 10.5"/>
+      <path d="M8.75 16 C9.75 17 9 18.25 10 19"/>
+      <path d="M23.25 16 C22.25 17 23 18.25 22 19"/>
+    </g>
+    <g class="mc-frame" fill="none" stroke="#0f172a" stroke-width="1" stroke-linecap="round">
+      <path d="M9.25 14.25 L7 13"/>
+      <path d="M22.75 14.25 L25 13"/>
+      <path d="M15 15 Q16 13.75 17 15"/>
+      <circle cx="12.25" cy="15.5" r="3" fill="#ffffff" fill-opacity="0.35"/>
+      <circle cx="19.75" cy="15.5" r="3" fill="#ffffff" fill-opacity="0.35"/>
+    </g>
+    <g class="mc-eyes" fill="#0f172a">
+      <circle cx="12.6" cy="15.9" r="0.8"/>
+      <circle cx="20.1" cy="15.9" r="0.8"/>
+    </g>
+    <g class="mc-glare" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-linecap="round" stroke-opacity="0.9">
+      <path d="M10.75 14.25 A1.75 1.75 0 0 1 12 13.5"/>
+      <path d="M18.25 14.25 A1.75 1.75 0 0 1 19.5 13.5"/>
+    </g>
+    <path class="mc-smile" d="M14.25 20 Q16 21.5 17.75 20" fill="none" stroke="#831843" stroke-width="0.75" stroke-linecap="round"/>
+    <g class="mc-badge">
+      <rect x="18.25" y="21.25" width="11.5" height="7.25" rx="2" fill="#facc15" stroke="#0f172a" stroke-width="0.85"/>
+      <g fill="none" stroke="#0f172a" stroke-width="0.95" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="22,23.25 20.5,24.875 22,26.5"/>
+        <line x1="24.75" y1="23" x2="23.5" y2="26.75"/>
+        <polyline points="26.25,23.25 27.75,24.875 26.25,26.5"/>
+      </g>
+    </g>
+  </svg>`;
+}
+
 
 export function escapeHtml(text: string): string {
   return text

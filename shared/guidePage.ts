@@ -1,6 +1,6 @@
 import { GLOSSARY_CSS, GUIDE_CSS, MERMAID_CSS } from './guideCss';
 import { GLOSSARY_SETUP, GUIDE_CLIENT_SCRIPT, MERMAID_SETUP, SQL_SETUP } from './guideScripts';
-import { escapeHtml, icon } from './html';
+import { escapeHtml, icon, mascot } from './html';
 
 export type PageOptions = { cspSource: string; mermaidSrc: string; nonce: string };
 
@@ -42,6 +42,10 @@ export function guidePageHtml(page: PageOptions): string {
 </style>
 </head>
 <body>
+  <header class="brand-bar" aria-label="Braniac">
+    <span class="brand-mascot">${mascot()}</span>
+    <span class="brand-name">Braniac</span>
+  </header>
   <main id="content"><p class="muted">Loading your tours…</p></main>
   <section class="plugin-cover" role="alert">
     <span class="plugin-cover-icon">${icon('plug')}</span>
@@ -50,6 +54,10 @@ export function guidePageHtml(page: PageOptions): string {
     <p>In Claude Code, run</p>
     <code>/plugin enable braniac@braniac</code>
   </section>
+  <form id="ask-bar" autocomplete="off" hidden>
+    <input id="ask-input" type="text" placeholder="Ask Braniac about this step…" aria-label="Ask Braniac about this step" />
+    <button id="ask-submit" type="submit">Ask</button>
+  </form>
   <div id="term-tooltip" role="tooltip" hidden></div>
 <script nonce="${page.nonce}" src="${page.mermaidSrc}"></script>
 <script nonce="${page.nonce}">

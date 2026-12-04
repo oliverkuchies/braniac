@@ -26,6 +26,20 @@ export type TopicId = (typeof TOPICS)[number]['id'];
 
 export const MAX_FOCUS_LENGTH = 300;
 
+export const QUIZ_QUESTIONS = [3, 5] as const;
+
+export type QuizQuestions = (typeof QUIZ_QUESTIONS)[number];
+
+export type QuizSettings = {
+  enabled: boolean;
+  questions: QuizQuestions;
+};
+
+export const DEFAULT_QUIZ_SETTINGS: QuizSettings = {
+  enabled: true,
+  questions: 3,
+};
+
 export type Goal = { id: string; label: string };
 
 export type Profile = {
@@ -33,10 +47,26 @@ export type Profile = {
   level: Level;
   goals: Goal[];
   focus?: string;
+  quiz: QuizSettings;
   updatedAt: number;
 };
 
 const isLevel = (value: unknown): value is Level => LEVELS.some((level) => level.id === value);
+
+const isQuizQuestions = (value: unknown): value is QuizQuestions =>
+  QUIZ_QUESTIONS.some((count) => count === value);
+
+export function toQuizSettings(raw: unknown): QuizSettings {
+  const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    enabled: typeof value.enabled === 'boolean' ? value.enabled : DEFAULT_QUIZ_SETTINGS.enabled,
+    questions: isQuizQuestions(value.questions) ? value.questions : DEFAULT_QUIZ_SETTINGS.questions,
+  };
+}
+
+export function quizSettingsOf(profile: Profile | undefined): QuizSettings {
+  return profile?.quiz ?? DEFAULT_QUIZ_SETTINGS;
+}
 
 export function toProfile(raw: unknown): Profile | undefined {
   if (!raw || typeof raw !== 'object') {
@@ -63,6 +93,7 @@ export function toProfile(raw: unknown): Profile | undefined {
     level: value.level,
     goals,
     focus,
+    quiz: toQuizSettings(value.quiz),
     updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : Date.now(),
   };
 }

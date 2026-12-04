@@ -35,6 +35,9 @@ export type TourStep = {
   line: number;
   endLine?: number;
   code?: string;
+  source?: string;
+  diff?: { kind: 'add' | 'del' | 'context' | 'gap'; text: string }[];
+  remember?: string[];
   title?: string;
   what: string;
   explain?: string;
@@ -59,6 +62,22 @@ export type Tour = {
   createdAt: number;
   sections?: { title: string; kind?: string; summary?: string }[];
   steps: TourStep[];
+  recall?: {
+    question: string;
+    answer: string;
+    hint?: string;
+    concept?: string;
+    step?: number;
+  }[];
+  activities?: {
+    id: string;
+    kind: string;
+    prompt: string;
+    concept?: string;
+    step?: number;
+    explain: string;
+    payload: Record<string, unknown>;
+  }[];
 };
 
 export type Profile = {
@@ -66,6 +85,7 @@ export type Profile = {
   level: 'new' | 'junior' | 'mid' | 'senior';
   goals: { id: string; label: string }[];
   focus?: string;
+  quiz?: { enabled: boolean; questions: number };
   updatedAt: number;
 };
 

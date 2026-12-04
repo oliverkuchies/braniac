@@ -1,0 +1,11 @@
+---
+import { mascot } from '../../../shared/html';
+
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<span class:list={['brand-mark', className]} aria-hidden="true" set:html={mascot()} />

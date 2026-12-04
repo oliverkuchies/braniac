@@ -41,7 +41,7 @@ Tour only the files they chose. The tour is grouped by what the code does (secti
 
 ## 4. Write the steps
 
-Read each chosen file around its changes so the explanations are grounded in the actual code.
+Read each chosen file around its changes so the explanations are grounded in the actual code. The overview describes the system, not just the diff: when the change touches a flow you have not already worked in, read enough around it (the entry point, the callers, the README or docs) to say what that part of the app does and name its main pieces.
 
 Before writing any steps, load the `braniac:voice` skill with the Skill tool (unless it is already loaded in this conversation) and write every title, overview, explanation and answer in that voice. Then call `mcp__braniac__learner_profile` (every tour: the developer can change it at any time) and adapt the tour to their level and topics of interest as the voice skill's "Topics of interest" section says. **Keep everything short**: the voice skill's word limits are hard ceilings, and shorter is better.
 
@@ -53,29 +53,78 @@ Before writing any steps, load the `braniac:voice` skill with the Skill tool (un
 - Group by role, not by file: one file can feed two sections, and a section can span several files.
 - Order the sections so each builds on the last: foundations first (types, data), then logic and API, then UI, then tests, tooling and config. Order the steps inside a section the same way, top to bottom within a file.
 - A change with one concern gets one section. Don't make a section for a single trivial step: fold it into the nearest one.
-- `summary` (optional, at most 20 words): what this group changes as a whole, when the title alone doesn't say it. Don't repeat the overview.
+- `summary` (optional, at most 20 words): what this group changes as a whole, when the title alone doesn't say it. Put setup its steps share here so they need not repeat it. Don't repeat the overview.
 
 - For a new block, cover the whole block: `line` is its first line (the signature), `endLine` its last.
 - For a block that was only partly changed, cover the changed region inside it, title it with the block's name, and focus `what` on what changed and how it alters the block's behaviour.
 - Skip changes that are only whitespace, formatting or comments, unless they are all the user chose.
-- `what`: the block's purpose and the one line that matters. At most 40 words. Don't walk through the code line by line; the sidebar shows it.
+- `what`: the moment or trigger the block belongs to, what it is responsible for there, then the one line that matters. Add only the context that block needs: the overview has the system, the section `summary` has any shared flow, and the glossary defines names once. At most 40 words. If it needs more than one sentence, put each sentence in its own short paragraph separated by a blank line. Never run two sentences together in one paragraph. For example:
+
+  > After `osacompile` builds the applet, one PlistBuddy call adds the URL scheme and display keys.
+  >
+  > Two more `-c` commands stamp `$version` into both version keys.
+
+  Don't restate the title or walk through the code line by line; the sidebar shows it.
 - `title`: at most 5 words, naming the function or area (for example "retryUpload gives up").
+- `remember`: one to three short points the recall quiz will test about this step. Each is a fact, not a task: the behaviour, the reason, or the failure mode. At most 12 words each. These are the facts behind the recall questions, so write them before the questions and keep the questions aligned with them.
 - `explain` ("Under the hood"): teach the techniques the block relies on (generics, type constraints, indexed access types, framework APIs, patterns): what each piece of syntax does here and why it beats the simpler alternative. Up to 3 bullets of 30 words, plus an optional 1–3 line fenced snippet of the alternative, labelled with its language (sql, ts, bash…). Follow the voice skill's "Teach the code" section. Leave it out only when the block uses nothing beyond basics.
 - `complexity` (optional, algorithmic code only): Big-O `time` and `space`, and a `note` of at most 25 words saying what n is, which line dominates, and any cheaper alternative. Follow the voice skill's "Complexity" section.
 - `note` (optional, at most 20 words): the one thing about this block worth acting on or knowing (a risk, a better alternative, a non-obvious reason). Most steps get none.
+
+If a step would need a long explanation, a diff and a code block all at once, split it at the natural boundary into two steps. A step should read in about a minute; a smaller step is easier to acknowledge and to recall. Prefer two clear steps over one wall of detail.
 
 **Line level, only when the user asked for detail** (section 1): one step per added line that does something, with consecutive lines that form one construct (a call split over lines, an object literal) grouped into one step using `endLine`. Leave out blank lines and lone brackets. `what` at most 20 words.
 
 For every step:
 
-- `what`, `explain` and `note` are Markdown: `inline code` for identifiers. Fence every code example with its language (sql, ts, bash…) so it is highlighted. A SQL fragment that reads better in a sentence uses the inline marker: start the inline code with `sql:`, for example `sql:WHERE id = 1`; the marker is stripped and the keywords get definitions. Otherwise a fragment (a WHERE clause, a join, a single call) is still an example and goes in a sql fence. `what` and `note` are one short paragraph or up to three bullets with no code blocks (the sidebar already shows the step's code); `explain` is bullets and may hold one short fenced snippet.
+- `what`, `explain`, `note` and each `remember` point are Markdown: `inline code` for identifiers. Fence every code example with its language (sql, ts, bash…) so it is highlighted. A SQL fragment that reads better in a sentence uses the inline marker: start the inline code with `sql:`, for example `sql:WHERE id = 1`; the marker is stripped and the keywords get definitions. Otherwise a fragment (a WHERE clause, a join, a single call) is still an example and goes in a sql fence. `what` and `note` are one short paragraph or up to three bullets with no code blocks (the sidebar already shows the step's code); `explain` is bullets and may hold one short fenced snippet.
 - A small Mermaid diagram (```mermaid) only when it replaces a paragraph, at most one per tour, usually in the overview.
 
 - `file`: absolute path. `line` and `endLine`: 1-based, as the file is on disk now. When the range does not end at the working tree, read the files to confirm the lines.
 - `code`: the exact text of the step's first line, trimmed.
+
+### Write the recall questions
+
+After the steps, write questions that test whether the developer can recall the change without rereading it. The learner profile from `mcp__braniac__learner_profile` decides how many: three by default, five when they chose the long quiz, and none when their quiz is off (leave `recall` out entirely).
+
+- One **what**: what the change does in a specific situation.
+- One **why**: why it is shaped this way, or why the simpler alternative is not used.
+- One **what if**: what breaks or changes if a key line is removed or altered.
+- For a five-question quiz, add one more **what if** and one connection to a topic of interest.
+
+Ground each question in the actual code and in the step's `remember` points. The answer is 1–3 sentences and at most 50 words, and it names the specific behaviour or reason, not a restatement of the step. A hint points at the right area without giving the answer away. A concept is a 1–3 word label such as "exponential backoff" or "idempotency". Set `step` to the 0-based index of the step the question is about when there is one, so the review can show its code. Free recall, never multiple choice.
+
+### Write the quiz activities
+
+Besides the recall questions, write 1–3 `activities` when the tour has material that suits a puzzle. The player substitutes them for recall questions one-for-one, so a three-question quiz still has three items and at least one stays free recall. Only these four kinds exist; do not invent others.
+
+Write each activity **flat on the object** — `kind`, `explain`, `step`, `concept`, and the fields that kind needs. Do not nest them under `payload`. If you leave out `prompt`, the player uses a sensible default; `code` for `what-breaks` and `cost-check` defaults to the step's code.
+
+- `order-flow` — a Mermaid flowchart, sequence or state diagram, or a multi-step flow. Give 2–8 short `nodes` in the correct order, the real `edges`, and `answer` as the node ids in order. Keep each label to a few words.
+- `cloze` — a load-bearing line (a guard, join, transaction or retry condition). Put exactly one `___` in `code`; `answer` is the exact expression. Add 3–5 `options` drawn from the tour for new/junior readers, or leave them out for free text.
+- `what-breaks` — remove or alter one line. `change` says what changed in one sentence; `answer` is the consequence, and `explain` is why it happens. The player sends the reader's answer to Claude, which judges it against both, so write them as the model answer and its reason. Free text; the reader can retry.
+- `cost-check` — a step with `complexity`. `answer` is `"time O(n), space O(1)"` (or `{ time, space, n? }`); add `n` when the complexity note names it.
+
+Example activities:
+
+```json
+{"kind":"cloze","step":2,"code":"const uncached = names.filter((name) => ___);","answer":"cached[name] === undefined","explain":"Only names the cache did not return go to SSM.","concept":"partial cache hit"}
+{"kind":"what-breaks","step":1,"change":"Remove the `if (value !== null)` guard, so every result is cached.","answer":"An empty parameter is cached as null for 15 minutes, so a later value is missed.","explain":"The guard is what makes empty values get asked for again."}
+{"kind":"cost-check","step":2,"answer":"time O(n), space O(n)","n":"the number of names passed in","explain":"One parallel cache lookup per name, plus at most one GetParameters round trip."}
+```
+
+Rules:
+
+- Ground every answer in the tour. If the code, diagram or `complexity` does not establish it, skip the activity.
+- One sentence of `explain`, saying why the answer is right, in the step's own words.
+- Set `step` to the 0-based index it tests.
+- A `concept` of 1–3 words helps the review chips.
+- Options and distractors must come from the tour: real node names, real terms, or the alternatives the step already mentions. Never invent them.
+- The puzzle must be answerable from what the tour showed. If it needs outside knowledge, drop it.
+
 ## 5. Play it
 
-Call `mcp__braniac__start_tour` with a `title` (at most 6 words), an `overview` ("What you've built": 1–2 sentences, at most 35 words), the `sections` (each with its `title`, `kind`, optional `summary` and `steps`), and a `glossary` of the less common terms you used (definitions of at most 15 words). Nothing else: a tour has exactly these parts.
+Call `mcp__braniac__start_tour` with a `title` (at most 6 words), an `overview` ("What you've built": first where the change sits in the system, in plain words for a reader who has never seen this repo, then what it does and the problem it solves; 2–3 sentences, at most 70 words per the voice skill's "Orient before explaining"), the `sections` (each with its `title`, `kind`, optional `summary` and `steps`), `recall` (the number of questions their quiz settings ask for, each with `question`, `answer`, and optional `hint`, `concept` and `step`; omit it when their quiz is off), up to three `activities` for the puzzles above, and a `glossary` of the less common terms and internal names you used (definitions of at most 15 words). Nothing else: a tour has exactly these parts. Pass the git range from section 1 as `range` (for example `main...HEAD`) when the user gave one; leave it out for a tour of uncommitted changes. The player uses it to show each step's added and removed lines as a diff.
 
 If the tool says no player window picked the tour up, pass on its instructions. Otherwise reply in one line: the tour is playing in the Braniac sidebar, with its sections (for example "Braniac tour is open in VS Code: Data layer (2), Tests (1), Tooling (1).").
 

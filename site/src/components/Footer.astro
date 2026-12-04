@@ -1,6 +1,5 @@
 ---
-import { Image } from 'astro:assets';
-import icon from '../assets/icon.png';
+import Mascot from './Mascot.astro';
 import { site } from '../site';
 
 const year = new Date().getFullYear();
@@ -11,7 +10,7 @@ const year = new Date().getFullYear();
     <div class="foot-top">
       <div class="foot-brand">
         <a class="brand" href={site.base}>
-          <Image src={icon} alt="" width={32} densities={[1, 2]} loading="lazy" />
+          <Mascot />
           <span>Braniac</span>
         </a>
         <p>
@@ -35,7 +34,7 @@ const year = new Date().getFullYear();
     <div class="foot-bottom">
       <span>© {year} Braniac · MIT licensed</span>
       <span>
-        <a href={site.latestRelease} target="_blank" rel="noopener">Extension, plugin and CLI: latest releases</a>
+        <a href={site.releases} target="_blank" rel="noopener">Extension and CLI: releases</a>
       </span>
       <span>Made for people who learn from the code they didn't type.</span>
     </div>

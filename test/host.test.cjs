@@ -89,6 +89,23 @@ test('respects a dismissed onboarding and a saved profile', () => {
   assert.equal(profiled.view.isOnboarding, false);
 });
 
+test('passes recall state through the host payload', () => {
+  const model = buildGuide({
+    exchanges: [],
+    history: [],
+    historyScope: 'project',
+    recall: {
+      active: true,
+      mode: 'tour',
+      title: 'A tour',
+      items: [{ id: 'a', question: 'What?', answer: 'That.' }],
+    },
+  });
+
+  assert.equal(model.state.recall.mode, 'tour');
+  assert.equal(model.state.recall.items[0].question, 'What?');
+});
+
 test('renderGuide returns the rendered HTML and glossary', async () => {
   const markdown = async (text) => `<p>${text}</p>`;
   const rendered = await renderGuide(markdown, { tour, index: 0, current, exchanges: [], history, historyScope: 'project' });

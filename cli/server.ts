@@ -32,13 +32,18 @@ type InMessage =
   | { type: 'question'; text: string }
   | { type: 'goto'; index: number }
   | { type: 'reveal' }
+  | { type: 'activityRating'; id: string; rating: unknown; answer?: unknown }
+  | { type: 'activityCheck'; id: string; answer?: unknown }
+  | { type: 'recallFeedback'; items: unknown }
+  | { type: 'stepCheck'; step: unknown; state: unknown }
+  | { type: 'closeRecall' }
   | { type: 'revealExchange'; id: string }
   | { type: 'replay'; sessionId: string; tourId: string }
   | { type: 'refreshHistory' }
   | { type: 'historyScope'; id: unknown }
   | { type: 'theme'; theme: unknown }
   | { type: 'openDiagram'; source: string }
-  | { type: 'saveProfile'; level: unknown; goals: unknown; focus: unknown }
+  | { type: 'saveProfile'; level: unknown; goals: unknown; focus: unknown; quiz: unknown }
   | { type: 'skipOnboarding' }
   | { type: 'installPlugin' }
   | { type: 'editProfile' }
@@ -172,6 +177,27 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
           await player.goTo(message.index);
         }
         return;
+      case 'activityRating':
+        if (typeof message.id === 'string') {
+          await player.recordActivity(message.id, typeof message.answer === 'string' ? message.answer : '', message.rating);
+        }
+        return;
+      case 'activityCheck':
+        if (typeof message.id === 'string' && typeof message.answer === 'string') {
+          await player.checkActivity(message.id, message.answer);
+        }
+        return;
+      case 'recallFeedback':
+        await player.requestRecallFeedback(message.items);
+        return;
+      case 'stepCheck':
+        if (typeof message.step === 'number') {
+          await player.checkStep(message.step, message.state);
+        }
+        return;
+      case 'closeRecall':
+        player.closeRecall();
+        return;
       case 'reveal':
         await player.reveal();
         return;
@@ -203,7 +229,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         }
         return;
       case 'saveProfile':
-        await player.saveProfile(message.level, message.goals, message.focus);
+        await player.saveProfile(message.level, message.goals, message.focus, message.quiz);
         return;
       case 'skipOnboarding':
         await player.skipOnboarding();

@@ -1,5 +1,5 @@
-import type { GlossaryEntry, PluginStatus, Tour } from './protocol';
-import type { CurrentStep, Exchange, GuideState, QueuedTour } from './model';
+import type { GlossaryEntry, PluginStatus, StepCheckState, Tour } from './protocol';
+import type { CurrentStep, Exchange, GuideState, QueuedTour, RecallState } from './model';
 import { sectionsOf } from './model';
 import { mergeGlossary } from './tourExchanges';
 import type { Profile } from './topics';
@@ -24,6 +24,8 @@ export type GuidePayload = {
   historyScope?: HistoryScope;
   plugin?: PluginStatus;
   queued?: QueuedTour[];
+  recall?: RecallState;
+  checks?: Record<string, StepCheckState>;
 };
 
 export type GuideModel = {
@@ -59,9 +61,10 @@ export function buildGuide(payload: GuidePayload): GuideModel {
       index,
       total: tour.steps.length,
       sections: sectionsOf(tour),
-      steps: tour.steps.map((step) => ({
+      steps: tour.steps.map((step, stepIndex) => ({
         title: stepTitle(step),
         where: `${basename(step.file)} · ${oneBasedLabel(step.line, step.endLine)}`,
+        check: payload.checks?.[String(stepIndex)],
       })),
       current: payload.current,
     },
@@ -70,6 +73,7 @@ export function buildGuide(payload: GuidePayload): GuideModel {
     askContext: payload.askContext,
     canAsk: payload.canAsk === true,
     queued: Array.isArray(payload.queued) ? payload.queued : [],
+    recall: payload.recall,
   };
   return { state, view, history, profile, plugin: payload.plugin };
 }

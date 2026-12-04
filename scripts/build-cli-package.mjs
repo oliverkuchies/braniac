@@ -43,7 +43,18 @@ await fs.copyFile(
 );
 
 const tarball = path.join(root, `braniac-${version}.tar.gz`);
-execFileSync('tar', ['-czf', tarball, '-C', cli, 'bin', 'dist']);
+execFileSync('tar', [
+  '-czf',
+  tarball,
+  '-C',
+  cli,
+  'bin',
+  'dist',
+  '-C',
+  '..',
+  'LICENSE',
+  'ThirdPartyNotices.txt',
+]);
 
 const stat = await fs.stat(tarball);
 console.log(`CLI package written to ${path.relative(root, tarball)} (${Math.round(stat.size / 1024)} kB)`);

@@ -5,6 +5,7 @@
 # Braniac
 
 [![Checks](https://github.com/oliverkuchies/braniac/actions/workflows/checks.yml/badge.svg)](https://github.com/oliverkuchies/braniac/actions/workflows/checks.yml)
+[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/oliverkuchies.braniac?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=oliverkuchies.braniac)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js 26+](https://img.shields.io/badge/node-26%2B-5FA04E.svg)](https://nodejs.org)
 
@@ -15,28 +16,30 @@
 AI is writing more of the code you ship. That is a fast way to deliver, and an easy way to stop learning. Braniac turns each change Claude Code makes into a guided tour of the work: what changed, why it matters, the patterns behind it, and what you would write yourself next time.
 
 <p align="center">
-  <img src="site/src/assets/screenshots/tour-overview.png" alt="A Braniac tour in VS Code: the changed code is highlighted in the editor while the Tours sidebar explains the step, shows a diagram and adds an Under the hood lesson." width="900">
+  <img src="media/screenshots/tour-overview.png" alt="A Braniac tour in VS Code: the changed code is highlighted in the editor while the Tours sidebar explains the step, shows a diagram and adds an Under the hood lesson." width="900">
 </p>
 
-Braniac runs after Claude finishes a turn that edited files. It builds a block-by-block tour of those changes and plays it in your editor or in a browser window beside your terminal. Each block is highlighted, and the sidebar explains it in a friendly senior-engineer voice, with sections, diagrams, glossary tooltips, complexity notes, a full history, and an Ask button that sends questions back to Claude.
+Braniac runs after Claude finishes a turn that edited files. It builds a block-by-block tour of those changes and plays it in your editor or in a browser window beside your terminal. Each block is highlighted, and the sidebar explains it in a friendly senior-engineer voice, with sections, diagrams, glossary tooltips, complexity notes, a full history, and an Ask Braniac bar that sends questions back to Claude.
 
-Everything is local, free and MIT licensed.
+Everything is local, free and MIT licensed. Anonymous usage telemetry is opt-in and off by default.
 
 ## What you get
 
-- **A tour, not a diff.** The change is split into the blocks that matter, ordered so each one builds on the last. Back, Next and End keep your place, and clicking a step in the outline jumps straight to it.
+- **A tour, not just a diff.** The change is split into the blocks that matter, ordered so each one builds on the last. Back, Next and End keep your place, and clicking a step in the outline jumps straight to it. Each step also shows its added and removed lines as a diff, so you can see exactly what changed.
 - **Sections.** Types, data, API, logic, UI, tests and tooling are grouped by the role they play and ordered foundations first.
 - **Under the hood.** Short lessons on the techniques a block uses, plus the simpler path it did not take.
 - **Complexity, in plain English.** Algorithmic steps get Big-O time and extra space, what `n` is, what dominates, and a cheaper alternative when one exists. N+1 queries count round trips.
 - **A glossary that does the work.** Terms are defined where they appear. SQL keywords, functions and types get built-in hover definitions too.
-- **Ask Claude.** Questions are anchored to the code you are reading, and the answer lands in the tour. Claude can also send a correction as an update without a question.
+- **Ask Braniac.** Questions are anchored to the code you are reading, and the answer lands in the tour. Claude can also send a correction as an update without a question.
+- **What to remember.** Each step ends with one to three short points worth keeping: the behaviour, the reason, or the failure mode.
+- **Recall, then check.** Each tour can end with three or five questions. Some of them are puzzles chosen from what you read — put a flow back in order, fill the gap in a key line, name the time and space cost, or say what breaks when a line goes. The rest are free recall: answer from memory, check it with Braniac, and retry until it lands. Onboarding lets you turn the quiz off or change its length.
 - **Every tour kept.** Past sessions are grouped by project and Claude session, with tour counts and saved Q&A. Replay any of them later, intact.
 - **Adapts to you.** Choose your experience level and the topics you want to learn. Tours and answers change depth accordingly, with no reload needed.
 - **Two players, same tours.** Use the VS Code extension or the CLI browser sidebar. Both read the same files, so the tour appears wherever you are working.
 
 | Past tours in VS Code | The CLI sidebar |
 |---|---|
-| <img src="site/src/assets/screenshots/guide-history.png" alt="Past tours in the VS Code sidebar, grouped by Claude session with tour and question counts." width="320"> | <img src="site/src/assets/screenshots/cli-sidebar.png" alt="A Braniac tour in the browser sidebar beside a terminal, with the same steps, questions and history." width="320"> |
+| <img src="media/screenshots/guide-history.png" alt="Past tours in the VS Code sidebar, grouped by Claude session with tour and question counts." width="320"> | <img src="media/screenshots/cli-sidebar.png" alt="A Braniac tour in the browser sidebar beside a terminal, with the same steps, questions and history." width="320"> |
 | Sessions grouped by project, with saved Q&A and replay | The same tour beside your terminal, no editor needed |
 
 ## Install
@@ -56,17 +59,13 @@ Start a new Claude Code session or run `/reload-plugins`. The first session offe
 
 #### VS Code
 
-The Marketplace listing is not live yet. Package the extension from source for now:
+Install the extension from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=oliverkuchies.braniac):
 
 ```sh
-git clone https://github.com/oliverkuchies/braniac.git
-cd braniac
-npm ci
-npx @vscode/vsce@3.9.2 package -o braniac.vsix
-code --install-extension braniac.vsix --force
+code --install-extension oliverkuchies.braniac
 ```
 
-Then run **Developer: Reload Window** in VS Code. The extension needs VS Code 1.90 or newer.
+Or search for **Braniac** in the Extensions view. You can also install a packaged build from [Releases](https://github.com/oliverkuchies/braniac/releases). The extension needs VS Code 1.90 or newer. To build it from source, see [CONTRIBUTING.md](CONTRIBUTING.md#run-the-extension).
 
 #### Terminal, no editor
 
@@ -88,7 +87,7 @@ npm link ./cli
 braniac /path/to/your/project
 ```
 
-The CLI needs Node.js 26 (current LTS) or newer. It opens a dark window in your browser and prints its local address. Keep it beside your terminal: tours appear automatically, with Back and Next and the Ask box. Use `--no-open` to open the address yourself, `--theme light` or `--theme auto` to change the starting theme, and `--port` or `--host` to control the server.
+The CLI needs Node.js 26 (current LTS) or newer. It opens a dark window in your browser and prints its local address. Keep it beside your terminal: tours appear automatically, with Back and Next and the Ask Braniac bar. Use `--no-open` to open the address yourself, `--theme light` or `--theme auto` to change the starting theme, and `--port` or `--host` to control the server.
 
 Without a player open, Braniac skips the tour and shows a short message explaining how to install one.
 
@@ -126,9 +125,10 @@ sequenceDiagram
 |---|---|---|
 | Automatic tours | `/config` in Claude Code, or `pluginConfigs.braniac.options.autoTour` | on |
 | Experience level and topics | Braniac sidebar, **Edit Topics of Interest** | none |
+| Quiz after tours, 3 or 5 questions | Braniac sidebar, **Edit Topics of Interest** | on, 3 questions |
 | CLI theme | `--theme dark`, `light` or `auto`, or the sun/moon button | dark |
 
-Topics of interest are stored in `~/.braniac/profile.json`, not in VS Code settings, so the plugin can read them and adapt the next tour or answer. A chosen level or topic applies from the next tour, with no reload.
+Topics of interest and quiz settings are stored in `~/.braniac/profile.json`, not in VS Code settings, so the plugin can read them and adapt the next tour or answer. A chosen level, topic or quiz setting applies from the next tour, with no reload.
 
 ## Contributing
 

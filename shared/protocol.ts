@@ -15,11 +15,75 @@ export type SectionKind = (typeof SECTION_KINDS)[number];
 
 export type PluginStatus = 'enabled' | 'disabled' | 'missing';
 
+export type CheckFeedback = {
+  pending: boolean;
+  text?: string;
+  verdict?: 'correct' | 'retry';
+};
+
 export type GlossaryEntry = { term: string; definition: string };
+
+export const ACTIVITY_KINDS = ['order-flow', 'cloze', 'what-breaks', 'cost-check'] as const;
+
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+
+export type ActivityNode = { id: string; label: string };
+
+export type OrderFlowPayload = {
+  nodes: ActivityNode[];
+  edges: [string, string][];
+  answer: string[];
+};
+
+export type ClozePayload = {
+  code: string;
+  answer: string;
+  options?: string[];
+};
+
+export type WhatBreaksPayload = {
+  code: string;
+  change: string;
+  answer: string;
+};
+
+export type CostCheckPayload = {
+  code: string;
+  answer: { time: string; space: string; n?: string };
+};
+
+export type QuizActivity = {
+  id: string;
+  prompt: string;
+  concept?: string;
+  step?: number;
+  explain: string;
+} & (
+  | { kind: 'order-flow'; payload: OrderFlowPayload }
+  | { kind: 'cloze'; payload: ClozePayload }
+  | { kind: 'what-breaks'; payload: WhatBreaksPayload }
+  | { kind: 'cost-check'; payload: CostCheckPayload }
+);
 
 export type TourSection = { title: string; kind?: SectionKind; summary?: string };
 
+export type RecallQuestion = {
+  question: string;
+  answer: string;
+  hint?: string;
+  concept?: string;
+  step?: number;
+};
+
+export type RecallRating = 'got-it' | 'shaky' | 'missed';
+
+export type StepCheckState = 'got-it' | 'shaky';
+
 export type Complexity = { time?: string; space?: string; note?: string };
+
+export type DiffLineKind = 'add' | 'del' | 'context' | 'gap';
+
+export type DiffLine = { kind: DiffLineKind; text: string };
 
 export type TourStep = {
   file: string;
@@ -27,6 +91,9 @@ export type TourStep = {
   line: number;
   endLine?: number;
   code?: string;
+  source?: string;
+  diff?: DiffLine[];
+  remember?: string[];
   title?: string;
   what: string;
   explain?: string;
@@ -50,6 +117,8 @@ export type Tour = {
   createdAt: number;
   sections?: TourSection[];
   steps: TourStep[];
+  recall?: RecallQuestion[];
+  activities?: QuizActivity[];
 };
 
 export type SessionMeta = {
@@ -78,16 +147,34 @@ export type Answer = {
   line?: number;
   endLine?: number;
   glossary?: GlossaryEntry[];
+  activity?: { id: string; verdict: 'correct' | 'retry' };
   at: number;
 };
 
 export type Question = {
   id: string;
   tourId?: string;
+  tourTitle?: string;
   question: string;
   file: string;
   line: number;
   endLine: number;
+  recall?: {
+    question: string;
+    answer: string;
+    model: string;
+    rating: RecallRating;
+    concept?: string;
+  }[];
+  activity?: {
+    id: string;
+    kind: string;
+    prompt: string;
+    model: string;
+    why?: string;
+    response: string;
+    attempt: number;
+  };
   step?: number;
   total?: number;
   code?: string;
