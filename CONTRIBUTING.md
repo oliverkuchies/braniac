@@ -46,7 +46,7 @@ npm run compile
 To try a packaged build:
 
 ```sh
-npx @vscode/vsce@3.9.2 package -o braniac.vsix
+npx @vscode/vsce@4.1.1 package -o braniac.vsix
 code --install-extension braniac.vsix --force
 # then run "Developer: Reload Window"
 ```
@@ -67,6 +67,11 @@ claude plugin marketplace add .
 claude plugin install braniac@braniac --scope user
 # start a new Claude Code session or run /reload-plugins
 ```
+
+## Releasing
+
+Maintainers publish the extension, CLI and plugin together. See [RELEASING.md](RELEASING.md) for the
+version bump, the checks and the tags.
 
 ## Checks to run
 

@@ -1,6 +1,6 @@
 {
   "name": "braniac",
-  "version": "0.20.0",
+  "version": "0.1.0",
   "description": "Turn AI-written changes into learning, not brainrot: Claude Code gives you a guided tour of each block in VS Code or a browser sidebar beside your terminal — the reasoning, techniques and trade-offs — so you stay sharp while shipping faster.",
   "license": "MIT",
   "author": {

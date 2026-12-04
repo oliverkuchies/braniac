@@ -9,6 +9,7 @@ export type {
   GlossaryEntry,
   Position,
   Question,
+  QuizActivity,
   SavedExchange,
   SectionKind,
   SessionMeta,

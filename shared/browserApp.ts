@@ -43,6 +43,8 @@ async function showState(message: StateMessage): Promise<void> {
       html: rendered.html,
       glossary: rendered.glossary,
       plugin: rendered.plugin,
+      canAsk: payload.canAsk === true,
+      askContext: payload.askContext,
       scrollToTop: message.scrollToTop === true,
     },
     '*',

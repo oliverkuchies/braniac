@@ -23,12 +23,6 @@ const DIAGRAM_OVERLAY = `
     <div id="diagram-root"></div>
   </section>`;
 
-const ASK_BAR = `
-  <form id="ask-bar" autocomplete="off" hidden>
-    <input id="ask-input" type="text" placeholder="Ask Claude about this step…" aria-label="Ask Claude about this step" />
-    <button id="ask-submit" type="submit">Ask</button>
-  </form>`;
-
 function bridgeScript(page: CliPageOptions): string {
   return `<script nonce="${page.nonce}">
 (function () {
@@ -112,27 +106,6 @@ function bridgeScript(page: CliPageOptions): string {
     };
   };
 
-  var askBar = doc.getElementById('ask-bar');
-  var askInput = doc.getElementById('ask-input');
-  var askSubmit = doc.getElementById('ask-submit');
-
-  function setCanAsk(canAsk) {
-    doc.body.classList.toggle('has-ask', canAsk);
-    askBar.hidden = !canAsk;
-    askInput.disabled = !canAsk;
-    askSubmit.disabled = !canAsk;
-  }
-
-  askBar.addEventListener('submit', function (event) {
-    event.preventDefault();
-    var text = askInput.value.trim();
-    if (!text) {
-      return;
-    }
-    post({ type: 'question', text: text });
-    askInput.value = '';
-  });
-
   var overlay = doc.getElementById('diagram-overlay');
   var diagramRoot = doc.getElementById('diagram-root');
   doc.getElementById('diagram-back').addEventListener('click', function () {
@@ -158,7 +131,6 @@ function bridgeScript(page: CliPageOptions): string {
   events.addEventListener('message', function (event) {
     var message = JSON.parse(event.data);
     if (message.type === 'state') {
-      setCanAsk(Boolean(message.payload && message.payload.canAsk));
       doc.title = message.payload && message.payload.tour ? message.payload.tour.title + ' · Braniac' : 'Braniac Tours';
       window.postMessage({ type: 'braniacState', payload: message.payload }, '*');
     } else if (message.type === 'diagram') {
@@ -178,8 +150,9 @@ function bridgeScript(page: CliPageOptions): string {
       post({ type: 'command', command: 'braniac.tour.prev' });
     } else if (event.key === '/') {
       event.preventDefault();
-      if (!askBar.hidden) {
-        askInput.focus();
+      var input = doc.getElementById('ask-input');
+      if (input && !input.disabled) {
+        input.focus();
       }
     }
   });
@@ -202,6 +175,6 @@ export function cliPageHtml(page: CliPageOptions): string {
     .replace(csp, `${csp} connect-src 'self';`)
     .replace('</head>', `<style>\n${CLI_PAGE_CSS}\n</style>\n</head>`)
     .replace('<main id="content">', `${THEME_TOGGLE}\n  <main id="content">`)
-    .replace('<div id="term-tooltip"', `${DIAGRAM_OVERLAY}${ASK_BAR}\n  <div id="term-tooltip"`)
+    .replace('<div id="term-tooltip"', `${DIAGRAM_OVERLAY}\n  <div id="term-tooltip"`)
     .replace(mermaidTag, `${bridgeScript(page)}\n${mermaidTag}\n${guideTag}`);
 }

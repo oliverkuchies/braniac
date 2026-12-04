@@ -32,11 +32,57 @@
   letter-spacing: -0.03em;
 }
 
-.brand img {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  box-shadow: 0 0 0 1px var(--surface-6);
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--pink) 18%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pink) 22%, transparent);
+  transition: background 0.3s ease, box-shadow 0.3s ease;
+}
+
+.brand:hover .brand-mark,
+.brand:focus-visible .brand-mark {
+  background: color-mix(in srgb, var(--pink) 26%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--pink) 36%, transparent),
+    0 0 18px color-mix(in srgb, var(--pink) 30%, transparent);
+}
+
+.mascot {
+  display: block;
+  width: 26px;
+  height: 26px;
+  animation: mascot-breathe 3.4s ease-in-out infinite;
+}
+
+.brand:hover .mascot,
+.brand:focus-visible .mascot {
+  animation: mascot-think 1.5s ease-in-out infinite;
+}
+
+@keyframes mascot-breathe {
+  0%,
+  100% {
+    transform: scale(1) translateY(0);
+  }
+  50% {
+    transform: scale(1.04) translateY(-0.4px);
+  }
+}
+
+@keyframes mascot-think {
+  0%,
+  100% {
+    transform: scale(1) rotate(-3deg);
+  }
+  50% {
+    transform: scale(1.1) rotate(3deg);
+  }
 }
 
 .brand span {

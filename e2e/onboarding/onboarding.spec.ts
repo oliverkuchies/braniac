@@ -32,8 +32,18 @@ test('walks the first-run wizard and saves a profile the tours can use', async (
   await frame.locator('[data-ob-step="2"] [data-ob-nav="3"]').click();
 
   await expect(frame.locator('[data-ob-step="3"]')).toBeVisible();
+  await expect(frame.locator('.ob-quiz-controls')).toBeVisible();
+  await frame.locator('[data-ob-quiz-toggle="enabled"]').click();
+  await expect(frame.locator('.ob-quiz-controls')).toBeHidden();
+  await frame.locator('[data-ob-quiz-toggle="enabled"]').click();
+  await expect(frame.locator('.ob-quiz-controls')).toBeVisible();
+  await frame.locator('[data-ob-quiz-count="5"]').click();
+  await frame.locator('[data-ob-step="3"] [data-ob-nav="4"]').click();
+
+  await expect(frame.locator('[data-ob-step="4"]')).toBeVisible();
   await expect(frame.locator('.ob-level')).toHaveText('Mid-level');
   await expect(frame.locator('.ob-topics .interest-chip')).toHaveText(['Type systems', 'Async & concurrency']);
+  await expect(frame.locator('.ob-quiz-summary')).toContainText('Quiz: 5 questions after each tour.');
   await frame.locator('.ob-focus').fill('Getting fluent in NestJS');
   await frame.locator('[data-ob-save]').click();
 
@@ -46,6 +56,7 @@ test('walks the first-run wizard and saves a profile the tours can use', async (
       { id: 'async', label: 'Async & concurrency' },
     ],
     focus: 'Getting fluent in NestJS',
+    quiz: { enabled: true, questions: 5 },
   });
   expect(typeof profile.updatedAt).toBe('number');
 
@@ -54,6 +65,26 @@ test('walks the first-run wizard and saves a profile the tours can use', async (
   await expect(frame.locator('.interests .interest-chip')).toHaveText(['Type systems', 'Async & concurrency']);
   await expect(frame.locator('.interests .focus')).toHaveText('Getting fluent in NestJS');
   await expect.poll(() => session.notificationText()).toContain('saved your topics of interest');
+});
+
+test('saves a profile with the quiz turned off', async ({ files, launch }) => {
+  const session = await launch();
+  const frame = await session.openGuide('.onboarding');
+
+  await frame.locator('[data-ob-step="0"] [data-ob-nav="1"]').click();
+  await frame.locator('[data-ob-level="junior"]').click();
+  await frame.locator('[data-ob-step="1"] [data-ob-nav="2"]').click();
+  await frame.locator('[data-ob-topic="testing"]').click();
+  await frame.locator('[data-ob-step="2"] [data-ob-nav="3"]').click();
+  await frame.locator('[data-ob-quiz-toggle="enabled"]').click();
+  await expect(frame.locator('.ob-quiz-controls')).toBeHidden();
+  await frame.locator('[data-ob-step="3"] [data-ob-nav="4"]').click();
+
+  await expect(frame.locator('.ob-quiz-summary')).toHaveText('Quiz: off. Tours end without a quiz.');
+  await frame.locator('[data-ob-save]').click();
+
+  const profile = await files.waitForJson('profile.json', (value) => value.level === 'junior');
+  expect(profile.quiz).toEqual({ enabled: false, questions: 3 });
 });
 
 test('shows the missing plugin on the first step and a coming-soon Install button', async ({
@@ -78,6 +109,7 @@ test('refuses to save when no level, topic or goal was picked', async ({ files, 
   await frame.locator('[data-ob-level="junior"]').click();
   await frame.locator('[data-ob-step="1"] [data-ob-nav="2"]').click();
   await frame.locator('[data-ob-step="2"] [data-ob-nav="3"]').click();
+  await frame.locator('[data-ob-step="3"] [data-ob-nav="4"]').click();
   await frame.locator('[data-ob-save]').click();
 
   await expect(frame.locator('.ob-error')).toBeVisible();
@@ -129,6 +161,8 @@ test('opens the editor prefilled, can cancel, and saves edits', async ({ files, 
   await frame.locator('[data-ob-topic="testing"]').click();
   await frame.locator('[data-ob-topic="errors"]').click();
   await frame.locator('[data-ob-step="2"] [data-ob-nav="3"]').click();
+  await expect(frame.locator('[data-ob-step="3"]')).toBeVisible();
+  await frame.locator('[data-ob-step="3"] [data-ob-nav="4"]').click();
   await frame.locator('[data-ob-save]').click();
 
   const profile = await files.waitForJson('profile.json', (value) => value.level === 'senior');
@@ -137,6 +171,7 @@ test('opens the editor prefilled, can cancel, and saves edits', async ({ files, 
     { id: 'async', label: 'Async & concurrency' },
   ]);
   expect(profile.focus).toBe(PROFILE.focus);
+  expect(profile.quiz).toEqual({ enabled: true, questions: 3 });
   await expect(frame.locator('.interests .level-pill')).toHaveText('Senior');
   await expect(frame.locator('.interests .interest-chip')).toHaveCount(2);
 });

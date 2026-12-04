@@ -29,6 +29,28 @@ test('renders Under the hood, notes, complexity and the highlighted code', async
   await expect(frame.locator('.callout.complexity')).toHaveCount(0);
 });
 
+test('shows the changed lines as a diff on the step', async ({ files, launch }) => {
+  files.writeProfile();
+  const session = await launch();
+  const tour = demoTour(files.paths.workspace, 'session-demo');
+  tour.steps[0] = {
+    ...tour.steps[0],
+    diff: [
+      { kind: 'context', text: 'export type RetryPolicy = {' },
+      { kind: 'del', text: '  attempts: 3,' },
+      { kind: 'add', text: '  attempts: 4,' },
+      { kind: 'context', text: '} satisfies RetryPolicy' },
+    ],
+  };
+  const frame = await session.startTour('session-demo', tour);
+
+  await expect(frame.locator('.diff-view[open]')).toBeVisible();
+  await expect(frame.locator('.diff-view summary')).toHaveText('Changes');
+  await expect(frame.locator('.diff-line.del')).toContainText('attempts: 3');
+  await expect(frame.locator('.diff-line.add')).toContainText('attempts: 4');
+  await expect(frame.locator('.diff-line.context').first()).toContainText('export type RetryPolicy');
+});
+
 test('defines glossary terms in prose, not in code', async ({ files, launch }) => {
   files.writeProfile();
   const session = await launch();
@@ -41,7 +63,7 @@ test('defines glossary terms in prose, not in code', async ({ files, launch }) =
   await expect(term).toBeVisible();
   await expect(frame.locator('pre .term, code .term')).toHaveCount(0);
 
-  await term.hover();
+  await term.focus();
   const tooltip = frame.locator('#term-tooltip');
   await expect(tooltip).toBeVisible();
   await expect(tooltip.locator('strong')).toHaveText('idempotent');
@@ -197,4 +219,29 @@ test('re-finds a moved step by its first line of code', async ({ files, launch }
   );
   expect(second.line).toBe(25);
   expect(second.code).toContain('export async function withRetry');
+});
+
+test('folds the long parts of a large step', async ({ files, launch }) => {
+  files.writeProfile();
+  const session = await launch();
+  const tour = demoTour(files.paths.workspace, 'session-demo');
+  tour.steps[0] = {
+    ...tour.steps[0],
+    explain: 'This is a deliberately long explanation. '.repeat(20),
+    diff: Array.from({ length: 24 }, (_, index) => ({
+      kind: index % 2 ? 'add' : 'context',
+      text: `changed line ${index + 1}`,
+    })),
+    remember: ['The plist now carries the package version', 'LaunchServices prefers the highest version'],
+  };
+  const frame = await session.startTour('session-demo', tour);
+
+  await expect(frame.locator('.card.step')).toBeVisible();
+  await expect(frame.locator('.step-ack')).toHaveCount(0);
+  await expect(frame.locator('details.callout.explain')).toHaveJSProperty('open', false);
+  await expect(frame.locator('details.diff-view')).toHaveJSProperty('open', false);
+  await expect(frame.locator('.remember')).toContainText('The plist now carries the package version');
+
+  await frame.locator('details.callout.explain summary').click();
+  await expect(frame.locator('details.callout.explain')).toHaveJSProperty('open', true);
 });

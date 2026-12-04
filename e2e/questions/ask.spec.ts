@@ -3,14 +3,40 @@ import { demoTour, expect, test } from '../support/harness';
 
 const RETRY = 'src/uploads/retry.ts';
 
+test('asks from the Ask Braniac bar in the sidebar', async ({ files, launch }) => {
+  files.writeProfile();
+  const session = await launch();
+  const tour = demoTour(files.paths.workspace, 'session-demo');
+  const frame = await session.startTour('session-demo', tour);
+
+  await expect(frame.locator('#ask-bar')).toBeVisible();
+  await frame.locator('#ask-input').fill('Why is the await needed?');
+  await frame.locator('#ask-submit').click();
+
+  const question = await files.waitForJson(
+    'sessions/session-demo/question.json',
+    (value) => value.question === 'Why is the await needed?',
+  );
+  expect(question).toMatchObject({
+    tourId: tour.id,
+    question: 'Why is the await needed?',
+    file: join(files.paths.workspace, RETRY),
+    line: 1,
+    endLine: 13,
+    step: 1,
+    total: 6,
+  });
+  await expect(frame.locator('#ask-input')).toHaveValue('');
+});
+
 test('relays a question, shows the answer under Questions and saves both', async ({ files, launch }) => {
   files.writeProfile();
   const session = await launch();
   const tour = demoTour(files.paths.workspace, 'session-demo');
   const frame = await session.startTour('session-demo', tour);
 
-  await session.runCommand('Braniac: Ask Claude a Question');
-  await expect(session.window.locator('.quick-input-widget')).toContainText('Ask Claude about retry.ts, lines 1–13');
+  await session.runCommand('Braniac: Ask Braniac a Question');
+  await expect(session.window.locator('.quick-input-widget')).toContainText('Ask Braniac about retry.ts, lines 1–13');
   const input = await session.quickInput();
   await input.fill('Why is the await needed?');
   await session.window.keyboard.press('Enter');
@@ -125,7 +151,7 @@ test('warns when there is no Claude session to ask', async ({ files, launch }) =
   files.writeProfile();
   const session = await launch();
   await session.openFile('retry.ts');
-  await session.runCommand('Braniac: Ask Claude a Question');
+  await session.runCommand('Braniac: Ask Braniac a Question');
 
   await expect
     .poll(() => session.notificationText(), { timeout: 15_000 })

@@ -15,8 +15,8 @@ export function activate(context: vscode.ExtensionContext): void {
   const telemetry = new Telemetry();
   const spotlight = new Spotlight();
   const history = new TourHistory();
-  const tour = new TourController(spotlight, telemetry, () => history.refreshSoon());
   const profiles = new ProfileStore();
+  const tour = new TourController(spotlight, telemetry, () => history.refreshSoon(), profiles);
   const plugin = new ClaudePluginStatus();
   const guide = new GuideView(tour, history, context.extensionUri, profiles, plugin, telemetry, context.globalState);
   const watcher = new BridgeWatcher(

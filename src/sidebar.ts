@@ -24,14 +24,20 @@ const ALLOWED_COMMANDS = new Set<string>([COMMANDS.next, COMMANDS.prev, COMMANDS
 type Message =
   | { type: 'ready' }
   | { type: 'command'; command: string }
+  | { type: 'question'; text: string }
   | { type: 'goto'; index: number }
   | { type: 'reveal' }
+  | { type: 'activityRating'; id: string; rating: unknown; answer?: unknown }
+  | { type: 'activityCheck'; id: string; answer?: unknown }
+  | { type: 'recallFeedback'; items: unknown }
+  | { type: 'stepCheck'; step: unknown; state: unknown }
+  | { type: 'closeRecall' }
   | { type: 'revealExchange'; id: string }
   | { type: 'replay'; sessionId: string; tourId: string }
   | { type: 'refreshHistory' }
   | { type: 'historyScope'; id: unknown }
   | { type: 'openDiagram'; source: string }
-  | { type: 'saveProfile'; level: unknown; goals: unknown; focus: unknown }
+  | { type: 'saveProfile'; level: unknown; goals: unknown; focus: unknown; quiz: unknown }
   | { type: 'skipOnboarding' }
   | { type: 'installPlugin' }
   | { type: 'editProfile' }
@@ -209,6 +215,8 @@ export class GuideView implements vscode.WebviewViewProvider, vscode.Disposable 
       html: isSame ? undefined : html,
       glossary: state.glossary,
       plugin: this.plugin.status,
+      canAsk: state.canAsk && this.plugin.status !== 'disabled',
+      askContext: state.askContext,
       scrollToTop,
     });
   }
@@ -262,6 +270,32 @@ export class GuideView implements vscode.WebviewViewProvider, vscode.Disposable 
           await vscode.commands.executeCommand(message.command);
         }
         return;
+      case 'question':
+        if (typeof message.text === 'string' && message.text.trim()) {
+          await this.tour.ask(message.text);
+        }
+        return;
+      case 'activityRating':
+        if (typeof message.id === 'string') {
+          await this.tour.recordActivity(message.id, typeof message.answer === 'string' ? message.answer : '', message.rating);
+        }
+        return;
+      case 'activityCheck':
+        if (typeof message.id === 'string' && typeof message.answer === 'string') {
+          await this.tour.checkActivity(message.id, message.answer);
+        }
+        return;
+      case 'recallFeedback':
+        await this.tour.requestRecallFeedback(message.items);
+        return;
+      case 'stepCheck':
+        if (typeof message.step === 'number') {
+          await this.tour.checkStep(message.step, message.state);
+        }
+        return;
+      case 'closeRecall':
+        this.tour.closeRecall();
+        return;
       case 'goto':
         if (Number.isInteger(message.index)) {
           await this.tour.goTo(message.index);
@@ -272,7 +306,7 @@ export class GuideView implements vscode.WebviewViewProvider, vscode.Disposable 
         return;
       case 'saveProfile': {
         const saved = await this.profiles
-          .save({ level: message.level, goals: message.goals, focus: message.focus })
+          .save({ level: message.level, goals: message.goals, focus: message.focus, quiz: message.quiz })
           .catch(() => undefined);
         if (!saved) {
           void vscode.window.showErrorMessage('Braniac could not save your topics of interest to ~/.braniac/profile.json.');

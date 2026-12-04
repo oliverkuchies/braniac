@@ -46,7 +46,7 @@ const features = [
   {
     icon: 'message',
     accent: '#facc15',
-    title: 'Ask Claude from a tour',
+    title: 'Ask Braniac from a tour',
     body: 'Ask a follow-up and the answer lands in the tour, anchored to the code you are reading.',
   },
   {
@@ -54,6 +54,12 @@ const features = [
     accent: '#818cf8',
     title: 'Every tour kept',
     body: 'Every tour stays in your history. Replay any of them, with its questions and answers intact.',
+  },
+  {
+    icon: 'check',
+    accent: '#facc15',
+    title: 'Recall, then check',
+    body: 'The tour ends with free recall and puzzles. Write your answer, check it with Braniac, and retry until it lands.',
   },
 ] as const;
 
@@ -81,7 +87,7 @@ const tabs = [
 const faqs = [
   {
     q: 'Does my code leave my machine?',
-    a: 'No. Everything runs locally, the only model involved is the Claude session you already have open, and there is no Braniac account, server or telemetry.',
+    a: 'No. Everything runs locally, the only model involved is the Claude session you already have open, and there is no Braniac account or server. Anonymous usage telemetry is opt-in and off by default.',
   },
   {
     q: 'Do I need Claude Code to use it?',
@@ -89,7 +95,7 @@ const faqs = [
   },
   {
     q: 'Can I use it without opening an editor?',
-    a: 'Yes. Use the CLI sidebar and keep Claude Code in your terminal. The same tours, diagrams, history and Ask box appear beside it.',
+    a: 'Yes. Use the CLI sidebar and keep Claude Code in your terminal. The same tours, diagrams, history and Ask Braniac bar appear beside it.',
   },
   {
     q: 'What does it cost?',
@@ -123,7 +129,7 @@ const faqs = [
           <p class="hero-lead" data-reveal style="transition-delay: 120ms">
             Braniac turns each change Claude makes into a lesson in VS Code or beside your terminal.
             Block by block, in plain English, with diagrams, clear explanations, a glossary, and an
-            Ask button that goes back to Claude.
+            Ask Braniac bar that goes back to Claude.
           </p>
 
           <div class="hero-actions" data-reveal style="transition-delay: 180ms">
@@ -366,7 +372,7 @@ const faqs = [
         <h2 class="h2">What's inside a tour.</h2>
         <p class="lede">
           Sections, lessons on the techniques, notes on cost, a glossary, a history of past tours
-          and an Ask button that goes back to Claude.
+          and an Ask Braniac bar that goes back to Claude.
         </p>
       </div>
 
@@ -529,8 +535,8 @@ const faqs = [
             <h3>VS Code extension</h3>
           </div>
           <p>
-            See every change explained right beside your code, with diagrams, a glossary and the Ask
-            button.
+            See every change explained right beside your code, with diagrams, a glossary and the Ask Braniac
+            bar.
           </p>
           <div class="install-actions">
             <a class="btn btn--primary btn--sm" href={site.vscodeMarketplace} target="_blank" rel="noopener">
@@ -554,7 +560,7 @@ const faqs = [
             your terminal.
           </p>
           <div class="install-actions">
-            <a class="btn btn--primary btn--sm" href={site.latestRelease} target="_blank" rel="noopener">
+            <a class="btn btn--primary btn--sm" href={site.install} target="_blank" rel="noopener">
               <Icon name="claude" size={16} strokeWidth={2.2} />
               Get the plugin
             </a>

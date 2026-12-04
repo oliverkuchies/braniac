@@ -37,11 +37,13 @@ repository needs to be public (or on a plan that includes Pages) before the firs
 - **Links:** `src/site.ts` holds the repo URL, release and issue links, the marketplace URL and the
   install commands.
 - **Extension / store:** the VS Code card's primary button links to the Marketplace listing
-  (`itemName=local.braniac`), and its secondary button points at the latest GitHub release
-  (`releases/latest`). Publish a stable `braniac.vsix` asset there.
+  (`itemName=oliverkuchies.braniac`), and its secondary button points at the releases page.
+  Publish the `braniac.vsix` asset on the extension release.
 - **Screenshots:** `src/assets/screenshots/` holds copies from `assets/store/`, one pair per
   shot: the plain name is the dark capture and the `-light` name is the same shot from the light
-  theme (`assets/store/vscode/`, `assets/store/stories/`). The page renders both and shows the one
+  theme (`assets/store/vscode/`, `assets/store/stories/`). The root `README.md` uses the dark copies
+  in `media/screenshots/` so the Marketplace package can show them; refresh those too when a shot
+  changes. The page renders both and shows the one
   that matches the selected theme, including in the zoom preview. Astro serves them as WebP with a responsive `srcset`
   at several widths (including ≥2× each slot's display size, so they stay crisp on retina screens)
   plus `sizes` for each slot. The tall `guide-questions.png` is cropped to the Q&A block.

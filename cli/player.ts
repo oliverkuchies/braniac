@@ -3,15 +3,27 @@ import { isSafeId, readJson, writeJson } from './bridge';
 import { readCliState, writeCliState } from './cliState';
 import { resolveStep, whereLabel } from './files';
 import { HistoryStore, isInWorkspace } from './history';
-import { historyFile, SESSIONS_ROOT, sessionFile } from './paths';
+import { historyFile, LEARNING_FILE, SESSIONS_ROOT, sessionFile } from './paths';
 import { ProfileStore } from './profileStore';
 import type { GuidePayload } from '../shared/host';
+import { LearningStore } from '../shared/learningStore';
+import { activityViews, planQuiz } from '../shared/activities';
+import {
+  activityId,
+  isRecallRating,
+  isStepCheckState,
+  recallFeedbackFrom,
+  recallView,
+  type RecallItem,
+} from '../shared/recall';
+import type { ActivityFeedback, RecallState } from '../shared/model';
+import { quizSettingsOf } from '../shared/topics';
 import type { CliTheme } from '../shared/cli/theme';
 import type { HistoryScope } from '../shared/guideHtml';
 import { basename, lineLabel, stepTitle } from '../shared/labels';
 import { sectionAt, sectionsOf } from '../shared/model';
 import type { CurrentStep, Exchange } from '../shared/model';
-import type { Answer, PluginStatus, Position, Question, SavedExchange, Tour } from '../shared/protocol';
+import type { Answer, PluginStatus, Position, Question, QuizActivity, SavedExchange, Tour } from '../shared/protocol';
 import { TourExchanges } from '../shared/tourExchanges';
 
 const POLL_MS = 750;
@@ -31,11 +43,23 @@ export class Player {
   private isReplay = false;
   private sessionId: string | undefined;
   private readonly queue: Tour[] = [];
+  private readonly endedTours = new Set<string>();
   private current: CurrentStep | undefined;
   private focus: Focus | undefined;
   private readonly exchanges = new TourExchanges(() => this.changed());
   private readonly history: HistoryStore;
   private readonly profiles = new ProfileStore();
+  private readonly learning: LearningStore;
+  private recallActive = false;
+  private recallItems: RecallItem[] = [];
+  private activities: QuizActivity[] = [];
+  private activityItems: RecallItem[] = [];
+  private readonly activityFeedback = new Map<string, ActivityFeedback>();
+  private readonly activityAttempts = new Map<string, number>();
+  private readonly activityResponses = new Map<string, string>();
+  private readonly checkedItems = new Set<string>();
+  private recallFeedback: { pending: boolean; text?: string } | undefined;
+  private recallFeedbackAt: number | undefined;
   private historyScope: HistoryScope = 'project';
   private onboardingDismissed = false;
   private isEditingProfile = false;
@@ -49,6 +73,11 @@ export class Player {
 
   constructor(private readonly options: PlayerOptions) {
     this.history = new HistoryStore(options.folders);
+    this.learning = new LearningStore(LEARNING_FILE, () => {
+      if (!this.recallActive) {
+        this.changed();
+      }
+    });
     this.log = options.onLog ?? (() => undefined);
   }
 
@@ -67,6 +96,7 @@ export class Player {
     if (this.timer) {
       clearInterval(this.timer);
     }
+    this.learning.dispose();
     this.exchanges.dispose();
   }
 
@@ -79,6 +109,31 @@ export class Player {
 
   async state(): Promise<GuidePayload> {
     await this.profiles.load();
+    const quiz = quizSettingsOf(this.profiles.profile);
+    const recall: RecallState | undefined =
+      quiz.enabled && this.recallActive && (this.recallItems.length > 0 || this.activities.length > 0)
+        ? {
+            active: true,
+            mode: 'tour',
+            title: this.tour?.title,
+            activities: this.tour
+              ? activityViews(
+                  this.tour.sessionId,
+                  this.tour.id,
+                  this.activities,
+                  this.activityItems,
+                  this.activityFeedback,
+                  this.checkedItems,
+                )
+              : [],
+            items: this.recallItems.map((item) => ({
+              ...recallView(item),
+              feedback: this.activityFeedback.get(item.id),
+              checked: this.checkedItems.has(item.id),
+            })),
+            feedback: this.recallFeedback,
+          }
+        : undefined;
     return {
       tour: this.tour,
       index: this.index,
@@ -96,6 +151,15 @@ export class Player {
       historyScope: this.historyScope,
       plugin: this.plugin,
       queued: this.queue.map((queued) => ({ id: queued.id, sessionId: queued.sessionId, title: queued.title })),
+      recall,
+      checks: this.tour
+        ? Object.fromEntries(
+            [...this.learning.checksForTour(this.tour.sessionId, this.tour.id)].map(([step, state]) => [
+              String(step),
+              state,
+            ]),
+          )
+        : undefined,
     };
   }
 
@@ -104,9 +168,22 @@ export class Player {
     if (!tour) {
       return;
     }
+    this.recallActive = false;
+    this.recallItems = [];
+    this.activities = [];
+    this.activityItems = [];
+    this.activityFeedback.clear();
+    this.activityAttempts.clear();
+    this.activityResponses.clear();
+    this.checkedItems.clear();
+    this.recallFeedback = undefined;
+    this.recallFeedbackAt = undefined;
     this.index = Math.max(0, Math.min(index, tour.steps.length - 1));
     const step = tour.steps[this.index];
     const resolved = await resolveStep(step);
+    if (!step.source) {
+      step.source = resolved.code;
+    }
     const section = sectionAt(sectionsOf(tour), this.index);
     this.current = {
       title: stepTitle(step),
@@ -120,6 +197,9 @@ export class Player {
       learn: step.learn,
       watch: step.watch,
       code: resolved.code,
+      diff: step.diff,
+      remember: step.remember,
+      check: this.learning.stepCheck(tour.sessionId, tour.id, this.index),
       language: resolved.language,
     };
     this.focus = { file: resolved.file, line: resolved.line, endLine: resolved.endLine };
@@ -146,10 +226,188 @@ export class Player {
       return;
     }
     if (this.index >= this.tour.steps.length - 1) {
+      if (await this.startRecall()) {
+        return;
+      }
       await this.end();
       return;
     }
     await this.goTo(this.index + 1);
+  }
+
+  private async startRecall(): Promise<boolean> {
+    const tour = this.tour;
+    const quiz = quizSettingsOf(this.profiles.profile);
+    if (!quiz.enabled || !tour || this.recallActive) {
+      return false;
+    }
+    const plan = planQuiz(tour, quiz.questions, Date.now());
+    if (plan.activities.length === 0 && plan.recall.length === 0) {
+      return false;
+    }
+    const seeded = await this.learning
+      .seedItems([...plan.recall, ...plan.activityItems])
+      .catch(() => undefined);
+    if (!seeded || this.tour !== tour) {
+      return false;
+    }
+    const byId = new Map(seeded.map((item) => [item.id, item]));
+    this.recallItems = plan.recall.map((item) => byId.get(item.id) ?? item);
+    this.activities = plan.activities;
+    this.activityItems = plan.activityItems.map((item) => byId.get(item.id) ?? item);
+    this.activityFeedback.clear();
+    this.activityAttempts.clear();
+    this.activityResponses.clear();
+    this.checkedItems.clear();
+    this.recallActive = true;
+    this.recallFeedback = undefined;
+    this.recallFeedbackAt = undefined;
+    this.changed();
+    return true;
+  }
+
+  closeRecall(): void {
+    if (!this.recallActive) {
+      return;
+    }
+    this.recallActive = false;
+    this.recallItems = [];
+    this.activities = [];
+    this.activityItems = [];
+    this.activityFeedback.clear();
+    this.activityAttempts.clear();
+    this.activityResponses.clear();
+    this.checkedItems.clear();
+    this.recallFeedback = undefined;
+    this.recallFeedbackAt = undefined;
+    this.changed();
+  }
+
+  async checkStep(step: number, state: unknown): Promise<void> {
+    if (!isStepCheckState(state)) {
+      return;
+    }
+    const tour = this.tour;
+    if (!tour || !Number.isInteger(step) || step < 0 || step >= tour.steps.length) {
+      return;
+    }
+    await this.learning.setStepCheck(tour.sessionId, tour.id, step, state);
+    if (this.current && this.index === step) {
+      this.current.check = state;
+    }
+    this.changed();
+  }
+
+  async recordActivity(id: string, answer: string, rating: unknown): Promise<void> {
+    if (!isRecallRating(rating)) {
+      return;
+    }
+    const updated = await this.learning.record(id, answer, rating);
+    if (!updated) {
+      return;
+    }
+    this.activityItems = this.activityItems.map((item) => (item.id === updated.id ? updated : item));
+    this.checkedItems.add(id);
+    this.changed();
+  }
+
+  async checkActivity(id: string, answer: string): Promise<void> {
+    const tour = this.tour;
+    if (!this.recallActive || !tour) {
+      return;
+    }
+    const recall = this.recallItems.find((item) => item.id === id);
+    const activity = this.activities.find(
+      (candidate) => activityId(tour.sessionId, tour.id, candidate.id) === id,
+    );
+    const item = recall ?? this.activityItems.find((candidate) => candidate.id === id);
+    const response = answer.trim();
+    if ((!recall && !activity) || !item || !response) {
+      return;
+    }
+    this.activityResponses.set(id, response);
+    const attempt = (this.activityAttempts.get(id) ?? 0) + 1;
+    this.activityAttempts.set(id, attempt);
+    this.activityFeedback.set(id, { pending: true });
+    const stepIndex = recall ? recall.step : activity?.step;
+    const step =
+      tour && stepIndex !== undefined && stepIndex >= 0 && stepIndex < tour.steps.length
+        ? tour.steps[stepIndex]
+        : undefined;
+    const file = step?.file ?? item.file;
+    const line = step?.line ?? item.line;
+    if (!file || line === undefined) {
+      this.activityFeedback.set(id, {
+        pending: false,
+        verdict: 'retry',
+        text: 'Braniac could not find the code for this question. Try the tour again.',
+      });
+      this.changed();
+      return;
+    }
+    const prompt = recall ? recall.question : activity!.prompt;
+    const model = recall
+      ? recall.answer
+      : activity!.kind === 'what-breaks'
+        ? activity!.payload.answer
+        : activity!.explain;
+    const why = recall ? undefined : activity!.explain;
+    const asked: Question = {
+      id: `activity-${Date.now()}`,
+      tourId: tour?.id,
+      tourTitle: tour?.title,
+      question: prompt,
+      file,
+      line,
+      endLine: step?.endLine ?? item.endLine ?? line,
+      step: stepIndex !== undefined ? stepIndex + 1 : undefined,
+      total: tour?.steps.length,
+      code: item.code ?? step?.source ?? step?.code,
+      stepTitle: step?.title,
+      section: tour && stepIndex !== undefined ? sectionAt(sectionsOf(tour), stepIndex)?.title : undefined,
+      activity: {
+        id,
+        kind: recall ? 'recall' : activity!.kind,
+        prompt,
+        model,
+        why,
+        response,
+        attempt,
+      },
+      askedAt: Date.now(),
+    };
+    await writeJson(sessionFile(item.sessionId, 'question.json'), asked);
+    this.changed();
+  }
+
+  async requestRecallFeedback(items: unknown): Promise<void> {
+    const feedback = recallFeedbackFrom(items);
+    const sessionId = this.tour?.sessionId ?? this.sessionId;
+    const focus = this.focus;
+    if (feedback.length === 0 || !sessionId || !focus || this.recallFeedback?.pending) {
+      return;
+    }
+    const at = Date.now();
+    const step = this.tour?.steps[this.index];
+    const asked: Question = {
+      id: `recall-${at}`,
+      tourId: this.tour?.id,
+      tourTitle: this.tour?.title,
+      question: 'How did I do on the recall quiz?',
+      file: focus.file,
+      line: focus.line + 1,
+      endLine: focus.endLine + 1,
+      step: this.tour ? this.index + 1 : undefined,
+      total: this.tour?.steps.length,
+      stepTitle: step?.title,
+      section: this.tour ? sectionAt(sectionsOf(this.tour), this.index)?.title : undefined,
+      recall: feedback,
+      askedAt: at,
+    };
+    await writeJson(sessionFile(sessionId, 'question.json'), asked);
+    this.recallFeedback = { pending: true };
+    this.recallFeedbackAt = at;
+    this.changed();
   }
 
   async prev(): Promise<void> {
@@ -160,11 +418,31 @@ export class Player {
 
   async end(): Promise<void> {
     const tour = this.tour;
+    if (tour) {
+      this.endedTours.add(tour.id);
+    }
+    const quiz = quizSettingsOf(this.profiles.profile);
+    if (quiz.enabled && tour && (tour.recall?.length || tour.activities?.length) && this.recallActive) {
+      const plan = planQuiz(tour, quiz.questions, Date.now());
+      await this.learning
+        .seedItems([...plan.recall, ...plan.activityItems])
+        .catch(() => undefined);
+    }
     this.exchanges.clearTimers();
     this.tour = undefined;
     this.current = undefined;
     this.focus = undefined;
     this.isReplay = false;
+    this.recallActive = false;
+    this.recallItems = [];
+    this.activities = [];
+    this.activityItems = [];
+    this.activityFeedback.clear();
+    this.activityAttempts.clear();
+    this.activityResponses.clear();
+    this.checkedItems.clear();
+    this.recallFeedback = undefined;
+    this.recallFeedbackAt = undefined;
     if (tour) {
       await this.writePosition({ tourId: tour.id, ended: true, updatedAt: Date.now() });
       this.log(`Tour ended · ${tour.title}`);
@@ -281,8 +559,8 @@ export class Player {
     this.changed();
   }
 
-  async saveProfile(level: unknown, goals: unknown, focus: unknown): Promise<void> {
-    const saved = await this.profiles.save({ level, goals, focus }).catch(() => undefined);
+  async saveProfile(level: unknown, goals: unknown, focus: unknown, quiz: unknown): Promise<void> {
+    const saved = await this.profiles.save({ level, goals, focus, quiz }).catch(() => undefined);
     if (!saved) {
       this.log('Could not save your topics of interest to ~/.braniac/profile.json.');
       return;
@@ -322,8 +600,11 @@ export class Player {
     isReplay = false,
     force = false,
   ): Promise<void> {
-    if (tour.steps.length === 0) {
+    if (tour.steps.length === 0 || (!force && this.endedTours.has(tour.id))) {
       return;
+    }
+    if (force) {
+      this.endedTours.delete(tour.id);
     }
     if (this.tour && !force) {
       if (tour.id === this.tour.id || this.queue.some((queued) => queued.id === tour.id)) {
@@ -339,12 +620,66 @@ export class Player {
     this.sessionId = tour.sessionId;
     this.isReplay = isReplay;
     this.index = 0;
+    this.recallActive = false;
+    this.recallItems = [];
+    this.activities = [];
+    this.activityItems = [];
+    this.activityFeedback.clear();
+    this.activityAttempts.clear();
+    this.activityResponses.clear();
+    this.checkedItems.clear();
+    this.recallFeedback = undefined;
+    this.recallFeedbackAt = undefined;
     this.exchanges.select(tour.sessionId, tour.id);
     this.exchanges.replace(exchanges);
     await this.goTo(0);
   }
 
   private async showAnswer(sessionId: string, answer: Answer): Promise<void> {
+    if (answer.activity) {
+      const id = answer.activity.id;
+      const tour = this.tour;
+      const recall = this.recallItems.find((item) => item.id === id);
+      const activity = tour
+        ? this.activities.find((candidate) => activityId(tour.sessionId, tour.id, candidate.id) === id)
+        : undefined;
+      if (!tour || tour.sessionId !== sessionId || (!recall && !activity)) {
+        return;
+      }
+      const feedback = answer.activity;
+      this.activityFeedback.set(feedback.id, {
+        pending: false,
+        text: answer.text,
+        verdict: feedback.verdict,
+      });
+      if (feedback.verdict === 'correct') {
+        const attempt = this.activityAttempts.get(feedback.id) ?? 1;
+        const rating = attempt <= 1 ? 'got-it' : 'shaky';
+        const response = this.activityResponses.get(feedback.id) ?? answer.text;
+        const updated = await this.learning.record(feedback.id, response, rating);
+        if (updated) {
+          if (recall) {
+            this.recallItems = this.recallItems.map((item) => (item.id === updated.id ? updated : item));
+          } else {
+            this.activityItems = this.activityItems.map((item) => (item.id === updated.id ? updated : item));
+          }
+        }
+        this.checkedItems.add(feedback.id);
+      }
+      this.changed();
+      return;
+    }
+    if (
+      this.recallActive &&
+      this.recallFeedback?.pending &&
+      this.tour?.sessionId === sessionId &&
+      answer.at >= (this.recallFeedbackAt ?? 0)
+    ) {
+      this.recallFeedback = { pending: false, text: answer.text };
+      this.recallFeedbackAt = undefined;
+      this.changed();
+      return;
+    }
     const active = this.tour?.sessionId === sessionId;
     const attached = active
       ? this.exchanges.answer(answer, { file: this.focus?.file })

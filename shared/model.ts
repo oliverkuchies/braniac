@@ -1,5 +1,16 @@
 import { SECTION_KINDS } from './protocol';
-import type { Complexity, GlossaryEntry, SectionKind, Tour } from './protocol';
+import type {
+  ActivityNode,
+  CheckFeedback,
+  Complexity,
+  DiffLine,
+  GlossaryEntry,
+  RecallRating,
+  SectionKind,
+  StepCheckState,
+  Tour,
+} from './protocol';
+import type { RecallView } from './recall';
 
 export { SECTION_KINDS };
 export type { SectionKind };
@@ -49,6 +60,9 @@ export type CurrentStep = {
   learn?: string;
   watch?: string;
   code: string;
+  diff?: DiffLine[];
+  remember?: string[];
+  check?: StepCheckState;
   language: string;
 };
 
@@ -58,6 +72,54 @@ export type GuideSection = {
   summary?: string;
   start: number;
   count: number;
+};
+
+export type ActivityFeedback = CheckFeedback;
+
+export type ActivityView = {
+  id: string;
+  recallId: string;
+  prompt: string;
+  concept?: string;
+  step?: number;
+  explain: string;
+  where?: string;
+  code?: string;
+  lastRating?: RecallRating;
+  lastAnswer?: string;
+  attempts?: number;
+  checked?: boolean;
+  feedback?: ActivityFeedback;
+} & (
+  | {
+      kind: 'order-flow';
+      payload: {
+        nodes: ActivityNode[];
+        edges: [string, string][];
+        answer: string[];
+        start: string[];
+      };
+    }
+  | { kind: 'cloze'; payload: { code: string; answer: string; options?: string[] } }
+  | { kind: 'what-breaks'; payload: { code: string; change: string; answer: string } }
+  | {
+      kind: 'cost-check';
+      payload: {
+        code: string;
+        answer: { time: string; space: string; n?: string };
+        timeOptions: string[];
+        spaceOptions: string[];
+      };
+    }
+);
+
+export type RecallState = {
+  active: boolean;
+  mode: 'tour';
+  title?: string;
+  items: RecallView[];
+  activities?: ActivityView[];
+  feedback?: { pending: boolean; text?: string };
 };
 
 export function sectionsOf(tour: Tour): GuideSection[] {
@@ -103,7 +165,7 @@ export type GuideState = {
     index: number;
     total: number;
     sections: GuideSection[];
-    steps: { title: string; where: string }[];
+    steps: { title: string; where: string; check?: StepCheckState }[];
     current?: CurrentStep;
   };
   exchanges: Exchange[];
@@ -111,6 +173,7 @@ export type GuideState = {
   askContext?: string;
   canAsk: boolean;
   queued?: QueuedTour[];
+  recall?: RecallState;
 };
 
 export function bigO(complexity: Complexity | undefined): string {
