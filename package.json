@@ -215,7 +215,7 @@
     "screenshots": "npm run screenshots:stories && npm run screenshots:vscode && npm run screenshots:cli && npm run screenshots:claude"
   },
   "devDependencies": {
-    "@storybook/html-vite": "10.6.9",
+    "@storybook/html-vite": "11.0.2",
     "@types/markdown-it": "14.2.0",
     "@types/node": "^26.6.11",
     "@types/vscode": "^1.90.0",
