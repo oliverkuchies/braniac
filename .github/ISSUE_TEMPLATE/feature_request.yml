@@ -1,0 +1,49 @@
+name: Feature request
+description: Suggest a change to how Braniac works.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do that Braniac makes hard today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What should happen instead? Sketches and examples from other tools are welcome.
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where would this live
+      multiple: true
+      options:
+        - VS Code extension
+        - CLI browser sidebar
+        - Claude Code plugin
+        - Shared tour UI
+        - Promo site
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Optional. Workarounds you use today, or a smaller version of the idea.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: I am willing to open a pull request for this.
+          required: false

@@ -1,0 +1,17 @@
+{
+  "name": "braniac",
+  "version": "0.0.1",
+  "description": "Turn Claude Code's changes into a guided tour of each block in VS Code or a browser sidebar beside your terminal, covering the reasoning, techniques and trade-offs behind the code.",
+  "license": "MIT",
+  "author": {
+    "name": "Oliver Kucharzewski"
+  },
+  "userConfig": {
+    "autoTour": {
+      "type": "boolean",
+      "title": "Tour after code changes",
+      "description": "After each Claude turn that edits files, automatically start a Braniac tour of those files in VS Code or the CLI browser sidebar (only when an open player window contains them).",
+      "default": true
+    }
+  }
+}

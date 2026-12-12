@@ -1,0 +1,222 @@
+{
+  "name": "braniac",
+  "displayName": "Braniac",
+  "description": "Braniac turns Claude Code's changes into guided tours in your editor or a browser sidebar, explaining what changed, the techniques behind it, and what is worth learning.",
+  "version": "0.0.1",
+  "publisher": "oliverkuchies",
+  "license": "MIT",
+  "private": true,
+  "homepage": "https://oliverkuchies.github.io/braniac",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/oliverkuchies/braniac.git"
+  },
+  "bugs": {
+    "url": "https://github.com/oliverkuchies/braniac/issues"
+  },
+  "engines": {
+    "vscode": "^1.90.0",
+    "node": ">=26"
+  },
+  "categories": [
+    "Education",
+    "Other"
+  ],
+  "keywords": [
+    "claude",
+    "claude-code",
+    "ai",
+    "learning",
+    "education",
+    "code-tour",
+    "code-review",
+    "mentor"
+  ],
+  "galleryBanner": {
+    "color": "#0f172a",
+    "theme": "dark"
+  },
+  "icon": "media/icon.png",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/src/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "Braniac",
+      "properties": {
+        "braniac.telemetry.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "tags": [
+            "telemetry",
+            "usesOnlineServices"
+          ],
+          "markdownDescription": "Send anonymous usage events (such as tours started, questions asked and diagrams opened) to help improve Braniac. No code, prompts, file names or other personal data are sent. Requires VS Code telemetry to be enabled."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "braniac.tour.next",
+        "title": "Braniac: Next Tour Step"
+      },
+      {
+        "command": "braniac.tour.prev",
+        "title": "Braniac: Previous Tour Step"
+      },
+      {
+        "command": "braniac.tour.ask",
+        "title": "Braniac: Ask Braniac a Question"
+      },
+      {
+        "command": "braniac.tour.end",
+        "title": "Braniac: End Tour"
+      },
+      {
+        "command": "braniac.tour.menu",
+        "title": "Braniac: Tour Controls"
+      },
+      {
+        "command": "braniac.tour.guide",
+        "title": "Braniac: Open Tours",
+        "icon": "$(book)"
+      },
+      {
+        "command": "braniac.tour.jump",
+        "title": "Braniac: Go to Tour Step",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "braniac.history",
+        "title": "Braniac: Past Tours in This Project",
+        "icon": "$(history)"
+      },
+      {
+        "command": "braniac.profile.edit",
+        "title": "Braniac: Edit Topics of Interest",
+        "icon": "$(mortar-board)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "braniac.tour.next",
+        "key": "alt+]",
+        "when": "braniac.tourActive && editorTextFocus"
+      },
+      {
+        "command": "braniac.tour.prev",
+        "key": "alt+[",
+        "when": "braniac.tourActive && editorTextFocus"
+      },
+      {
+        "command": "braniac.tour.ask",
+        "key": "alt+/",
+        "when": "braniac.tourActive && editorTextFocus"
+      },
+      {
+        "command": "braniac.tour.guide",
+        "key": "alt+.",
+        "when": "braniac.tourActive"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "braniac.tour.next",
+          "when": "braniac.tourActive"
+        },
+        {
+          "command": "braniac.tour.prev",
+          "when": "braniac.tourActive"
+        },
+        {
+          "command": "braniac.tour.end",
+          "when": "braniac.tourActive"
+        },
+        {
+          "command": "braniac.tour.jump",
+          "when": "braniac.tourActive"
+        }
+      ]
+    },
+    "colors": [
+      {
+        "id": "braniac.lineHighlightBackground",
+        "description": "Background of the code the tour is explaining.",
+        "defaults": {
+          "dark": "#facc151a",
+          "light": "#facc1530",
+          "highContrast": "#facc1526",
+          "highContrastLight": "#facc1530"
+        }
+      },
+      {
+        "id": "braniac.lineHighlightBorder",
+        "description": "Left border and overview ruler mark of the code the tour is explaining.",
+        "defaults": {
+          "dark": "#facc15",
+          "light": "#c99700",
+          "highContrast": "#facc15",
+          "highContrastLight": "#8a6700"
+        }
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "braniac",
+          "title": "Braniac",
+          "icon": "media/braniac.svg"
+        }
+      ]
+    },
+    "views": {
+      "braniac": [
+        {
+          "type": "webview",
+          "id": "braniac.guide",
+          "name": "Tours"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "cli": "npm run cli:build && node cli/bin/braniac.cjs",
+    "cli:build": "npm run compile && node scripts/build-cli.mjs",
+    "cli:package": "node scripts/build-cli-package.mjs",
+    "copy-mermaid": "node -e \"require('fs').copyFileSync('node_modules/mermaid/dist/mermaid.min.js','media/mermaid.min.js')\"",
+    "notices": "node scripts/third-party-notices.mjs",
+    "vscode:prepublish": "npm run copy-mermaid && npm run notices && npm run compile",
+    "storybook": "npm run copy-mermaid && storybook dev -p 6006",
+    "build-storybook": "npm run copy-mermaid && storybook build -o storybook-static",
+    "typecheck:stories": "tsc -p tsconfig.stories.json",
+    "test": "npm run compile && node --test test/*.test.cjs",
+    "test:e2e": "npm run copy-mermaid && npm run compile && playwright test",
+    "screenshots:stories": "npm run build-storybook && node scripts/screenshots/stories.mjs site/assets/store/stories",
+    "screenshots:vscode": "npm run compile && node scripts/screenshots/vscode.mjs site/assets/store/vscode",
+    "screenshots:cli": "npm run cli:build && node scripts/screenshots/cli.mjs site/assets/store/cli",
+    "screenshots:claude": "node scripts/screenshots/claude.mjs site/assets/store/vscode site/assets/store/claude",
+    "screenshots": "npm run screenshots:stories && npm run screenshots:vscode && npm run screenshots:cli && npm run screenshots:claude"
+  },
+  "devDependencies": {
+    "@storybook/html-vite": "10.6.9",
+    "@types/markdown-it": "14.2.0",
+    "@types/node": "^26.6.11",
+    "@types/vscode": "^1.90.0",
+    "esbuild": "0.28.2",
+    "highlight.js": "11.12.0",
+    "markdown-it": "15.0.3",
+    "mermaid": "12.4.0",
+    "playwright": "1.65.1",
+    "storybook": "10.6.9",
+    "typescript": "^5.6.0",
+    "vite": "8.4.0"
+  },
+  "dependencies": {
+    "@vscode/extension-telemetry": "1.5.2"
+  }
+}

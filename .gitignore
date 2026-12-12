@@ -1,0 +1,13 @@
+node_modules
+out
+cli/dist
+*.tar.gz
+*.vsix
+!site/public/downloads/*.vsix
+claude-plugin/braniac/.claude-plugin/types
+claude-plugin/braniac/tsconfig.json
+media/mermaid.min.js
+storybook-static/
+debug-storybook.log
+test-results/
+playwright-report/
