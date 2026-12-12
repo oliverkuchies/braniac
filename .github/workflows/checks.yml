@@ -1,0 +1,138 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 26.13.1
+  VSCODE_VERSION: 1.144.1
+  VSCE_VERSION: 4.1.1
+  CLAUDE_CODE_VERSION: 2.1.332
+
+jobs:
+  checks:
+    name: Unit tests, types, Storybook and package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+      - run: npm run typecheck:stories
+      - run: npm run build-storybook
+      - run: npm run cli:build
+
+      - name: Check generated licence notices are committed
+        run: |
+          npm run notices
+          if [ -n "$(git status --porcelain -- ThirdPartyNotices.txt)" ]; then
+            git diff -- ThirdPartyNotices.txt
+            echo "::error::ThirdPartyNotices.txt is out of date. Run npm run notices and commit the result."
+            exit 1
+          fi
+
+      - name: Package the extension
+        run: npx --yes @vscode/vsce@${VSCE_VERSION} package -o braniac-ci.vsix
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: braniac-vsix
+          path: braniac-ci.vsix
+          if-no-files-found: error
+          retention-days: 7
+
+  plugin:
+    name: Claude plugin validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npx --yes @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} plugin validate claude-plugin/braniac
+      - run: npx --yes @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} plugin test claude-plugin/braniac
+
+  site:
+    name: Promo site build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+        working-directory: site
+      - name: Type check
+        run: npm run check
+        working-directory: site
+      - name: Build
+        run: npm run build
+        working-directory: site
+
+  e2e:
+    name: End-to-end in VS Code 1.144.1
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install VS Code ${{ env.VSCODE_VERSION }}
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            arm64) vs_code_arch=darwin-arm64 ;;
+            x86_64) vs_code_arch=darwin ;;
+            *) echo "::error::Unsupported macOS architecture: $(uname -m)"; exit 1 ;;
+          esac
+          curl -fsSL \
+            "https://update.code.visualstudio.com/${VSCODE_VERSION}/${vs_code_arch}/stable" \
+            -o "$RUNNER_TEMP/vscode.zip"
+          unzip -q "$RUNNER_TEMP/vscode.zip" -d "$RUNNER_TEMP/vscode"
+          sudo rm -rf "/Applications/Visual Studio Code.app"
+          sudo mv "$RUNNER_TEMP/vscode/Visual Studio Code.app" /Applications/
+          sudo xattr -dr com.apple.quarantine "/Applications/Visual Studio Code.app" || true
+          test -x "/Applications/Visual Studio Code.app/Contents/MacOS/Code"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
+            "/Applications/Visual Studio Code.app/Contents/Info.plist"
+
+      - run: npm ci --no-audit --no-fund
+
+      - run: npm run test:e2e
+        env:
+          VSCODE_APP: /Applications/Visual Studio Code.app
+
+      - name: Upload failure screenshots and report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-test-results
+          path: |
+            test-results
+            playwright-report
+          if-no-files-found: ignore
+          retention-days: 7

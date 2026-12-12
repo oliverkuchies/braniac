@@ -1,0 +1,75 @@
+---
+import Icon from './Icon.astro';
+import Mascot from './Mascot.astro';
+import { site } from '../site';
+
+const links = [
+  { href: '#tour', label: 'The tour' },
+  { href: '#features', label: 'Features' },
+  { href: '#quiz', label: 'Quiz' },
+  { href: '#how', label: 'How it works' },
+  { href: '#install', label: 'Install' },
+];
+---
+
+<header class="site-header">
+  <div class="wrap nav">
+    <a class="brand" href={site.base} aria-label="Braniac home">
+      <Mascot />
+      <span>Braniac</span>
+    </a>
+
+    <nav class="nav-links" aria-label="Primary">
+      {links.map((link) => <a href={link.href}>{link.label}</a>)}
+    </nav>
+
+    <div class="nav-actions">
+      <a class="btn btn--primary btn--sm" href="#install">
+        <Icon name="download" size={16} />
+        Install
+      </a>
+      <a
+        class="icon-link"
+        href={site.repo}
+        target="_blank"
+        rel="noopener"
+        aria-label="Braniac on GitHub"
+      >
+        <Icon name="github" size={18} />
+      </a>
+      <button
+        class="icon-link theme-toggle"
+        type="button"
+        data-theme-toggle
+        aria-label="Switch to light theme"
+        title="Switch to light theme"
+      >
+        <span class="icon-sun"><Icon name="sun" size={18} /></span>
+        <span class="icon-moon"><Icon name="moon" size={17} /></span>
+      </button>
+      <button
+        class="nav-toggle"
+        type="button"
+        data-nav-toggle
+        aria-expanded="false"
+        aria-controls="nav-drawer"
+        aria-label="Open menu"
+      >
+        <span class="menu-icon"><Icon name="menu" size={20} /></span>
+        <span class="close-icon"><Icon name="close" size={20} /></span>
+      </button>
+    </div>
+  </div>
+
+  <nav class="nav-drawer" id="nav-drawer" aria-label="Mobile">
+    {links.map((link) => <a href={link.href}>{link.label}</a>)}
+    <a class="btn btn--primary" href="#install">
+      <Icon name="download" size={17} />
+      Install
+    </a>
+    <a class="btn btn--ghost" href={site.repo} target="_blank" rel="noopener">
+      <Icon name="github" size={17} />
+      View on GitHub
+    </a>
+  </nav>
+</header>

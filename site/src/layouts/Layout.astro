@@ -1,0 +1,299 @@
+---
+import '../styles/global.css';
+import Nav from '../components/Nav.astro';
+import Footer from '../components/Footer.astro';
+import { site } from '../site';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const { title = site.title, description = site.description } = Astro.props;
+const ogImage = new URL(`${site.base}og.png`, Astro.site).href;
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const home = new URL(site.base, Astro.site).href;
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: site.name,
+  description,
+  url: home,
+  image: ogImage,
+  applicationCategory: 'DeveloperApplication',
+  operatingSystem: 'macOS, Windows, Linux',
+  license: site.license,
+  sameAs: [site.repo, site.vscodeMarketplace],
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+};
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#060810" />
+    <meta name="application-name" content={site.name} />
+    <meta name="apple-mobile-web-app-title" content={site.name} />
+    <link rel="icon" href={`${site.base}favicon.ico`} sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href={`${site.base}favicon.svg`} />
+    <link rel="icon" type="image/png" sizes="32x32" href={`${site.base}favicon-32x32.png`} />
+    <link rel="icon" type="image/png" sizes="16x16" href={`${site.base}favicon-16x16.png`} />
+    <link rel="apple-touch-icon" sizes="180x180" href={`${site.base}apple-touch-icon.png`} />
+    <link rel="manifest" href={`${site.base}site.webmanifest`} />
+    <link rel="sitemap" type="application/xml" href={`${site.base}sitemap.xml`} />
+
+    <link rel="canonical" href={canonical} />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={site.ogImageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={site.ogImageAlt} />
+    <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <noscript>
+      <style>
+        [data-reveal] {
+          opacity: 1 !important;
+          transform: none !important;
+        }
+      </style>
+    </noscript>
+    <script is:inline>
+      (() => {
+        let stored = null;
+        try {
+          stored = localStorage.getItem('braniac-theme');
+        } catch {}
+        const theme =
+          stored === 'light' || stored === 'dark'
+            ? stored
+            : window.matchMedia('(prefers-color-scheme: light)').matches
+              ? 'light'
+              : 'dark';
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <Nav />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer />
+
+    <script>
+      const root = document.documentElement;
+      const themeToggle = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+      const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      const systemLight = window.matchMedia('(prefers-color-scheme: light)');
+
+      const storedTheme = () => {
+        try {
+          return localStorage.getItem('braniac-theme');
+        } catch {
+          return null;
+        }
+      };
+
+      const applyTheme = (theme: 'light' | 'dark', persist: boolean) => {
+        root.dataset.theme = theme;
+        const next = theme === 'light' ? 'dark' : 'light';
+        const label = `Switch to ${next} theme`;
+        themeToggle?.setAttribute('aria-label', label);
+        if (themeToggle) themeToggle.title = label;
+        themeColor?.setAttribute('content', theme === 'light' ? '#f7f8fc' : '#060810');
+        if (!persist) return;
+        try {
+          localStorage.setItem('braniac-theme', theme);
+        } catch {}
+      };
+
+      applyTheme(root.dataset.theme === 'light' ? 'light' : 'dark', false);
+
+      themeToggle?.addEventListener('click', () => {
+        applyTheme(root.dataset.theme === 'light' ? 'dark' : 'light', true);
+      });
+
+      systemLight.addEventListener('change', (event: MediaQueryListEvent) => {
+        if (storedTheme()) return;
+        applyTheme(event.matches ? 'light' : 'dark', false);
+      });
+
+      const header = document.querySelector<HTMLElement>('.site-header');
+
+      const syncHeader = () => {
+        if (!header) return;
+        header.toggleAttribute('data-scrolled', window.scrollY > 12);
+      };
+
+      syncHeader();
+      window.addEventListener('scroll', syncHeader, { passive: true });
+
+      const navToggle = document.querySelector<HTMLButtonElement>('[data-nav-toggle]');
+
+      navToggle?.addEventListener('click', () => {
+        if (!header) return;
+        const open = header.toggleAttribute('data-open');
+        navToggle.setAttribute('aria-expanded', String(open));
+        navToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !header?.hasAttribute('data-open')) return;
+        header.removeAttribute('data-open');
+        navToggle?.setAttribute('aria-expanded', 'false');
+        navToggle?.setAttribute('aria-label', 'Open menu');
+        navToggle?.focus();
+      });
+
+      document.querySelectorAll<HTMLAnchorElement>('.nav-drawer a').forEach((link) => {
+        link.addEventListener('click', () => {
+          header?.removeAttribute('data-open');
+          navToggle?.setAttribute('aria-expanded', 'false');
+          navToggle?.setAttribute('aria-label', 'Open menu');
+        });
+      });
+
+      const navLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.nav-links a[href^="#"]'));
+      const drawerLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.nav-drawer a[href^="#"]'));
+
+      if (navLinks.length) {
+        const targets = navLinks
+          .map((link) => ({ link, section: document.querySelector<HTMLElement>(link.hash) }))
+          .filter((entry): entry is { link: HTMLAnchorElement; section: HTMLElement } => entry.section !== null);
+
+        const setActiveLink = (hash: string) => {
+          [...navLinks, ...drawerLinks].forEach((link) => {
+            if (hash && link.hash === hash) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+          });
+        };
+
+        let pendingHash: string | undefined;
+        let pendingTimer: number | undefined;
+
+        const releasePending = () => {
+          pendingHash = undefined;
+          if (pendingTimer) {
+            window.clearTimeout(pendingTimer);
+            pendingTimer = undefined;
+          }
+        };
+
+        const syncActiveLink = () => {
+          const offset = (header?.offsetHeight ?? 72) + 96;
+          const atBottom =
+            window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+
+          if (pendingHash) {
+            const pending = targets.find((target) => target.link.hash === pendingHash);
+            const isThere = !pending || pending.section.getBoundingClientRect().top <= offset;
+            if (!isThere && !atBottom) return;
+            releasePending();
+          }
+
+          let active: (typeof targets)[number] | undefined;
+          for (const target of targets) {
+            if (target.section.getBoundingClientRect().top <= offset) active = target;
+          }
+          if (atBottom) active = targets[targets.length - 1];
+          setActiveLink(active?.link.hash ?? '');
+        };
+
+        navLinks.forEach((link) => {
+          link.addEventListener('click', () => {
+            pendingHash = link.hash;
+            setActiveLink(link.hash);
+            if (pendingTimer) window.clearTimeout(pendingTimer);
+            pendingTimer = window.setTimeout(() => {
+              pendingTimer = undefined;
+              pendingHash = undefined;
+              syncActiveLink();
+            }, 1500);
+          });
+        });
+
+        syncActiveLink();
+        window.addEventListener('scroll', syncActiveLink, { passive: true });
+        window.addEventListener('resize', syncActiveLink);
+      }
+
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const revealItems = document.querySelectorAll<HTMLElement>('[data-reveal]');
+
+      if (reduceMotion || !('IntersectionObserver' in window)) {
+        revealItems.forEach((item) => item.classList.add('is-in'));
+      } else {
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (!entry.isIntersecting) return;
+              entry.target.classList.add('is-in');
+              observer.unobserve(entry.target);
+            });
+          },
+          { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
+        );
+
+        revealItems.forEach((item) => observer.observe(item));
+      }
+
+      const copyText = async (text: string) => {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch {
+          const area = document.createElement('textarea');
+          area.value = text;
+          area.setAttribute('readonly', '');
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          const copied = document.execCommand('copy');
+          area.remove();
+          return copied;
+        }
+      };
+
+      document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
+        const label = button.querySelector<HTMLElement>('[data-copy-label]');
+        const original = label?.textContent ?? 'Copy';
+
+        button.addEventListener('click', async () => {
+          const copied = await copyText(button.dataset.copy ?? '');
+          if (!copied) return;
+          button.setAttribute('data-copied', '');
+          if (label) label.textContent = 'Copied';
+          window.setTimeout(() => {
+            button.removeAttribute('data-copied');
+            if (label) label.textContent = original;
+          }, 1800);
+        });
+      });
+    </script>
+  </body>
+</html>

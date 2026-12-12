@@ -1,0 +1,29 @@
+---
+import { glossary } from '../glossary';
+
+interface Props {
+  term: string;
+  label?: string;
+}
+
+const { term, label } = Astro.props;
+const entry = glossary[term];
+const display = label ?? entry?.term ?? term;
+const definition = entry?.definition;
+---
+
+{definition ? (
+  <span
+    class="gloss"
+    data-gloss={term}
+    data-term={display}
+    data-definition={definition}
+    tabindex="0"
+    role="button"
+    aria-label={`${display}: ${definition}`}
+  >
+    {display}
+  </span>
+) : (
+  <span>{display}</span>
+)}
