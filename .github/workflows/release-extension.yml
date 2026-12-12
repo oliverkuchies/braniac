@@ -1,0 +1,71 @@
+name: Release extension
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+env:
+  NODE_VERSION: 26.13.1
+  VSCE_VERSION: 4.1.1
+
+jobs:
+  release:
+    name: Package and publish the VS Code extension
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Check the tag matches the extension version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          expected="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$expected" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version ($expected)"
+            exit 1
+          fi
+          if ! grep -q "^## ${expected#v} " CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for ${expected#v}"
+            exit 1
+          fi
+
+      - name: Package the extension
+        run: npx --yes @vscode/vsce@${VSCE_VERSION} package -o braniac.vsix
+
+      - name: Publish the GitHub release (tag pushes only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" braniac.vsix --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" braniac.vsix \
+              --title "Braniac ${GITHUB_REF_NAME#v}" \
+              --generate-notes
+          fi
+
+      - name: Publish to the VS Code Marketplace
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: npx --yes @vscode/vsce@${VSCE_VERSION} publish --packagePath braniac.vsix --oidc --skip-duplicate
+
+      - name: Upload the packaged extension (manual runs)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: braniac-vsix
+          path: braniac.vsix
+          if-no-files-found: error
+          retention-days: 7

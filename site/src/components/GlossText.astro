@@ -1,0 +1,19 @@
+---
+import Glossary from './Glossary.astro';
+
+interface Props {
+  text: string;
+}
+
+const { text } = Astro.props;
+
+const parts = text.split(/(\[\[[^\]]+\]\])/g);
+---
+
+{parts.map((part) => {
+  const match = part.match(/^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/);
+  if (match) {
+    return <Glossary term={match[1]} label={match[2]} />;
+  }
+  return part;
+})}

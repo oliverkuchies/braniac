@@ -1,0 +1,870 @@
+---
+import { Image } from 'astro:assets';
+import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon.astro';
+import GlossText from '../components/GlossText.astro';
+import Glossary from '../components/Glossary.astro';
+import { site } from '../site';
+import '../styles/home.css';
+
+import tourOverview from '../assets/screenshots/tour-overview.png';
+import tourOverviewLight from '../assets/screenshots/tour-overview-light.png';
+import underTheHood from '../assets/screenshots/under-the-hood.png';
+import underTheHoodLight from '../assets/screenshots/under-the-hood-light.png';
+import tourComplexity from '../assets/screenshots/tour-complexity.png';
+import tourComplexityLight from '../assets/screenshots/tour-complexity-light.png';
+import guideQuestions from '../assets/screenshots/guide-questions.png';
+import guideQuestionsLight from '../assets/screenshots/guide-questions-light.png';
+import guideHistory from '../assets/screenshots/guide-history.png';
+import guideHistoryLight from '../assets/screenshots/guide-history-light.png';
+
+const features = [
+  {
+    icon: 'layers',
+    accent: '#f472b6',
+    title: 'Clear sections',
+    body: 'Types, logic and tests, grouped by the role they play and ordered so each one builds on the last.',
+  },
+  {
+    icon: 'diff',
+    accent: '#22d3ee',
+    title: 'A diff for each step',
+    body: 'Every step shows the lines it added and removed, and re-anchors to the new lines if you keep editing.',
+  },
+  {
+    icon: 'braces',
+    accent: '#38bdf8',
+    title: 'Under the hood',
+    body: 'Short lessons on the techniques behind each change, and what the simpler path would have cost.',
+  },
+  {
+    icon: 'gauge',
+    accent: '#c084fc',
+    title: 'Complexity, when it matters',
+    body: 'How a change performs as it scales, with [[big-o]] time and space, what dominates, and a cheaper option when one exists. [[n-plus-1]] queries count their round trips.',
+  },
+  {
+    icon: 'book',
+    accent: '#4ade80',
+    title: 'A built-in glossary',
+    body: 'Every term worth knowing, defined right where it appears. SQL keywords, functions and types get built-in hover definitions too.',
+  },
+  {
+    icon: 'message',
+    accent: '#facc15',
+    title: 'Ask Braniac from a tour',
+    body: 'Ask a follow-up and the answer lands in the tour, anchored to the code you are reading. Claude can also push a correction without being asked.',
+  },
+  {
+    icon: 'bookmark',
+    accent: '#fb923c',
+    title: 'What to remember',
+    body: 'Each step ends with one to three short points worth keeping: the behaviour, the reason, or the failure mode, with a quick self-check.',
+  },
+  {
+    icon: 'check',
+    accent: '#facc15',
+    title: 'Recall and check',
+    body: 'Quick checks as you read, then puzzles built from the tour: reorder a flow, fill in a gap, name the cost, or say what breaks. Free-recall questions are checked by Braniac, and you can retry until they stick.',
+  },
+  {
+    icon: 'sliders',
+    accent: '#a78bfa',
+    title: 'Fits your level and topics',
+    body: 'Pick your experience level and the topics you care about. Tours and answers change depth to match, with no reload.',
+  },
+  {
+    icon: 'star',
+    accent: '#f43f5e',
+    title: 'Brain cells & badges',
+    body: 'A private, local score for what you remember, with tiers, badges and a kept-percentage. There is no leaderboard and no streak to lose.',
+  },
+  {
+    icon: 'history',
+    accent: '#818cf8',
+    title: 'Tour history',
+    body: 'Every tour stays in your history. Replay any of them, with its questions and answers intact.',
+  },
+] as const;
+
+const tabs = [
+  {
+    id: 'tour',
+    label: 'The tour',
+    heading: 'The tour starts with an overview',
+    body: 'Sections for types, logic and tests, a diagram of how the pieces fit, and a walkthrough that never loses your place.',
+  },
+  {
+    id: 'under-the-hood',
+    label: 'Under the hood',
+    heading: 'Short lessons on the techniques',
+    body: 'Short, focused explanations of the techniques behind a change, plus the simpler alternative you could have used.',
+  },
+  {
+    id: 'complexity',
+    label: 'Complexity',
+    heading: 'Complexity, called out when it matters',
+    body: 'How a change performs as it scales, what dominates, and a cheaper way when one exists.',
+  },
+];
+
+---
+
+<Layout>
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <h1 data-reveal style="transition-delay: 60ms">
+            Claude writes the code. <span class="grad">You learn to code.</span>
+          </h1>
+
+          <p class="hero-lead" data-reveal style="transition-delay: 120ms">
+            Braniac turns Claude's code changes into short lessons in VS Code or beside your terminal,
+            and skips the changes that have nothing to teach. Each one is explained in plain English,
+            with diagrams, a glossary, and a bar for asking Claude follow-up questions.
+          </p>
+
+          <div class="hero-actions" data-reveal style="transition-delay: 180ms">
+            <a class="btn btn--primary" href="#install">
+              <Icon name="download" size={18} />
+              Install Braniac
+            </a>
+            <a class="btn btn--ghost" href="#install">
+              <Icon name="claude" size={18} strokeWidth={2.3} />
+              Install for Claude Code
+            </a>
+          </div>
+
+          <ul class="hero-meta" data-reveal style="transition-delay: 240ms">
+            <li><Icon name="check" size={14} /> Free &amp; MIT licensed</li>
+            <li><Icon name="check" size={14} /> Private by design</li>
+            <li>
+              <a href={site.repo} target="_blank" rel="noopener" style="display: inline-flex; gap: 7px; align-items: center;">
+                <Icon name="github" size={14} /> Open source
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div class="hero-art" data-reveal style="transition-delay: 160ms">
+          <div class="frame">
+            <div class="frame-bar">
+              <span class="lights"><i></i><i></i><i></i></span>
+              <span class="frame-title">A real tour</span>
+            </div>
+            <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the tour overview">
+              <Image
+                src={tourOverview}
+                class="shot shot-dark"
+                alt="Braniac's Tours sidebar beside your code in VS Code, showing a step with a diagram, clear sections and an Under the hood lesson."
+                widths={[720, 1080, 1440, 1920, 2400, 2880]}
+                sizes="(max-width: 1080px) 92vw, 600px"
+                format="webp"
+                quality={92}
+                loading="eager"
+                fetchpriority="high"
+              />
+              <Image
+                src={tourOverviewLight}
+                class="shot shot-light"
+                alt="Braniac's Tours sidebar beside your code in VS Code, showing a step with a diagram, clear sections and an Under the hood lesson."
+                widths={[720, 1080, 1440, 1920, 2400, 2880]}
+                sizes="(max-width: 1080px) 92vw, 600px"
+                format="webp"
+                quality={92}
+                loading="lazy"
+              />
+              <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+            </button>
+          </div>
+
+          <div class="float-chip float-chip--complexity" aria-hidden="true">
+            <span class="chip-icon"><Icon name="gauge" size={15} /></span>
+            <span>
+              <small>COMPLEXITY</small>
+              Time · Space
+            </span>
+          </div>
+
+          <div class="float-chip float-chip--glossary">
+            <span class="chip-icon"><Icon name="book" size={15} /></span>
+            <span>
+              <small>GLOSSARY</small>
+              <Glossary term="jitter" /> spreads retries
+            </span>
+          </div>
+
+          <p class="hero-caption">
+            <span class="dot"></span>
+            A real tour, generated from a sample project.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section showcase" id="tour">
+    <div class="wrap">
+      <div class="section-head section-head--center" data-reveal>
+        <h2 class="h2 h2-wide">What a tour looks like.</h2>
+        <p class="lede">
+          A change tells you what happened. Braniac explains why it matters, which line to look at,
+          and what you would write yourself next time.
+        </p>
+      </div>
+
+      <div class="carousel" data-carousel aria-roledescription="carousel" aria-label="Tour screenshots">
+        <div class="carousel-tabs" role="group" aria-label="Choose a screenshot">
+          {tabs.map((tab, index) => (
+            <button
+              class="tab"
+              type="button"
+              data-carousel-to={index}
+              aria-current={index === 0 ? 'true' : undefined}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div class="carousel-viewport">
+          <div class="carousel-track" data-carousel-track>
+            <article class="carousel-slide" data-carousel-slide aria-roledescription="slide" aria-label={`1 of ${tabs.length}: ${tabs[0].label}`}>
+              <div class="frame showcase-frame">
+                <div class="frame-bar">
+                  <span class="lights"><i></i><i></i><i></i></span>
+                  <span class="frame-title">Your change, explained</span>
+                </div>
+                <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the tour overview">
+                  <Image
+                    src={tourOverview}
+                    class="shot shot-dark"
+                    alt="The full VS Code window during a Braniac tour: highlighted code on the right and the Tours sidebar with an overview, a diagram and clear sections on the left."
+                    widths={[960, 1440, 1920, 2400, 2880]}
+                    sizes="(max-width: 1180px) 92vw, 1100px"
+                    format="webp"
+                    quality={90}
+                    loading="lazy"
+                  />
+                  <Image
+                    src={tourOverviewLight}
+                    class="shot shot-light"
+                    alt="The full VS Code window during a Braniac tour: highlighted code on the right and the Tours sidebar with an overview, a diagram and clear sections on the left."
+                    widths={[960, 1440, 1920, 2400, 2880]}
+                    sizes="(max-width: 1180px) 92vw, 1100px"
+                    format="webp"
+                    quality={90}
+                    loading="lazy"
+                  />
+                  <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+                </button>
+              </div>
+            </article>
+
+            <article class="carousel-slide" data-carousel-slide aria-roledescription="slide" aria-label={`2 of ${tabs.length}: ${tabs[1].label}`} aria-hidden="true" inert>
+              <div class="frame showcase-frame">
+                <div class="frame-bar">
+                  <span class="lights"><i></i><i></i><i></i></span>
+                  <span class="frame-title">Under the hood</span>
+                </div>
+                <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the under the hood lesson">
+                  <Image
+                    src={underTheHood}
+                    class="shot shot-dark"
+                    alt="A Braniac step with an Under the hood card teaching the techniques behind the code."
+                    widths={[960, 1280, 1920, 2400, 2880]}
+                    sizes="(max-width: 1180px) 92vw, 1100px"
+                    format="webp"
+                    quality={92}
+                    loading="lazy"
+                  />
+                  <Image
+                    src={underTheHoodLight}
+                    class="shot shot-light"
+                    alt="A Braniac step with an Under the hood card teaching the techniques behind the code."
+                    widths={[960, 1280, 1920, 2400, 2880]}
+                    sizes="(max-width: 1180px) 92vw, 1100px"
+                    format="webp"
+                    quality={92}
+                    loading="lazy"
+                  />
+                  <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+                </button>
+              </div>
+            </article>
+
+            <article class="carousel-slide" data-carousel-slide aria-roledescription="slide" aria-label={`3 of ${tabs.length}: ${tabs[2].label}`} aria-hidden="true" inert>
+              <div class="frame showcase-frame">
+                <div class="frame-bar">
+                  <span class="lights"><i></i><i></i><i></i></span>
+                  <span class="frame-title">Complexity, in plain English</span>
+                </div>
+                <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the complexity callout">
+                  <Image
+                    src={tourComplexity}
+                    class="shot shot-dark"
+                    alt="A Braniac tour step with a callout showing how the code performs over time and space."
+                    widths={[960, 1440, 1920, 2400, 2880]}
+                    sizes="(max-width: 1180px) 92vw, 1100px"
+                    format="webp"
+                    quality={90}
+                    loading="lazy"
+                  />
+                  <Image
+                    src={tourComplexityLight}
+                    class="shot shot-light"
+                    alt="A Braniac tour step with a callout showing how the code performs over time and space."
+                    widths={[960, 1440, 1920, 2400, 2880]}
+                    sizes="(max-width: 1180px) 92vw, 1100px"
+                    format="webp"
+                    quality={90}
+                    loading="lazy"
+                  />
+                  <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+                </button>
+              </div>
+            </article>
+          </div>
+
+          <button class="carousel-arrow carousel-arrow--prev" type="button" data-carousel-prev aria-label="Previous screenshot">
+            <Icon name="arrow-right" size={18} />
+          </button>
+          <button class="carousel-arrow carousel-arrow--next" type="button" data-carousel-next aria-label="Next screenshot">
+            <Icon name="arrow-right" size={18} />
+          </button>
+        </div>
+
+        <div class="carousel-captions">
+          <div class="showcase-caption is-active" data-carousel-caption>
+            <div>
+              <h3>{tabs[0].heading}</h3>
+              <p><GlossText text={tabs[0].body} /></p>
+            </div>
+          </div>
+          <div class="showcase-caption" data-carousel-caption aria-hidden="true">
+            <div>
+              <h3>{tabs[1].heading}</h3>
+              <p><GlossText text={tabs[1].body} /></p>
+            </div>
+          </div>
+          <div class="showcase-caption" data-carousel-caption aria-hidden="true">
+            <div>
+              <h3>{tabs[2].heading}</h3>
+              <p><GlossText text={tabs[2].body} /></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="features">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <h2 class="h2">What's inside a tour.</h2>
+        <p class="lede">
+          Each tour is broken into sections, with short lessons on the techniques behind a change,
+          notes on cost, a glossary, a reminder on every step, and puzzles and recall at the end.
+          There is also an Ask Braniac bar for follow-up questions, and the depth adapts to your
+          level and topics.
+        </p>
+      </div>
+
+      <div class="bento">
+        {features.map((feature, index) => (
+          <article
+            class="card"
+            data-reveal
+            style={`--accent: ${feature.accent}; transition-delay: ${(index % 3) * 70}ms`}
+          >
+            <span class="card-icon"><Icon name={feature.icon} size={19} /></span>
+            <h3>{feature.title}</h3>
+            <p><GlossText text={feature.body} /></p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="split">
+        <div class="split-copy" data-reveal>
+          <h2 class="h2">Ask follow-ups.<br />Replay past tours.</h2>
+          <p class="lede">
+            You can ask follow-up questions as you read, and the answers appear right where you are.
+            Every tour is kept, so the walkthrough you saw three weeks ago is still there when you
+            come back to the code.
+          </p>
+          <ul class="checklist">
+            <li><Icon name="check" size={15} /> Ask a follow-up without rewriting a prompt</li>
+            <li><Icon name="check" size={15} /> Answers anchored to the code you are reading</li>
+            <li><Icon name="check" size={15} /> Keep every tour, so yesterday's walkthrough is still there</li>
+          </ul>
+          <a class="btn btn--ghost btn--sm split-cta" href="#install">
+            <Icon name="download" size={16} />
+            Set it up
+          </a>
+        </div>
+
+        <div class="sidebar-stack" data-reveal style="transition-delay: 120ms">
+          <figure class="sidebar-shot">
+            <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the Q&A view">
+              <Image
+                src={guideQuestions}
+                class="shot shot-dark"
+                alt="The Tours sidebar showing questions and answers anchored to the code you are reading."
+                widths={[360, 560, 748]}
+                sizes="(max-width: 720px) 44vw, 250px"
+                format="webp"
+                quality={90}
+                loading="lazy"
+              />
+              <Image
+                src={guideQuestionsLight}
+                class="shot shot-light"
+                alt="The Tours sidebar showing questions and answers anchored to the code you are reading."
+                widths={[360, 560, 748]}
+                sizes="(max-width: 720px) 44vw, 250px"
+                format="webp"
+                quality={90}
+                loading="lazy"
+              />
+              <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+            </button>
+          </figure>
+          <figure class="sidebar-shot">
+            <button class="zoom-btn" type="button" data-zoom aria-label="Zoom the tour history">
+              <Image
+                src={guideHistory}
+                class="shot shot-dark"
+                alt="Tours home showing topics of interest and past sessions grouped by project, with tour counts and replay buttons."
+                widths={[360, 560, 748]}
+                sizes="(max-width: 720px) 44vw, 250px"
+                format="webp"
+                quality={90}
+                loading="lazy"
+              />
+              <Image
+                src={guideHistoryLight}
+                class="shot shot-light"
+                alt="Tours home showing topics of interest and past sessions grouped by project, with tour counts and replay buttons."
+                widths={[360, 560, 748]}
+                sizes="(max-width: 720px) 44vw, 250px"
+                format="webp"
+                quality={90}
+                loading="lazy"
+              />
+              <span class="zoom-hint" aria-hidden="true"><Icon name="maximize" size={16} /></span>
+            </button>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <h2 class="h2">How Braniac works.</h2>
+        <p class="lede">
+          Braniac works alongside Claude Code. When a change is made, it becomes a guided tour in
+          VS Code or beside your terminal: private, local and free.
+        </p>
+      </div>
+
+      <div class="steps">
+        <article class="step" data-reveal>
+          <div class="step-top">
+            <span class="step-num">01</span>
+          </div>
+          <h3>Claude finishes a turn</h3>
+          <p>
+            You ask Claude to build or fix something, and it changes your code.
+          </p>
+        </article>
+
+        <article class="step" data-reveal style="transition-delay: 80ms">
+          <div class="step-top">
+            <span class="step-num">02</span>
+          </div>
+          <h3>Braniac writes the tour</h3>
+          <p>
+            Braniac turns the change into a sectioned, step-by-step walkthrough: what changed, how it
+            works, and what to watch out for.
+          </p>
+        </article>
+
+        <article class="step" data-reveal style="transition-delay: 160ms">
+          <div class="step-top">
+            <span class="step-num">03</span>
+          </div>
+          <h3>You get the lesson</h3>
+          <p>
+            The tour opens beside your code, each step highlighted and explained in plain English.
+            Move at your own pace and ask anything as you go.
+          </p>
+        </article>
+      </div>
+
+      <p class="steps-note">
+        You can also ask for a tour whenever you like, or turn automatic tours off.
+      </p>
+    </div>
+  </section>
+
+  <section class="section" id="install">
+    <div class="wrap">
+      <div class="section-head section-head--center" data-reveal>
+        <h2 class="h2 h2-wide">Install Braniac</h2>
+        <p class="lede">
+          Install the Claude plugin and one player: the VS Code extension or the CLI sidebar.
+        </p>
+      </div>
+
+      <div class="install-grid">
+        <article class="install-card install-card--player" data-player="vscode" data-reveal>
+          <div class="install-head">
+            <span class="install-logo"><Icon name="vscode" size={21} /></span>
+            <h3>VS Code extension</h3>
+          </div>
+          <p>
+            See the changes worth learning explained right beside your code, with diagrams, a glossary
+            and the Ask Braniac bar.
+          </p>
+          <div class="install-actions">
+            <a class="btn btn--primary btn--sm" href={site.vscodeMarketplace} target="_blank" rel="noopener">
+              <Icon name="vscode" size={16} />
+              Get it in the Marketplace
+            </a>
+            <a class="btn btn--ghost btn--sm" href={site.vscodeDownload}>
+              <Icon name="download" size={16} />
+              Download
+            </a>
+          </div>
+        </article>
+
+        <article class="install-card install-card--claude" data-reveal style="transition-delay: 90ms">
+          <div class="install-head">
+            <span class="install-logo"><Icon name="claude" size={21} strokeWidth={2.2} /></span>
+            <h3>Claude Code plugin</h3>
+          </div>
+          <p>
+            Turns Claude's code changes into lessons in VS Code or beside your terminal, and skips
+            the changes that have nothing to teach.
+          </p>
+          <div class="install-actions">
+            <a class="btn btn--primary btn--sm" href={site.install} target="_blank" rel="noopener">
+              <Icon name="claude" size={16} strokeWidth={2.2} />
+              Get the plugin
+            </a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="repo-band" data-reveal>
+        <div>
+          <h2>Open source and MIT licensed</h2>
+          <p>
+            MIT licensed, built in the open, and small enough to read in an afternoon. Issues, ideas
+            and pull requests are welcome.
+          </p>
+        </div>
+        <div class="repo-actions">
+          <a class="btn btn--primary" href={site.repo} target="_blank" rel="noopener">
+            <Icon name="star" size={17} />
+            Star on GitHub
+          </a>
+          <a class="btn btn--ghost" href={`${site.repo}#readme`} target="_blank" rel="noopener">
+            <Icon name="book" size={17} />
+            Browse the code
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const tip = document.createElement('div');
+    tip.className = 'gloss-tip';
+    tip.setAttribute('role', 'tooltip');
+    tip.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(tip);
+
+    const terms = Array.from(document.querySelectorAll<HTMLElement>('.gloss'));
+    let active: HTMLElement | null = null;
+    let hideTimer: number | undefined;
+
+    const show = (el: HTMLElement) => {
+      if (hideTimer) window.clearTimeout(hideTimer);
+
+      tip.replaceChildren();
+      const label = document.createElement('span');
+      label.className = 'gloss-tip-label';
+      label.textContent = 'Glossary';
+      const head = document.createElement('span');
+      head.className = 'gloss-tip-term';
+      head.textContent = el.dataset.term ?? '';
+      const body = document.createElement('p');
+      body.textContent = el.dataset.definition ?? '';
+      tip.append(label, head, body);
+
+      tip.classList.add('is-visible');
+      tip.setAttribute('aria-hidden', 'false');
+      position(el);
+      active = el;
+    };
+
+    const hide = () => {
+      tip.classList.remove('is-visible');
+      tip.setAttribute('aria-hidden', 'true');
+      active = null;
+    };
+
+    const scheduleHide = () => {
+      hideTimer = window.setTimeout(() => {
+        if (active) hide();
+      }, 80);
+    };
+
+    const position = (el: HTMLElement) => {
+      const rect = el.getBoundingClientRect();
+      const box = tip.getBoundingClientRect();
+      let left = rect.left + rect.width / 2 - box.width / 2;
+      left = Math.max(10, Math.min(left, window.innerWidth - box.width - 10));
+      let top = rect.top - box.height - 10;
+      if (top < 10) top = rect.bottom + 10;
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+    };
+
+    terms.forEach((el) => {
+      el.addEventListener('mouseenter', () => show(el));
+      el.addEventListener('mouseleave', scheduleHide);
+      el.addEventListener('focus', () => show(el));
+      el.addEventListener('blur', () => hide());
+      el.addEventListener('click', (event) => {
+        if (!window.matchMedia('(hover: none)').matches) return;
+        event.preventDefault();
+        if (active === el) hide();
+        else show(el);
+      });
+    });
+
+    document.addEventListener('click', (event) => {
+      if (active && !terms.includes(event.target as HTMLElement)) hide();
+    });
+
+    window.addEventListener('scroll', () => hide(), { passive: true });
+    window.addEventListener('resize', () => hide());
+  </script>
+
+  <script>
+    const carousel = document.querySelector<HTMLElement>('[data-carousel]');
+
+    if (carousel) {
+      const track = carousel.querySelector<HTMLElement>('[data-carousel-track]');
+      const slides = Array.from(carousel.querySelectorAll<HTMLElement>('[data-carousel-slide]'));
+      const tabs = Array.from(carousel.querySelectorAll<HTMLButtonElement>('[data-carousel-to]'));
+      const captions = Array.from(carousel.querySelectorAll<HTMLElement>('[data-carousel-caption]'));
+      const previous = carousel.querySelector<HTMLButtonElement>('[data-carousel-prev]');
+      const next = carousel.querySelector<HTMLButtonElement>('[data-carousel-next]');
+      let index = 0;
+
+      const show = (target: number) => {
+        const keepFocus = tabs.includes(document.activeElement as HTMLButtonElement);
+        index = (target + slides.length) % slides.length;
+        if (track) track.style.transform = `translateX(-${index * 100}%)`;
+
+        slides.forEach((slide, position) => {
+          const active = position === index;
+          slide.toggleAttribute('inert', !active);
+          if (active) {
+            slide.removeAttribute('aria-hidden');
+            slide.querySelectorAll<HTMLImageElement>('img[loading="lazy"]').forEach((image) => {
+              if (image.offsetParent === null) return;
+              image.loading = 'eager';
+            });
+          } else {
+            slide.setAttribute('aria-hidden', 'true');
+          }
+        });
+
+        captions.forEach((caption, position) => {
+          const active = position === index;
+          caption.classList.toggle('is-active', active);
+          if (active) caption.removeAttribute('aria-hidden');
+          else caption.setAttribute('aria-hidden', 'true');
+        });
+
+        tabs.forEach((tab, position) => {
+          if (position === index) tab.setAttribute('aria-current', 'true');
+          else tab.removeAttribute('aria-current');
+        });
+
+        if (keepFocus) tabs[index]?.focus({ preventScroll: true });
+      };
+
+      previous?.addEventListener('click', () => show(index - 1));
+      next?.addEventListener('click', () => show(index + 1));
+      tabs.forEach((tab, position) => tab.addEventListener('click', () => show(position)));
+
+      carousel.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+        event.preventDefault();
+        show(index + (event.key === 'ArrowRight' ? 1 : -1));
+      });
+
+      let start: { x: number; y: number } | null = null;
+
+      carousel.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'mouse') return;
+        start = { x: event.clientX, y: event.clientY };
+      });
+
+      carousel.addEventListener('pointerup', (event) => {
+        if (!start) return;
+        const deltaX = event.clientX - start.x;
+        const deltaY = event.clientY - start.y;
+        start = null;
+        if (Math.abs(deltaX) < 40 || Math.abs(deltaX) < Math.abs(deltaY)) return;
+        show(index + (deltaX < 0 ? 1 : -1));
+      });
+
+      carousel.addEventListener('pointercancel', () => {
+        start = null;
+      });
+    }
+  </script>
+
+  <script>
+    document.querySelectorAll<HTMLElement>('.grad').forEach((phrase) => {
+      phrase.addEventListener('mouseenter', () => {
+        if (phrase.classList.contains('is-glistening')) return;
+        phrase.classList.add('is-glistening');
+      });
+
+      phrase.addEventListener('animationend', () => {
+        phrase.classList.remove('is-glistening');
+      });
+    });
+  </script>
+
+  <script>
+    const zoomTriggers = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-zoom]'));
+
+    if (zoomTriggers.length) {
+      const lightbox = document.createElement('div');
+      lightbox.className = 'lightbox';
+      lightbox.setAttribute('role', 'dialog');
+      lightbox.setAttribute('aria-modal', 'true');
+      lightbox.setAttribute('aria-label', 'Screenshot preview');
+
+      const stage = document.createElement('div');
+      stage.className = 'lightbox-stage';
+
+      const zoomedImage = document.createElement('img');
+      zoomedImage.className = 'lightbox-img';
+      zoomedImage.alt = '';
+      zoomedImage.decoding = 'async';
+
+      const closeButton = document.createElement('button');
+      closeButton.type = 'button';
+      closeButton.className = 'lightbox-close';
+      closeButton.setAttribute('aria-label', 'Close preview');
+      closeButton.innerHTML =
+        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12"/><path d="m18 6-12 12"/></svg>';
+
+      const hint = document.createElement('p');
+      hint.className = 'lightbox-hint';
+      hint.textContent = 'Click or tap the image to zoom. Press Esc to close.';
+
+      stage.append(zoomedImage);
+      lightbox.append(stage, closeButton, hint);
+      document.body.append(lightbox);
+
+      let lastFocus: HTMLElement | null = null;
+
+      const largestSource = (source: HTMLImageElement) => {
+        const srcset = source.getAttribute('srcset');
+        if (!srcset) return source.currentSrc || source.src;
+        let best = source.currentSrc || source.src;
+        let bestWidth = 0;
+        for (const candidate of srcset.split(',')) {
+          const [url, descriptor] = candidate.trim().split(/\s+/);
+          if (!url || !descriptor || !descriptor.endsWith('w')) continue;
+          const width = Number.parseInt(descriptor, 10);
+          if (width >= bestWidth) {
+            bestWidth = width;
+            best = url;
+          }
+        }
+        return best;
+      };
+
+      const open = (trigger: HTMLButtonElement) => {
+        const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+        const source =
+          trigger.querySelector<HTMLImageElement>(`img.shot-${theme}`) ??
+          trigger.querySelector<HTMLImageElement>('img');
+        if (!source) return;
+        lastFocus = trigger;
+        zoomedImage.src = largestSource(source);
+        zoomedImage.alt = source.alt;
+        lightbox.classList.remove('is-zoomed');
+        stage.scrollTop = 0;
+        stage.scrollLeft = 0;
+        lightbox.classList.add('is-open');
+        document.body.classList.add('is-locked');
+        requestAnimationFrame(() => closeButton.focus());
+      };
+
+      const close = () => {
+        lightbox.classList.remove('is-open');
+        lightbox.classList.remove('is-zoomed');
+        document.body.classList.remove('is-locked');
+        lastFocus?.focus();
+      };
+
+      const setZoomed = (zoomed: boolean) => {
+        lightbox.classList.toggle('is-zoomed', zoomed);
+        if (!zoomed) {
+          stage.scrollTop = 0;
+          stage.scrollLeft = 0;
+        }
+      };
+
+      zoomTriggers.forEach((trigger) => {
+        trigger.addEventListener('click', () => open(trigger));
+      });
+
+      closeButton.addEventListener('click', close);
+      zoomedImage.addEventListener('click', () => {
+        setZoomed(!lightbox.classList.contains('is-zoomed'));
+      });
+
+      lightbox.addEventListener('click', (event) => {
+        if (event.target === lightbox || event.target === stage) close();
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (!lightbox.classList.contains('is-open')) return;
+
+        if (event.key === 'Escape') {
+          close();
+          return;
+        }
+
+        if (event.key === 'Tab') {
+          event.preventDefault();
+          closeButton.focus();
+        }
+      });
+    }
+  </script>
+</Layout>

@@ -1,0 +1,102 @@
+{
+  "title": "Retry flaky document uploads",
+  "overview": "Uploads that hit a network blip or a 5xx now retry with **exponential backoff** instead of failing straight away; files already uploaded are skipped.\n\n```mermaid\nflowchart LR\n  U[\"uploadDocument\"] --> R{\"withRetry\"}\n  R -->|ok| D[\"done\"]\n  R -->|5xx or network| W[\"wait 250ms · 500ms · 1s\"] --> R\n  R -->|4xx| F[\"fail fast\"]\n```",
+  "sections": [
+    { "title": "Types", "kind": "types" },
+    { "title": "Logic", "kind": "logic", "summary": "Failed uploads retry with growing waits, and finished files are never sent twice." },
+    { "title": "Tests", "kind": "tests" }
+  ],
+  "steps": [
+    {
+      "section": 0,
+      "file": "src/uploads/retry.ts",
+      "line": 1,
+      "endLine": 13,
+      "code": "export type RetryPolicy = {",
+      "title": "RetryPolicy and defaults",
+      "what": "Describes how hard to retry and **which errors deserve it**. `retryOn` is the important line: network failures and 5xx retry, everything else fails fast.",
+      "explain": "- **`satisfies RetryPolicy`**: checks the object against the type but keeps its literal types, so `DEFAULT_POLICY.attempts` stays `4`, not `number`.\n- **`(error: unknown) => boolean`**: `unknown` forces callers to narrow before touching the error, unlike `any`.\n  ```ts\n  const p: RetryPolicy = { … } // widened\n  ```"
+    },
+    {
+      "section": 1,
+      "file": "src/uploads/retry.ts",
+      "line": 21,
+      "endLine": 35,
+      "code": "export async function withRetry<T>(task: () => Promise<T>, policy: RetryPolicy = DEFAULT_POLICY): Promise<T> {",
+      "title": "withRetry loops with backoff",
+      "what": "Runs `task` up to `attempts` times, waiting `baseDelayMs * 2 ** attempt` between tries, capped at `maxDelayMs`. Gives up early when `retryOn` says the error is permanent.",
+      "explain": "- **Generic `<T>`**: the caller's result type flows straight through, so `withRetry(() => fetchUser())` returns `Promise<User>` with no casts.\n- **`return await task()`**: the `await` keeps a rejection inside the `try`. A bare `return task()` would skip the `catch` and never retry.\n- **`2 ** attempt`**: exponential backoff, so a struggling server gets more breathing room each time.",
+      "note": "No **jitter**: clients that fail together retry together. Multiply the delay by `0.5 + Math.random()`."
+    },
+    {
+      "section": 1,
+      "file": "src/uploads/upload.ts",
+      "line": 4,
+      "endLine": 11,
+      "code": "export async function uploadDocument(upload: Upload, body: Blob): Promise<void> {",
+      "title": "uploadDocument opts in",
+      "what": "Wraps the `PUT` in `withRetry` and turns non-2xx responses into errors that carry the HTTP `status`, which is what `retryOn` reads.",
+      "explain": "- **`Object.assign(new Error(…), { status })`**: keeps a real `Error` with a stack trace while adding the field the policy needs, without a custom error class.\n- **`fetch` resolves on 4xx and 5xx**: only network failures reject, hence the explicit `response.ok` check.",
+      "note": "Safe only because `PUT` is **idempotent**. Never wrap a `POST` that creates records this way."
+    },
+    {
+      "section": 1,
+      "file": "src/uploads/pending.ts",
+      "line": 3,
+      "endLine": 6,
+      "code": "export function pendingUploads(queued: Upload[], completed: Upload[]): Upload[] {",
+      "title": "pendingUploads skips done files",
+      "what": "Returns the queued uploads whose `checksum` has not been uploaded yet, so a retry after a crash never sends a file twice.",
+      "explain": "- **`new Set(…)` first, `has` inside `filter`**: building the lookup once makes each check constant time.\n  ```ts\n  queued.filter((u) => !completed.some((c) => c.checksum === u.checksum))\n  ```",
+      "complexity": {
+        "time": "O(n + m)",
+        "space": "O(m)",
+        "note": "n queued, m completed. The `some` version above rescans `completed` per item: O(n · m)."
+      }
+    },
+    {
+      "section": 2,
+      "file": "src/uploads/retry.test.ts",
+      "line": 7,
+      "endLine": 14,
+      "code": "it('retries server errors with backoff, then succeeds', async () => {",
+      "title": "Backoff test with fake timers",
+      "what": "Fails once with a 503, then succeeds, and checks the task ran exactly twice, all without really waiting 250 ms.",
+      "explain": "- **`vi.useFakeTimers()`**: replaces `setTimeout` so time only moves when the test says.\n- **`advanceTimersByTimeAsync(250)`**: moves the clock and flushes pending promises, so the `await sleep(…)` inside `withRetry` resolves."
+    },
+    {
+      "section": 2,
+      "file": "src/uploads/retry.test.ts",
+      "line": 16,
+      "endLine": 20,
+      "code": "it('gives up straight away on client errors', async () => {",
+      "title": "Client errors fail fast",
+      "what": "A 400 must not retry: retrying a bad request only repeats the same mistake. `toHaveBeenCalledOnce` pins that down.",
+      "note": "Worth one more test: a network `TypeError` retries too."
+    }
+  ],
+  "glossary": [
+    { "term": "exponential backoff", "definition": "Waiting longer after each failure, usually doubling, so a busy server can recover." },
+    { "term": "jitter", "definition": "Random variation added to a delay so many clients don't retry at once." },
+    { "term": "idempotent", "definition": "Safe to repeat: doing it twice has the same effect as once." },
+    { "term": "fake timers", "definition": "Test doubles for setTimeout and friends that let a test move time instantly." },
+    { "term": "literal types", "definition": "Types of exact values, like 4 or 'PUT', rather than number or string." }
+  ],
+  "exchanges": [
+    {
+      "id": "q1",
+      "question": "Why return await instead of just return?",
+      "answer": "Without `await`, the promise rejects **after** the function has left the `try`, so the `catch` never sees it and nothing retries.",
+      "file": "src/uploads/retry.ts",
+      "line": 25
+    },
+    {
+      "id": "q2",
+      "question": "Would a 429 retry?",
+      "answer": "No: `isServerError` only matches `>= 500`. A 429 should retry, ideally honouring `Retry-After`; add it to `retryOn`.",
+      "file": "src/uploads/retry.ts",
+      "line": 15,
+      "endLine": 17
+    }
+  ]
+}
