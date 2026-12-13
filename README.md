@@ -5,11 +5,11 @@
 # Braniac
 
 [![Checks](https://github.com/oliverkuchies/braniac/actions/workflows/checks.yml/badge.svg)](https://github.com/oliverkuchies/braniac/actions/workflows/checks.yml)
-[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/oliverkuchies.braniac?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=oliverkuchies.braniac)
+[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/OliverKucharzewski.braniac?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=OliverKucharzewski.braniac)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js 26+](https://img.shields.io/badge/node-26%2B-5FA04E.svg)](https://nodejs.org)
 
-[Website](https://oliverkuchies.github.io/braniac) · [Releases](https://github.com/oliverkuchies/braniac/releases) · [Issues](https://github.com/oliverkuchies/braniac/issues)
+[Website](https://getbraniac.com) · [Releases](https://github.com/oliverkuchies/braniac/releases) · [Issues](https://github.com/oliverkuchies/braniac/issues)
 
 **Claude writes the code. You learn to code.**
 
@@ -61,10 +61,10 @@ Start a new Claude Code session or run `/reload-plugins`. The first session offe
 
 #### VS Code
 
-Install the extension from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=oliverkuchies.braniac):
+Install the extension from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=OliverKucharzewski.braniac):
 
 ```sh
-code --install-extension oliverkuchies.braniac
+code --install-extension OliverKucharzewski.braniac
 ```
 
 Or search for **Braniac** in the Extensions view. You can also install a packaged build from [Releases](https://github.com/oliverkuchies/braniac/releases). The extension needs VS Code 1.90 or newer.

@@ -22,22 +22,26 @@ folder you can deploy anywhere.
 
 ## Deploy
 
-Pushes to `main` that touch `site/**` build and publish the site to GitHub Pages through
-`.github/workflows/pages.yml` (or run the workflow manually from the Actions tab). The site is served
-as a project page at <https://oliverkuchies.github.io/braniac/>, so `astro.config.mjs` sets `site` and
-`base: '/braniac'` and internal links go through `site.base` in `src/site.ts`. To deploy from a custom
-domain or a user page, change both values and the absolute links follow.
+The site is deployed to Vercel at <https://getbraniac.com>. Vercel's Git integration builds `main` and
+serves production; pull requests that touch the site get a preview URL. There is no deploy workflow in
+`.github/workflows` — CI only type-checks and builds the site so a broken build fails the PR.
 
-Pages must be enabled once in the repository settings: **Settings → Pages → Build and deployment →
-Source: GitHub Actions**. GitHub does not offer Pages for private repositories on a free plan, so the
-repository needs to be public (or on a plan that includes Pages) before the first deployment.
+Connect the project once in the Vercel dashboard: import the repository, set the production branch to
+`main`, then add `getbraniac.com` under **Project → Settings → Domains**. The build is described in
+`vercel.json` at the repository root, which installs and builds `site/` and serves `site/dist`, so the
+project's root directory stays at the repository root. Its `ignoreCommand` skips a deploy when the
+commit does not touch `site/`, `shared/html.ts` or `vercel.json`.
+
+`astro.config.mjs` sets `site: 'https://getbraniac.com'` without a `base`; internal links go through
+`site.base` in `src/site.ts`, which resolves to `/`. To serve the site from another domain, change
+`site` and the domain in Vercel, and the absolute links follow.
 
 ## What to update
 
 - **Links:** `src/site.ts` holds the repo URL, release and issue links, the marketplace URL and the
   install commands.
 - **Extension / store:** the VS Code card's primary button links to the Marketplace listing
-  (`itemName=oliverkuchies.braniac`), and its secondary button points at the releases page.
+  (`itemName=OliverKucharzewski.braniac`), and its secondary button points at the releases page.
   Publish the `braniac.vsix` asset on the extension release.
 - **Screenshots:** `src/assets/screenshots/` holds copies from `assets/store/`, one pair per
   shot: the plain name is the dark capture and the `-light` name is the same shot from the light
