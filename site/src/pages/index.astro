@@ -23,67 +23,37 @@ const features = [
     icon: 'layers',
     accent: '#f472b6',
     title: 'Clear sections',
-    body: 'Types, logic and tests, grouped by the role they play and ordered so each one builds on the last.',
+    body: 'Sections follow the roles in a change: types, logic and tests, each one building on the last.',
   },
   {
     icon: 'diff',
     accent: '#22d3ee',
     title: 'A diff for each step',
-    body: 'Every step shows the lines it added and removed, and re-anchors to the new lines if you keep editing.',
+    body: 'Every step shows the lines it added and removed, and re-anchors to new lines as you keep editing.',
   },
   {
     icon: 'braces',
     accent: '#38bdf8',
     title: 'Under the hood',
-    body: 'Short lessons on the techniques behind each change, and what the simpler path would have cost.',
+    body: 'Why the change works the way it does, and what the simpler path would have cost.',
   },
   {
     icon: 'gauge',
     accent: '#c084fc',
     title: 'Complexity, when it matters',
-    body: 'How a change performs as it scales, with [[big-o]] time and space, what dominates, and a cheaper option when one exists. [[n-plus-1]] queries count their round trips.',
+    body: '[[big-o]] time and space when scale matters, what dominates, and the cheaper option. [[n-plus-1]] queries count their round trips.',
   },
   {
     icon: 'book',
     accent: '#4ade80',
     title: 'A built-in glossary',
-    body: 'Every term worth knowing, defined right where it appears. SQL keywords, functions and types get built-in hover definitions too.',
-  },
-  {
-    icon: 'message',
-    accent: '#facc15',
-    title: 'Ask Braniac from a tour',
-    body: 'Ask a follow-up and the answer lands in the tour, anchored to the code you are reading. Claude can also push a correction without being asked.',
+    body: 'Every term defined where it appears, plus hover definitions for SQL keywords, functions and types.',
   },
   {
     icon: 'bookmark',
     accent: '#fb923c',
     title: 'What to remember',
-    body: 'Each step ends with one to three short points worth keeping: the behaviour, the reason, or the failure mode, with a quick self-check.',
-  },
-  {
-    icon: 'check',
-    accent: '#facc15',
-    title: 'Recall and check',
-    body: 'Quick checks as you read, then puzzles built from the tour: reorder a flow, fill in a gap, name the cost, or say what breaks. Free-recall questions are checked by Braniac, and you can retry until they stick.',
-  },
-  {
-    icon: 'sliders',
-    accent: '#a78bfa',
-    title: 'Fits your level and topics',
-    body: 'Pick your experience level and the topics you care about. Tours and answers change depth to match, with no reload.',
-  },
-  {
-    icon: 'star',
-    accent: '#f43f5e',
-    title: 'Brain cells & badges',
-    body: 'A private, local score for what you remember, with tiers, badges and a kept-percentage. There is no leaderboard and no streak to lose.',
-  },
-  {
-    icon: 'history',
-    accent: '#818cf8',
-    title: 'Tour history',
-    body: 'Every tour stays in your history. Replay any of them, with its questions and answers intact.',
+    body: 'One to three points on each step, then puzzles and free recall at the end. Braniac checks your answers, and you can retry until they stick.',
   },
 ] as const;
 
@@ -364,10 +334,7 @@ const tabs = [
       <div class="section-head" data-reveal>
         <h2 class="h2">What's inside a tour.</h2>
         <p class="lede">
-          Each tour is broken into sections, with short lessons on the techniques behind a change,
-          notes on cost, a glossary, a reminder on every step, and puzzles and recall at the end.
-          There is also an Ask Braniac bar for follow-up questions, and the depth adapts to your
-          level and topics.
+          Each tour follows the change: the code, the reasoning, and the part worth remembering.
         </p>
       </div>
 
@@ -384,6 +351,11 @@ const tabs = [
           </article>
         ))}
       </div>
+
+      <p class="bento-note">
+        Also: ask follow-ups mid-tour, set your depth and topics, and keep a private score of what
+        you remember.
+      </p>
     </div>
   </section>
 
