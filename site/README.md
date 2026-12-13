@@ -29,8 +29,9 @@ serves production; pull requests that touch the site get a preview URL. There is
 Connect the project once in the Vercel dashboard: import the repository, set the production branch to
 `main`, then add `getbraniac.com` under **Project → Settings → Domains**. The build is described in
 `vercel.json` at the repository root, which installs and builds `site/` and serves `site/dist`, so the
-project's root directory stays at the repository root. Its `ignoreCommand` skips a deploy when the
-commit does not touch `site/`, `shared/html.ts` or `vercel.json`.
+project's root directory stays at the repository root. Every push to `main` deploys; there is no path
+filter, because Vercel's ignored-build step works from a single commit diff and skipped real site
+changes when several commits were pushed together.
 
 `astro.config.mjs` sets `site: 'https://getbraniac.com'` without a `base`; internal links go through
 `site.base` in `src/site.ts`, which resolves to `/`. To serve the site from another domain, change
