@@ -2,6 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "npm ci --prefix site --no-audit --no-fund",
   "buildCommand": "npm run build --prefix site",
-  "outputDirectory": "site/dist",
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- site shared/html.ts vercel.json"
+  "outputDirectory": "site/dist"
 }
