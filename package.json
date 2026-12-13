@@ -3,10 +3,10 @@
   "displayName": "Braniac",
   "description": "Braniac turns Claude Code's changes into guided tours in your editor or a browser sidebar, explaining what changed, the techniques behind it, and what is worth learning.",
   "version": "0.0.1",
-  "publisher": "oliverkuchies",
+  "publisher": "OliverKucharzewski",
   "license": "MIT",
   "private": true,
-  "homepage": "https://oliverkuchies.github.io/braniac",
+  "homepage": "https://getbraniac.com",
   "repository": {
     "type": "git",
     "url": "https://github.com/oliverkuchies/braniac.git"

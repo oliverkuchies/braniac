@@ -31,7 +31,8 @@ cd site && npm run check && npm run build
 ## Publish
 
 The repository must be public before the first release, because the plugin and CLI install commands
-read from GitHub and GitHub Pages.
+read from GitHub. The promo site is hosted on Vercel at <https://getbraniac.com> and deploys from the
+same repository through Vercel's Git integration.
 
 1. Commit and push the release changes to `main`.
 2. Tag the extension and push the tag:
@@ -66,7 +67,7 @@ Global Azure DevOps PATs were retired on 1 December 2026.
 
 Set this up once, before the first tag:
 
-1. Create the `oliverkuchies` publisher at <https://marketplace.visualstudio.com/manage>.
+1. Create the `OliverKucharzewski` publisher at <https://marketplace.visualstudio.com/manage>.
 2. Open the publisher and choose **Trusted Publishing → Create**.
 3. Use these values:
    - **Policy name**: `Release workflow`
