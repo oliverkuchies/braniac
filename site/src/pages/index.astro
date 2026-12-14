@@ -4,6 +4,7 @@ import Layout from '../layouts/Layout.astro';
 import Icon from '../components/Icon.astro';
 import GlossText from '../components/GlossText.astro';
 import Glossary from '../components/Glossary.astro';
+import QuizDemo from '../components/QuizDemo.astro';
 import { site } from '../site';
 import '../styles/home.css';
 
@@ -356,6 +357,49 @@ const tabs = [
         Also: ask follow-ups mid-tour, set your depth and topics, and keep a private score of what
         you remember.
       </p>
+    </div>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="wrap">
+      <div class="split quiz-split">
+        <div class="split-copy" data-reveal>
+          <h2 class="h2">Lock in what you read.</h2>
+          <p class="lede">
+            Every tour ends with three or five questions drawn from the change itself. Puzzles test
+            the parts you just followed, then free recall makes you explain the idea in your own
+            words.
+          </p>
+          <ul class="checklist">
+            <li>
+              <Icon name="check" size={15} /> Puzzles built from the tour: put the flow in order, fill
+              the gap, check the cost, or say what breaks
+            </li>
+            <li>
+              <Icon name="check" size={15} /> Free recall checked by Braniac, with feedback right in
+              the card
+            </li>
+            <li>
+              <Icon name="check" size={15} /> Retry as often as you like. A wrong try never takes
+              anything away
+            </li>
+            <li>
+              <Icon name="check" size={15} /> Earn brain cells and keep a private record of what you
+              remember
+            </li>
+          </ul>
+          <p class="quiz-copy-note">
+            This is a live three-question quiz from the sample tour. The real one lives beside your
+            code, saves your progress privately, and has Claude check your free-recall answers.
+          </p>
+          <a class="btn btn--ghost btn--sm split-cta" href="#install">
+            <Icon name="download" size={16} />
+            Set it up
+          </a>
+        </div>
+
+        <QuizDemo />
+      </div>
     </div>
   </section>
 

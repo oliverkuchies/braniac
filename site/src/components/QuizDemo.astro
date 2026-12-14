@@ -1,0 +1,741 @@
+---
+import Icon from './Icon.astro';
+import Mascot from './Mascot.astro';
+---
+
+<div class="quiz-demo" data-quiz-demo data-reveal style="transition-delay: 120ms">
+  <div class="frame quiz-frame">
+    <div class="frame-bar">
+      <span class="lights"><i></i><i></i><i></i></span>
+      <span class="frame-title">Quiz · Retry flaky document uploads</span>
+    </div>
+
+    <div class="quiz-panel">
+      <div class="quiz-head">
+        <div>
+          <span class="quiz-eyebrow">Lock it in</span>
+          <p class="quiz-title">Retry flaky document uploads</p>
+        </div>
+        <div class="quiz-meta">
+          <span class="quiz-progress" data-quiz-progress>Question 1 of 3</span>
+          <ol class="quiz-dots" aria-hidden="true">
+            <li data-quiz-dot class="is-current"></li>
+            <li data-quiz-dot></li>
+            <li data-quiz-dot></li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="quiz-stage">
+        <article
+          class="quiz-item"
+          data-quiz-item
+          data-kind="order-flow"
+          data-answer="call,check,wait,again"
+          data-start="wait,call,again,check"
+          aria-labelledby="quiz-prompt-0"
+        >
+          <span class="quiz-kind">Puzzle · put it in order</span>
+          <h3 class="quiz-prompt" id="quiz-prompt-0" tabindex="-1">Put the retry loop back in order.</h3>
+          <p class="quiz-hint">Use the arrows to move each step. There is no drag.</p>
+
+          <ol class="quiz-order" data-quiz-order>
+            <li class="quiz-order-item" data-node-id="wait">
+              <span class="quiz-order-move">
+                <button type="button" class="quiz-icon-btn" data-order-up aria-label="Move wait with exponential backoff up">↑</button>
+                <button type="button" class="quiz-icon-btn" data-order-down aria-label="Move wait with exponential backoff down">↓</button>
+              </span>
+              <span class="quiz-order-label">Wait with exponential backoff</span>
+            </li>
+            <li class="quiz-order-item" data-node-id="call">
+              <span class="quiz-order-move">
+                <button type="button" class="quiz-icon-btn" data-order-up aria-label="Move call task up">↑</button>
+                <button type="button" class="quiz-icon-btn" data-order-down aria-label="Move call task down">↓</button>
+              </span>
+              <span class="quiz-order-label">Call <code>task()</code></span>
+            </li>
+            <li class="quiz-order-item" data-node-id="again">
+              <span class="quiz-order-move">
+                <button type="button" class="quiz-icon-btn" data-order-up aria-label="Move loop and try again up">↑</button>
+                <button type="button" class="quiz-icon-btn" data-order-down aria-label="Move loop and try again down">↓</button>
+              </span>
+              <span class="quiz-order-label">Loop and try again</span>
+            </li>
+            <li class="quiz-order-item" data-node-id="check">
+              <span class="quiz-order-move">
+                <button type="button" class="quiz-icon-btn" data-order-up aria-label="Move check retryOn error up">↑</button>
+                <button type="button" class="quiz-icon-btn" data-order-down aria-label="Move check retryOn error down">↓</button>
+              </span>
+              <span class="quiz-order-label">Check <code>retryOn(error)</code></span>
+            </li>
+          </ol>
+
+          <div class="quiz-actions">
+            <button type="button" class="btn btn--primary btn--sm" data-quiz-check-order>Check order</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-quiz-reset-order>Reset</button>
+          </div>
+
+          <p class="quiz-status" data-quiz-status aria-live="polite"></p>
+          <div class="quiz-explain" data-quiz-explain hidden>
+            <span class="quiz-explain-label">Why</span>
+            <p>
+              <code>withRetry</code> runs <code>task()</code>, checks whether the error is worth
+              retrying, waits with exponential backoff, then loops. A 400 breaks straight away.
+            </p>
+          </div>
+          <div class="quiz-next" data-quiz-next-wrap hidden>
+            <span class="quiz-reward" data-quiz-reward></span>
+            <button type="button" class="btn btn--primary btn--sm" data-quiz-next>Next question →</button>
+          </div>
+          <div class="quiz-foot" data-quiz-foot>
+            <button type="button" class="quiz-skip" data-quiz-skip>Skip question</button>
+            <span class="quiz-foot-note">A skip never costs you anything.</span>
+          </div>
+        </article>
+
+        <article class="quiz-item" data-quiz-item data-kind="cloze" data-answer="policy.attempts - 1" aria-labelledby="quiz-prompt-1" hidden>
+          <span class="quiz-kind">Puzzle · fill the gap</span>
+          <h3 class="quiz-prompt" id="quiz-prompt-1" tabindex="-1">When does the retry loop give up?</h3>
+          <p class="quiz-hint">Pick the expression that belongs in the blank.</p>
+
+          <pre class="quiz-code"><code>if (!policy.retryOn(error) || attempt === <span class="quiz-blank" data-cloze-blank>?</span>) &#123;
+  break;
+&#125;</code></pre>
+
+          <div class="quiz-options">
+            <button type="button" class="quiz-option" data-cloze-option="policy.attempts - 1">policy.attempts - 1</button>
+            <button type="button" class="quiz-option" data-cloze-option="policy.attempts">policy.attempts</button>
+            <button type="button" class="quiz-option" data-cloze-option="attempt + 1">attempt + 1</button>
+          </div>
+
+          <p class="quiz-status" data-quiz-status aria-live="polite"></p>
+          <div class="quiz-explain" data-quiz-explain hidden>
+            <span class="quiz-explain-label">Why</span>
+            <p>
+              On the last attempt the loop must stop instead of sleeping and retrying. When
+              <code>attempt</code> reaches <code>policy.attempts - 1</code>, it breaks and throws the
+              last error.
+            </p>
+          </div>
+          <div class="quiz-next" data-quiz-next-wrap hidden>
+            <span class="quiz-reward" data-quiz-reward></span>
+            <button type="button" class="btn btn--primary btn--sm" data-quiz-next>Next question →</button>
+          </div>
+          <div class="quiz-foot" data-quiz-foot>
+            <button type="button" class="quiz-skip" data-quiz-skip>Skip question</button>
+            <span class="quiz-foot-note">A skip never costs you anything.</span>
+          </div>
+        </article>
+
+        <article class="quiz-item" data-quiz-item data-kind="recall" aria-labelledby="quiz-prompt-2" hidden>
+          <span class="quiz-kind">Free recall</span>
+          <h3 class="quiz-prompt" id="quiz-prompt-2" tabindex="-1">Why does <code>withRetry</code> use <code>return await task()</code> instead of <code>return task()</code>?</h3>
+          <p class="quiz-hint">
+            Answer in your own words. In Braniac, Claude reads it and replies right in this card.
+          </p>
+
+          <label class="quiz-label" for="quiz-recall-answer">Your answer</label>
+          <textarea
+            class="quiz-textarea"
+            id="quiz-recall-answer"
+            data-recall-input
+            rows="3"
+            placeholder="Write your answer, then reveal the model answer."
+          ></textarea>
+
+          <div class="quiz-actions" data-quiz-reveal-wrap>
+            <button type="button" class="btn btn--primary btn--sm" data-quiz-reveal>Show model answer</button>
+          </div>
+
+          <div class="quiz-model" data-quiz-model hidden>
+            <span class="quiz-explain-label">Model answer</span>
+            <p>
+              A bare <code>return task()</code> leaves the <code>try</code> block before the promise
+              rejects, so <code>catch</code> never sees it and nothing retries. The <code>await</code>
+              keeps the rejection inside the <code>try</code>.
+            </p>
+            <p class="quiz-disclaimer">
+              In the app, Claude reads your answer and gives feedback instead of revealing the model
+              answer. This static demo skips the AI check.
+            </p>
+            <div class="quiz-selfrate" data-quiz-selfrate>
+              <span>How did you do?</span>
+              <button type="button" class="quiz-rate-btn" data-quiz-rate="got-it">Got it</button>
+              <button type="button" class="quiz-rate-btn" data-quiz-rate="shaky">Shaky</button>
+              <button type="button" class="quiz-rate-btn" data-quiz-rate="missed">Missed</button>
+            </div>
+          </div>
+
+          <p class="quiz-status" data-quiz-status aria-live="polite"></p>
+          <div class="quiz-next" data-quiz-next-wrap hidden>
+            <span class="quiz-reward" data-quiz-reward></span>
+            <button type="button" class="btn btn--primary btn--sm" data-quiz-next>See result →</button>
+          </div>
+          <div class="quiz-foot" data-quiz-foot>
+            <button type="button" class="quiz-skip" data-quiz-skip>Skip question</button>
+            <span class="quiz-foot-note">A skip never costs you anything.</span>
+          </div>
+        </article>
+
+        <article class="quiz-item quiz-summary" data-quiz-summary hidden>
+          <div class="quiz-result-head">
+            <Mascot class="quiz-mascot" />
+            <div>
+              <span class="quiz-eyebrow">Quiz complete</span>
+              <h3 class="quiz-prompt" data-quiz-result-heading tabindex="-1">Quiz complete</h3>
+              <p class="quiz-result-points" data-result-points></p>
+              <span class="quiz-badge" data-result-badge hidden>Clean Sweep</span>
+            </div>
+          </div>
+          <ul class="quiz-result-list" data-result-list></ul>
+          <div class="quiz-actions">
+            <button type="button" class="btn btn--primary btn--sm" data-quiz-restart>Try again</button>
+            <a class="btn btn--ghost btn--sm" href="#install">
+              <Icon name="download" size={15} />
+              Install Braniac
+            </a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const demo = document.querySelector<HTMLElement>('[data-quiz-demo]');
+
+  if (demo) {
+    type Rating = 'got-it' | 'shaky' | 'missed';
+
+    const items = Array.from(demo.querySelectorAll<HTMLElement>('[data-quiz-item]'));
+    const summary = demo.querySelector<HTMLElement>('[data-quiz-summary]');
+    const dots = Array.from(demo.querySelectorAll<HTMLLIElement>('[data-quiz-dot]'));
+    const progress = demo.querySelector<HTMLElement>('[data-quiz-progress]');
+    const resultHeading = demo.querySelector<HTMLElement>('[data-quiz-result-heading]');
+    const resultPoints = demo.querySelector<HTMLElement>('[data-result-points]');
+    const resultBadge = demo.querySelector<HTMLElement>('[data-result-badge]');
+    const resultList = demo.querySelector<HTMLElement>('[data-result-list]');
+
+    const REWARD_POINTS: Record<Rating, number> = { 'got-it': 3, shaky: 1, missed: 0 };
+    const RATING_LABELS: Record<Rating, string> = {
+      'got-it': 'Got it',
+      shaky: 'Shaky',
+      missed: 'Missed',
+    };
+    const REWARD_TEXT: Record<Rating, string> = {
+      'got-it': 'Locked in.',
+      shaky: 'Close, and you got there.',
+      missed: 'Not yet. The answer above shows what you missed.',
+    };
+    const QUIZ_COMPLETE_POINTS = 2;
+    const STATUS_MESSAGES: Record<Rating, string> = {
+      'got-it': 'Got it.',
+      shaky: 'Shaky.',
+      missed: 'Missed.',
+    };
+
+    const ratings: (Rating | undefined)[] = items.map(() => undefined);
+    const tries: number[] = items.map(() => 0);
+    let current = 0;
+
+    const escapeHtml = (value: string) =>
+      value.replace(/[&<>"']/g, (character) => {
+        const entities: Record<string, string> = {
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;',
+        };
+        return entities[character] ?? character;
+      });
+
+    const normalizeAnswer = (value: string) =>
+      String(value || '')
+        .trim()
+        .toLowerCase()
+        .replace(/`/g, '')
+        .replace(/\s+/g, ' ');
+
+    const isRating = (value: string | undefined): value is Rating =>
+      value === 'got-it' || value === 'shaky' || value === 'missed';
+
+    const statusFor = (item: HTMLElement) => item.querySelector<HTMLElement>('[data-quiz-status]');
+
+    const setStatus = (item: HTMLElement, text: string) => {
+      const status = statusFor(item);
+      if (status) status.textContent = text;
+    };
+
+    const pointsLabel = (points: number) => (points === 1 ? 'brain cell' : 'brain cells');
+
+    const rewardHtml = (rating: Rating) => {
+      const points = REWARD_POINTS[rating];
+      const text = `<span class="quiz-reward-text">${escapeHtml(REWARD_TEXT[rating])}</span>`;
+      if (points <= 0) return text;
+      return `${text}<span class="quiz-reward-points">+${points} ${pointsLabel(points)}</span>`;
+    };
+
+    const syncOrderButtons = (item: HTMLElement | undefined) => {
+      if (!item) return;
+      const list = item.querySelector<HTMLElement>('[data-quiz-order]');
+      if (!list) return;
+      const locked = item.dataset.rated === 'true';
+      const orderItems = Array.from(list.querySelectorAll<HTMLElement>('.quiz-order-item'));
+      orderItems.forEach((entry, index) => {
+        const up = entry.querySelector<HTMLButtonElement>('[data-order-up]');
+        const down = entry.querySelector<HTMLButtonElement>('[data-order-down]');
+        if (up) up.disabled = locked || index === 0;
+        if (down) down.disabled = locked || index === orderItems.length - 1;
+      });
+    };
+
+    const syncDots = () => {
+      dots.forEach((dot, index) => {
+        const rating = ratings[index];
+        if (rating) dot.dataset.rating = rating;
+        else delete dot.dataset.rating;
+        dot.classList.toggle('is-current', index === current);
+      });
+    };
+
+    const applyOrderAnswer = (item: HTMLElement) => {
+      const list = item.querySelector<HTMLElement>('[data-quiz-order]');
+      if (!list) return;
+      const answer = (item.dataset.answer ?? '').split(',').filter(Boolean);
+      const orderItems = Array.from(list.querySelectorAll<HTMLElement>('.quiz-order-item'));
+      const byId = new Map(orderItems.map((entry) => [entry.dataset.nodeId ?? '', entry]));
+      answer.forEach((id) => {
+        const entry = byId.get(id);
+        if (entry) list.append(entry);
+      });
+      list.querySelectorAll('.quiz-order-item').forEach((entry) => entry.classList.remove('is-wrong'));
+    };
+
+    const applyOrderStart = (item: HTMLElement) => {
+      const list = item.querySelector<HTMLElement>('[data-quiz-order]');
+      if (!list) return;
+      const start = (item.dataset.start ?? '').split(',').filter(Boolean);
+      const orderItems = Array.from(list.querySelectorAll<HTMLElement>('.quiz-order-item'));
+      const byId = new Map(orderItems.map((entry) => [entry.dataset.nodeId ?? '', entry]));
+      start.forEach((id) => {
+        const entry = byId.get(id);
+        if (entry) list.append(entry);
+      });
+      list.querySelectorAll('.quiz-order-item').forEach((entry) => entry.classList.remove('is-wrong'));
+    };
+
+    const finish = (item: HTMLElement, rating: Rating, message: string) => {
+      if (item.dataset.rated === 'true') return;
+      const index = items.indexOf(item);
+      item.dataset.rated = 'true';
+      item.dataset.rating = rating;
+      if (index >= 0) ratings[index] = rating;
+
+      setStatus(item, message);
+
+      const reveal = item.querySelector<HTMLElement>('[data-quiz-explain], [data-quiz-model]');
+      if (reveal) reveal.hidden = false;
+
+      item
+        .querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+          'button, input, select, textarea',
+        )
+        .forEach((control) => {
+          if (control.matches('[data-quiz-next], [data-quiz-restart]')) return;
+          control.disabled = true;
+        });
+
+      const foot = item.querySelector<HTMLElement>('[data-quiz-foot]');
+      if (foot) foot.hidden = true;
+
+      const nextWrap = item.querySelector<HTMLElement>('[data-quiz-next-wrap]');
+      if (nextWrap) nextWrap.hidden = false;
+
+      const reward = item.querySelector<HTMLElement>('[data-quiz-reward]');
+      if (reward) reward.innerHTML = rewardHtml(rating);
+
+      const next = item.querySelector<HTMLButtonElement>('[data-quiz-next]');
+      if (next) next.textContent = index === items.length - 1 ? 'See result →' : 'Next question →';
+
+      syncOrderButtons(item);
+      syncDots();
+    };
+
+    const skipItem = (item: HTMLElement) => {
+      if (item.dataset.rated === 'true') return;
+      const kind = item.dataset.kind;
+
+      if (kind === 'order-flow') {
+        applyOrderAnswer(item);
+        finish(item, 'missed', 'Skipped. Here is the correct order.');
+        return;
+      }
+
+      if (kind === 'cloze') {
+        const answer = item.dataset.answer ?? '';
+        const blank = item.querySelector<HTMLElement>('[data-cloze-blank]');
+        if (blank) {
+          blank.textContent = answer;
+          blank.classList.remove('is-wrong');
+          blank.classList.add('is-correct');
+        }
+        item.querySelectorAll<HTMLButtonElement>('[data-cloze-option]').forEach((option) => {
+          const right = normalizeAnswer(option.dataset.clozeOption ?? '') === normalizeAnswer(answer);
+          option.classList.toggle('is-right', right);
+        });
+        finish(item, 'missed', `Skipped. The answer is ${answer}.`);
+        return;
+      }
+
+      showRecallModel(item);
+      const selfRate = item.querySelector<HTMLElement>('[data-quiz-selfrate]');
+      if (selfRate) selfRate.hidden = true;
+      finish(item, 'missed', 'Skipped.');
+    };
+
+    const showRecallModel = (item: HTMLElement) => {
+      const model = item.querySelector<HTMLElement>('[data-quiz-model]');
+      if (model) model.hidden = false;
+      const revealWrap = item.querySelector<HTMLElement>('[data-quiz-reveal-wrap]');
+      if (revealWrap) revealWrap.hidden = true;
+      const reveal = item.querySelector<HTMLButtonElement>('[data-quiz-reveal]');
+      if (reveal) reveal.disabled = true;
+      setStatus(item, 'Compare your answer with the model answer, then rate how it went.');
+    };
+
+    const gradeOrder = (item: HTMLElement) => {
+      if (item.dataset.rated === 'true') return;
+      const list = item.querySelector<HTMLElement>('[data-quiz-order]');
+      if (!list) return;
+      const answer = (item.dataset.answer ?? '').split(',').filter(Boolean);
+      const orderItems = Array.from(list.querySelectorAll<HTMLElement>('.quiz-order-item'));
+      const currentOrder = orderItems.map((entry) => entry.dataset.nodeId ?? '');
+      const index = items.indexOf(item);
+      tries[index] = (tries[index] ?? 0) + 1;
+
+      const wrong = currentOrder.findIndex((id, position) => id !== answer[position]);
+      if (wrong === -1) {
+        const rating: Rating = tries[index] === 1 ? 'got-it' : 'shaky';
+        finish(item, rating, tries[index] === 1 ? 'Correct.' : 'That is right.');
+        return;
+      }
+
+      orderItems.forEach((entry) => entry.classList.remove('is-wrong'));
+
+      if (tries[index] >= 2) {
+        const byId = new Map(orderItems.map((entry) => [entry.dataset.nodeId ?? '', entry]));
+        answer.forEach((id) => {
+          const entry = byId.get(id);
+          if (entry) list.append(entry);
+        });
+        const check = item.querySelector<HTMLButtonElement>('[data-quiz-check-order]');
+        if (check) check.textContent = 'Lock it in';
+        setStatus(item, 'Here is the correct order. Press Lock it in to finish.');
+        syncOrderButtons(item);
+        return;
+      }
+
+      orderItems[wrong]?.classList.add('is-wrong');
+      setStatus(item, `Step ${wrong + 1} is out of place. Try once more.`);
+    };
+
+    const gradeCloze = (item: HTMLElement, raw: string) => {
+      if (item.dataset.rated === 'true') return;
+      const value = raw.trim();
+      if (!value) {
+        setStatus(item, 'Fill the gap first.');
+        return;
+      }
+
+      const answer = item.dataset.answer ?? '';
+      const index = items.indexOf(item);
+      tries[index] = (tries[index] ?? 0) + 1;
+      const blank = item.querySelector<HTMLElement>('[data-cloze-blank]');
+      const correct = normalizeAnswer(value) === normalizeAnswer(answer);
+
+      if (correct) {
+        if (blank) {
+          blank.textContent = value;
+          blank.classList.remove('is-wrong');
+          blank.classList.add('is-correct');
+        }
+        const options = Array.from(item.querySelectorAll<HTMLButtonElement>('[data-cloze-option]'));
+        options.forEach((option) => option.classList.remove('is-wrong'));
+        const rightOption = options.find(
+          (option) => normalizeAnswer(option.dataset.clozeOption ?? '') === normalizeAnswer(answer),
+        );
+        if (rightOption) rightOption.classList.add('is-right');
+        const rating: Rating = tries[index] === 1 ? 'got-it' : 'shaky';
+        finish(item, rating, tries[index] === 1 ? 'Correct.' : 'That is right.');
+        return;
+      }
+
+      if (blank) {
+        blank.textContent = value;
+        blank.classList.add('is-wrong');
+        blank.classList.remove('is-correct');
+      }
+
+      const options = Array.from(item.querySelectorAll<HTMLButtonElement>('[data-cloze-option]'));
+      const picked = options.find((option) => option.dataset.clozeOption === value);
+      if (picked) picked.classList.add('is-wrong');
+
+      if (tries[index] > 1) {
+        const rightOption = options.find(
+          (option) => normalizeAnswer(option.dataset.clozeOption ?? '') === normalizeAnswer(answer),
+        );
+        if (rightOption) rightOption.classList.add('is-right');
+        setStatus(item, `The answer is ${answer}. Pick it to lock it in.`);
+        return;
+      }
+
+      setStatus(item, 'Not quite. Try once more.');
+    };
+
+    const showSummary = () => {
+      items.forEach((item) => {
+        item.hidden = true;
+      });
+      if (progress) progress.textContent = 'Result';
+      current = items.length;
+      syncDots();
+      if (!summary) return;
+
+      summary.hidden = false;
+
+      const counts: Record<Rating, number> = { 'got-it': 0, shaky: 0, missed: 0 };
+      ratings.forEach((rating) => {
+        if (rating) counts[rating] += 1;
+      });
+      const earned =
+        ratings.reduce((sum, rating) => sum + (rating ? REWARD_POINTS[rating] : 0), 0) + QUIZ_COMPLETE_POINTS;
+
+      let heading = 'Quiz complete';
+      if (counts['got-it'] === items.length) heading = `All ${items.length} correct.`;
+      else if (counts.missed === 0) heading = `${counts['got-it']} solid, ${counts.shaky} to revisit.`;
+      else if (counts['got-it'] === 0 && counts.shaky === 0) heading = 'Every gap is now visible.';
+      else {
+        heading = `${counts['got-it']} solid, ${counts.shaky} shaky, ${counts.missed} missed.`;
+      }
+
+      if (resultHeading) resultHeading.textContent = heading;
+      if (resultPoints) {
+        const questions = items.length === 1 ? 'question' : 'questions';
+        const word = earned === 1 ? 'brain cell' : 'brain cells';
+        resultPoints.textContent = `You answered all ${items.length} ${questions} and earned +${earned} ${word}.`;
+      }
+      if (resultBadge) {
+        resultBadge.hidden = !(counts['got-it'] === items.length && items.length > 0);
+      }
+      if (resultList) {
+        const marks: Record<Rating, string> = { 'got-it': '✓', shaky: '~', missed: '!' };
+        resultList.innerHTML = items
+          .map((item, index) => {
+            const rating = ratings[index] ?? 'missed';
+            const kind = item.querySelector('.quiz-kind')?.textContent?.trim() ?? '';
+            const prompt = item.querySelector('.quiz-prompt')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+            return `<li class="quiz-result-row" data-rating="${rating}">
+              <span class="quiz-result-mark" aria-hidden="true">${marks[rating]}</span>
+              <span class="quiz-result-copy">
+                <strong>${escapeHtml(prompt)}</strong>
+                <small>${escapeHtml(kind)}</small>
+              </span>
+              <span class="quiz-result-rating">${RATING_LABELS[rating]}</span>
+            </li>`;
+          })
+          .join('');
+      }
+
+      resultHeading?.focus({ preventScroll: true });
+    };
+
+    const showItem = (index: number, focus = true) => {
+      current = index;
+      if (summary) summary.hidden = true;
+      items.forEach((item, position) => {
+        item.hidden = position !== index;
+      });
+      const item = items[index];
+      if (!item) return;
+      const foot = item.querySelector<HTMLElement>('[data-quiz-foot]');
+      if (foot) foot.hidden = false;
+      if (progress) progress.textContent = `Question ${index + 1} of ${items.length}`;
+      syncOrderButtons(item);
+      syncDots();
+      if (focus) item.querySelector<HTMLElement>('.quiz-prompt')?.focus({ preventScroll: true });
+    };
+
+    const resetItem = (item: HTMLElement) => {
+      delete item.dataset.rated;
+      delete item.dataset.rating;
+
+      item
+        .querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+          'button, input, select, textarea',
+        )
+        .forEach((control) => {
+          control.disabled = false;
+        });
+
+      applyOrderStart(item);
+      const check = item.querySelector<HTMLButtonElement>('[data-quiz-check-order]');
+      if (check) check.textContent = 'Check order';
+
+      const blank = item.querySelector<HTMLElement>('[data-cloze-blank]');
+      if (blank) {
+        blank.textContent = '?';
+        blank.classList.remove('is-wrong', 'is-correct');
+      }
+      item.querySelectorAll('.quiz-option, .quiz-order-item').forEach((entry) => {
+        entry.classList.remove('is-wrong', 'is-right');
+      });
+
+      const input = item.querySelector<HTMLTextAreaElement>('[data-recall-input]');
+      if (input) input.value = '';
+
+      const revealWrap = item.querySelector<HTMLElement>('[data-quiz-reveal-wrap]');
+      if (revealWrap) revealWrap.hidden = false;
+      const reveal = item.querySelector<HTMLButtonElement>('[data-quiz-reveal]');
+      if (reveal) reveal.disabled = false;
+
+      const model = item.querySelector<HTMLElement>('[data-quiz-model]');
+      if (model) model.hidden = true;
+
+      const selfRate = item.querySelector<HTMLElement>('[data-quiz-selfrate]');
+      if (selfRate) selfRate.hidden = false;
+
+      const explain = item.querySelector<HTMLElement>('[data-quiz-explain]');
+      if (explain) explain.hidden = true;
+
+      setStatus(item, '');
+
+      const reward = item.querySelector<HTMLElement>('[data-quiz-reward]');
+      if (reward) reward.replaceChildren();
+
+      const nextWrap = item.querySelector<HTMLElement>('[data-quiz-next-wrap]');
+      if (nextWrap) nextWrap.hidden = true;
+
+      const foot = item.querySelector<HTMLElement>('[data-quiz-foot]');
+      if (foot) foot.hidden = false;
+
+      syncOrderButtons(item);
+    };
+
+    const restartQuiz = () => {
+      ratings.fill(undefined);
+      tries.fill(0);
+      items.forEach(resetItem);
+      showItem(0);
+    };
+
+    demo.addEventListener('click', (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+
+      const move = target.closest<HTMLButtonElement>('[data-order-up], [data-order-down]');
+      if (move) {
+        event.preventDefault();
+        const entry = move.closest<HTMLElement>('.quiz-order-item');
+        const list = entry?.parentElement;
+        const item = entry?.closest<HTMLElement>('[data-quiz-item]');
+        if (!entry || !list || !item || item.dataset.rated === 'true') return;
+
+        if (move.hasAttribute('data-order-up') && entry.previousElementSibling) {
+          list.insertBefore(entry, entry.previousElementSibling);
+        } else if (move.hasAttribute('data-order-down') && entry.nextElementSibling) {
+          list.insertBefore(entry.nextElementSibling, entry);
+        }
+
+        list.querySelectorAll('.quiz-order-item').forEach((row) => row.classList.remove('is-wrong'));
+        syncOrderButtons(item);
+        setStatus(item, '');
+        const check = item.querySelector<HTMLButtonElement>('[data-quiz-check-order]');
+        if (check) check.textContent = 'Check order';
+        return;
+      }
+
+      const resetOrder = target.closest<HTMLButtonElement>('[data-quiz-reset-order]');
+      if (resetOrder) {
+        event.preventDefault();
+        const item = resetOrder.closest<HTMLElement>('[data-quiz-item]');
+        if (!item || item.dataset.rated === 'true') return;
+        applyOrderStart(item);
+        syncOrderButtons(item);
+        setStatus(item, '');
+        const check = item.querySelector<HTMLButtonElement>('[data-quiz-check-order]');
+        if (check) check.textContent = 'Check order';
+        return;
+      }
+
+      const checkOrder = target.closest<HTMLButtonElement>('[data-quiz-check-order]');
+      if (checkOrder) {
+        event.preventDefault();
+        const item = checkOrder.closest<HTMLElement>('[data-quiz-item]');
+        if (item) gradeOrder(item);
+        return;
+      }
+
+      const clozeOption = target.closest<HTMLButtonElement>('[data-cloze-option]');
+      if (clozeOption) {
+        event.preventDefault();
+        const item = clozeOption.closest<HTMLElement>('[data-quiz-item]');
+        if (item) gradeCloze(item, clozeOption.dataset.clozeOption ?? '');
+        return;
+      }
+
+      const reveal = target.closest<HTMLButtonElement>('[data-quiz-reveal]');
+      if (reveal) {
+        event.preventDefault();
+        const item = reveal.closest<HTMLElement>('[data-quiz-item]');
+        if (!item || item.dataset.rated === 'true') return;
+        const field = item.querySelector<HTMLTextAreaElement>('[data-recall-input]');
+        const answer = field?.value.trim() ?? '';
+        if (!answer) {
+          setStatus(item, 'Write an answer first.');
+          field?.focus();
+          return;
+        }
+        showRecallModel(item);
+        return;
+      }
+
+      const rate = target.closest<HTMLButtonElement>('[data-quiz-rate]');
+      if (rate) {
+        event.preventDefault();
+        const item = rate.closest<HTMLElement>('[data-quiz-item]');
+        if (!item || item.dataset.rated === 'true') return;
+        const value = rate.dataset.quizRate;
+        if (!isRating(value)) return;
+        finish(item, value, STATUS_MESSAGES[value]);
+        return;
+      }
+
+      const skip = target.closest<HTMLButtonElement>('[data-quiz-skip]');
+      if (skip) {
+        event.preventDefault();
+        const item = skip.closest<HTMLElement>('[data-quiz-item]');
+        if (item) skipItem(item);
+        return;
+      }
+
+      const next = target.closest<HTMLButtonElement>('[data-quiz-next]');
+      if (next) {
+        event.preventDefault();
+        const item = next.closest<HTMLElement>('[data-quiz-item]');
+        if (!item || item.dataset.rated !== 'true') return;
+        if (current + 1 < items.length) showItem(current + 1);
+        else showSummary();
+        return;
+      }
+
+      const restart = target.closest<HTMLButtonElement>('[data-quiz-restart]');
+      if (restart) {
+        event.preventDefault();
+        restartQuiz();
+      }
+    });
+
+    showItem(0, false);
+  }
+</script>
