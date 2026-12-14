@@ -11,6 +11,7 @@ interface Props {
 
 const { title = site.title, description = site.description } = Astro.props;
 const ogImage = new URL(`${site.base}og.png`, Astro.site).href;
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
 ---
 
 <!doctype html>
@@ -27,7 +28,10 @@ const ogImage = new URL(`${site.base}og.png`, Astro.site).href;
     <link rel="apple-touch-icon" sizes="180x180" href={`${site.base}apple-touch-icon.png`} />
     <link rel="apple-touch-icon" sizes="360x360" href={`${site.base}apple-touch-icon@2x.png`} />
 
+    <link rel="canonical" href={canonical} />
+
     <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={ogImage} />

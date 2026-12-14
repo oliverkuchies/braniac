@@ -863,6 +863,13 @@ body.is-locked {
   gap: 16px;
 }
 
+.bento-note {
+  margin-top: 22px;
+  color: var(--faint);
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
 .card {
   position: relative;
   padding: 26px 24px 28px;
