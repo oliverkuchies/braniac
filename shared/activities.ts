@@ -1,10 +1,13 @@
-import type { ActivityKind, QuizActivity, Tour } from './protocol';
-import type { ActivityView, ActivityFeedback, Exchange } from './model';
+import { basename, oneBasedLabel } from './labels';
+import type { ActivityFeedback, ActivityView, Exchange } from './model';
+import { pointsService } from './pointsService';
+import type { ActivityKind, AnswerReward, QuizActivity, Tour, TourStep } from './protocol';
 import type { RecallItem } from './recall';
 import { activityId, activityItemsFor, recallItemsFor } from './recall';
-import { pointsService } from './pointsService';
-import { basename, oneBasedLabel } from './labels';
 import { sameFile } from './tourRefresh';
+
+const ORDER_FLOW_KIND = 'order-flow';
+const COST_CHECK_KIND = 'cost-check';
 
 export const COST_CHOICES = ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)', 'O(n²)', 'O(n³)', 'O(2ⁿ)'];
 
@@ -19,27 +22,103 @@ export type QuizSignals = {
   answered?: ReadonlySet<string>;
 };
 
+type PlanSignals = {
+  asked: ReadonlySet<number>;
+  answered: ReadonlySet<string>;
+};
+
+type ExchangeRange = {
+  file: string;
+  start: number;
+  end: number;
+};
+
+type MappedCandidate = {
+  activity: QuizActivity;
+  order: number;
+  item: RecallItem | undefined;
+};
+
+type QuizCandidate = {
+  activity: QuizActivity;
+  order: number;
+  item: RecallItem;
+};
+
+type ActivityFilters = {
+  kinds: Set<ActivityKind>;
+  seenIds: Set<string>;
+};
+
+type ActivityFeedbackSource = {
+  feedback?: Map<string, ActivityFeedback>;
+  checked?: Set<string>;
+};
+
+function addByStep(tour: Tour, exchange: Exchange, steps: Set<number>): boolean {
+  const step = exchange.step;
+  if (typeof step !== 'number') {
+    return false;
+  }
+  if (step >= 0 && step < tour.steps.length) {
+    steps.add(step);
+    return true;
+  }
+  return false;
+}
+
+function isOverlappingStep(step: TourStep, range: ExchangeRange): boolean {
+  const stepEnd = step.endLine ?? step.line;
+  const same = sameFile(step.file, range.file);
+  if (!same) {
+    return false;
+  }
+  const afterStart = range.start <= stepEnd;
+  if (!afterStart) {
+    return false;
+  }
+  return range.end >= step.line;
+}
+
+function addOverlappingSteps(tour: Tour, range: ExchangeRange, steps: Set<number>): void {
+  tour.steps.forEach((step, index) => {
+    if (isOverlappingStep(step, range)) {
+      steps.add(index);
+    }
+  });
+}
+
+function rangeForExchange(exchange: Exchange): ExchangeRange | undefined {
+  const file = exchange.file;
+  const start = exchange.line;
+  if (!file || start === undefined) {
+    return undefined;
+  }
+  let end = start;
+  if (exchange.endLine !== undefined) {
+    end = exchange.endLine;
+  }
+  return { file, start, end };
+}
+
+function addAskedExchange(tour: Tour, exchange: Exchange, steps: Set<number>): void {
+  if (!exchange.question) {
+    return;
+  }
+  if (addByStep(tour, exchange, steps)) {
+    return;
+  }
+  const range = rangeForExchange(exchange);
+  if (!range) {
+    return;
+  }
+  addOverlappingSteps(tour, range, steps);
+}
+
 export function askedSteps(tour: Tour, exchanges: Exchange[]): Set<number> {
   const steps = new Set<number>();
   for (const exchange of exchanges) {
-    if (!exchange.question) {
-      continue;
-    }
-    if (typeof exchange.step === 'number' && exchange.step >= 0 && exchange.step < tour.steps.length) {
-      steps.add(exchange.step);
-      continue;
-    }
-    if (!exchange.file || exchange.line === undefined) {
-      continue;
-    }
-    const start = exchange.line;
-    const end = exchange.endLine ?? exchange.line;
-    tour.steps.forEach((step, index) => {
-      const stepEnd = step.endLine ?? step.line;
-      if (sameFile(step.file, exchange.file ?? '') && start <= stepEnd && end >= step.line) {
-        steps.add(index);
-      }
-    });
+    addAskedExchange(tour, exchange, steps);
   }
   return steps;
 }
@@ -61,55 +140,142 @@ function rank<T>(items: T[], score: (item: T) => number): T[] {
     .map((entry) => entry.item);
 }
 
-export function planQuiz(
-  tour: Tour,
-  questions: number,
-  now = Date.now(),
-  signals: QuizSignals = {},
-): QuizPlan {
-  const total = Math.max(1, Math.floor(questions));
-  const asked = signals.asked ?? new Set<number>();
-  const answered = signals.answered ?? new Set<string>();
-  const isAsked = (step: number | undefined) => step !== undefined && asked.has(step);
-  const recallItems = rank(recallItemsFor(tour, now), (item) =>
-    answered.has(item.id) ? 2 : isAsked(item.step) ? 1 : 0,
-  );
-  const answeredRecall = recallItems.filter((item) => answered.has(item.id)).length;
-  const activityItems = activityItemsFor(tour, now);
-  const itemById = new Map(activityItems.map((item) => [item.id, item]));
-  const candidates = (Array.isArray(tour.activities) ? tour.activities : [])
-    .map((activity, order) => ({
-      activity,
-      order,
-      item: itemById.get(activityId(tour.sessionId, tour.id, activity.id)),
-    }))
-    .filter(
-      (candidate): candidate is { activity: QuizActivity; order: number; item: RecallItem } =>
-        candidate.item !== undefined,
-    )
-    .sort((a, b) => Number(isAsked(b.activity.step)) - Number(isAsked(a.activity.step)) || a.order - b.order);
+function isAskedStep(step: number | undefined, asked: ReadonlySet<number>): boolean {
+  if (step === undefined) {
+    return false;
+  }
+  return asked.has(step);
+}
 
-  const recallCap = Math.min(recallItems.length, Math.max(recallItems.length > 0 ? 1 : 0, answeredRecall));
-  const maxActivities = Math.min(Math.max(0, total - recallCap), 4);
+function recallScore(item: RecallItem, signals: PlanSignals): number {
+  if (signals.answered.has(item.id)) {
+    return 2;
+  }
+  if (isAskedStep(item.step, signals.asked)) {
+    return 1;
+  }
+  return 0;
+}
+
+function rankedRecallItems(tour: Tour, now: number, signals: PlanSignals): RecallItem[] {
+  const items = recallItemsFor(tour, now);
+  return rank(items, (item) => recallScore(item, signals));
+}
+
+function countAnswered(items: RecallItem[], answered: ReadonlySet<string>): number {
+  return items.filter((item) => answered.has(item.id)).length;
+}
+
+function askedWeight(step: number | undefined, asked: ReadonlySet<number>): number {
+  if (isAskedStep(step, asked)) {
+    return 1;
+  }
+  return 0;
+}
+
+function sortCandidates(candidates: QuizCandidate[], asked: ReadonlySet<number>): QuizCandidate[] {
+  return candidates.sort((a, b) => {
+    const bWeight = askedWeight(b.activity.step, asked);
+    const aWeight = askedWeight(a.activity.step, asked);
+    return bWeight - aWeight || a.order - b.order;
+  });
+}
+
+function tourActivities(tour: Tour): QuizActivity[] {
+  if (Array.isArray(tour.activities)) {
+    return tour.activities;
+  }
+  return [];
+}
+
+function mappedCandidates(tour: Tour, itemById: Map<string, RecallItem>): MappedCandidate[] {
+  const activities = tourActivities(tour);
+  return activities.map((activity, order) => {
+    const id = activityId(tour.sessionId, tour.id, activity.id);
+    return { activity, order, item: itemById.get(id) };
+  });
+}
+
+function isQuizCandidate(candidate: MappedCandidate): candidate is QuizCandidate {
+  return candidate.item !== undefined;
+}
+
+function quizCandidates(tour: Tour, activityItems: RecallItem[], asked: ReadonlySet<number>): QuizCandidate[] {
+  const entries: [string, RecallItem][] = activityItems.map((item) => [item.id, item]);
+  const itemById = new Map(entries);
+  const mapped = mappedCandidates(tour, itemById);
+  const candidates = mapped.filter(isQuizCandidate);
+  return sortCandidates(candidates, asked);
+}
+
+function isFreshCandidate(candidate: QuizCandidate, filters: ActivityFilters): boolean {
+  if (filters.seenIds.has(candidate.activity.id)) {
+    return false;
+  }
+  return !filters.kinds.has(candidate.activity.kind);
+}
+
+function selectActivities(candidates: QuizCandidate[], maxActivities: number): QuizActivity[] {
   const activities: QuizActivity[] = [];
-  const kinds = new Set<ActivityKind>();
-  const seenIds = new Set<string>();
+  const filters: ActivityFilters = { kinds: new Set<ActivityKind>(), seenIds: new Set<string>() };
   for (const candidate of candidates) {
     if (activities.length >= maxActivities) {
       break;
     }
-    if (seenIds.has(candidate.activity.id) || kinds.has(candidate.activity.kind)) {
+    if (!isFreshCandidate(candidate, filters)) {
       continue;
     }
-    seenIds.add(candidate.activity.id);
-    kinds.add(candidate.activity.kind);
+    filters.seenIds.add(candidate.activity.id);
+    filters.kinds.add(candidate.activity.kind);
     activities.push(candidate.activity);
   }
+  return activities;
+}
 
+function resolvePlanNow(now: number | undefined): number {
+  if (now === undefined) {
+    return Date.now();
+  }
+  return now;
+}
+
+function resolvePlanSignals(signals: QuizSignals | undefined): QuizSignals {
+  if (signals) {
+    return signals;
+  }
+  return {};
+}
+
+function minimumRecallCount(items: RecallItem[]): number {
+  if (items.length > 0) {
+    return 1;
+  }
+  return 0;
+}
+
+export function planQuiz(tour: Tour, ...rest: [questions: number, now?: number, signals?: QuizSignals]): QuizPlan {
+  const questions = rest[0];
+  const now = resolvePlanNow(rest[1]);
+  const signals = resolvePlanSignals(rest[2]);
+  const floored = Math.floor(questions);
+  const total = Math.max(1, floored);
+  const asked = signals.asked ?? new Set<number>();
+  const answered = signals.answered ?? new Set<string>();
+  const planSignals: PlanSignals = { asked, answered };
+  const recallItems = rankedRecallItems(tour, now, planSignals);
+  const answeredRecall = countAnswered(recallItems, answered);
+  const activityItems = activityItemsFor(tour, now);
+  const candidates = quizCandidates(tour, activityItems, asked);
+  const minimumRecall = minimumRecallCount(recallItems);
+  const lowerBound = Math.max(minimumRecall, answeredRecall);
+  const recallCap = Math.min(recallItems.length, lowerBound);
+  const available = Math.max(0, total - recallCap);
+  const maxActivities = Math.min(available, 4);
+  const activities = selectActivities(candidates, maxActivities);
   const remaining = Math.max(answeredRecall, total - activities.length);
   const recall = recallItems.slice(0, remaining);
-
-  const chosen = new Set(activities.map((activity) => activityId(tour.sessionId, tour.id, activity.id)));
+  const chosenIds = activities.map((activity) => activityId(tour.sessionId, tour.id, activity.id));
+  const chosen = new Set(chosenIds);
   return {
     activities,
     recall,
@@ -139,50 +305,76 @@ function shuffle<T>(items: T[], seed: string): T[] {
 
 function costOptions(answer: string): string[] {
   const trimmed = answer.trim();
-  return COST_CHOICES.some((choice) => choice === trimmed) ? COST_CHOICES : [...COST_CHOICES, trimmed];
+  const included = COST_CHOICES.some((choice) => choice === trimmed);
+  if (included) {
+    return COST_CHOICES;
+  }
+  return [...COST_CHOICES, trimmed];
 }
 
-export function activityView(activity: QuizActivity, item: RecallItem): ActivityView {
-  const base = {
+function activityWhere(item: RecallItem): string | undefined {
+  if (!item.file) {
+    return undefined;
+  }
+  if (item.line === undefined) {
+    return undefined;
+  }
+  const name = basename(item.file);
+  const label = oneBasedLabel(item.line, item.endLine);
+  return `${name} · ${label}`;
+}
+
+function baseActivityView(activity: QuizActivity, item: RecallItem) {
+  return {
     id: activity.id,
     recallId: item.id,
     prompt: activity.prompt,
     concept: activity.concept,
     step: item.step ?? activity.step,
     explain: activity.explain,
-    where:
-      item.file && item.line !== undefined
-        ? `${basename(item.file)} · ${oneBasedLabel(item.line, item.endLine)}`
-        : undefined,
+    where: activityWhere(item),
     code: item.code,
     lastRating: item.lastRating,
     lastAnswer: item.lastAnswer,
     attempts: item.attempts,
   };
+}
 
-  if (activity.kind === 'order-flow') {
-    const start = shuffle(activity.payload.answer, `${item.id}:start`);
-    if (start.length > 1 && start.every((id, index) => id === activity.payload.answer[index])) {
-      const first = start.shift();
-      if (first !== undefined) {
-        start.push(first);
-      }
+function orderFlowStart(answer: string[], item: RecallItem): string[] {
+  const start = shuffle(answer, `${item.id}:start`);
+  if (start.length > 1 && start.every((id, index) => id === answer[index])) {
+    const first = start.shift();
+    if (first !== undefined) {
+      start.push(first);
     }
+  }
+  return start;
+}
+
+export function activityView(activity: QuizActivity, item: RecallItem): ActivityView {
+  const base = baseActivityView(activity, item);
+
+  if (activity.kind === ORDER_FLOW_KIND) {
+    const answer = activity.payload.answer;
+    const start = orderFlowStart(answer, item);
     return {
       ...base,
-      kind: 'order-flow',
+      kind: ORDER_FLOW_KIND,
       payload: { ...activity.payload, start },
     };
   }
 
-  if (activity.kind === 'cost-check') {
+  if (activity.kind === COST_CHECK_KIND) {
+    const answer = activity.payload.answer;
+    const timeOptions = costOptions(answer.time);
+    const spaceOptions = costOptions(answer.space);
     return {
       ...base,
-      kind: 'cost-check',
+      kind: COST_CHECK_KIND,
       payload: {
         ...activity.payload,
-        timeOptions: costOptions(activity.payload.answer.time),
-        spaceOptions: costOptions(activity.payload.answer.space),
+        timeOptions,
+        spaceOptions,
       },
     };
   }
@@ -194,28 +386,76 @@ export function activityView(activity: QuizActivity, item: RecallItem): Activity
   return { ...base, kind: 'what-breaks', payload: activity.payload };
 }
 
+function defaultReward(item: RecallItem): AnswerReward | undefined {
+  if (!item.lastRating) {
+    return undefined;
+  }
+  return pointsService.answerReward(item.lastRating);
+}
+
+function entryFor(item: RecallItem, source: ActivityFeedbackSource): ActivityFeedback | undefined {
+  const feedback = source.feedback;
+  if (!feedback) {
+    return undefined;
+  }
+  return feedback.get(item.id);
+}
+
+function isCheckedItem(item: RecallItem, source: ActivityFeedbackSource): boolean {
+  const checked = source.checked;
+  if (!checked) {
+    return false;
+  }
+  return checked.has(item.id);
+}
+
+function chosenReward(item: RecallItem, entry: ActivityFeedback | undefined): AnswerReward | undefined {
+  let reward: AnswerReward | undefined = undefined;
+  if (entry) {
+    reward = entry.reward;
+  }
+  if (reward !== undefined) {
+    return reward;
+  }
+  return defaultReward(item);
+}
+
+function applyActivityFeedback(view: ActivityView, item: RecallItem, source: ActivityFeedbackSource): void {
+  const entry = entryFor(item, source);
+  if (entry) {
+    view.feedback = entry;
+  }
+  view.reward = chosenReward(item, entry);
+  view.checked = isCheckedItem(item, source);
+}
+
 export function activityViews(
   sessionId: string,
   tourId: string,
-  activities: QuizActivity[],
-  items: RecallItem[],
-  feedback?: Map<string, ActivityFeedback>,
-  checked?: Set<string>,
+  ...rest: [
+    activities: QuizActivity[],
+    items: RecallItem[],
+    feedback?: Map<string, ActivityFeedback>,
+    checked?: Set<string>,
+  ]
 ): ActivityView[] {
-  const byId = new Map(items.map((item) => [item.id, item]));
+  const activities = rest[0];
+  const items = rest[1];
+  const feedback = rest[2];
+  const checked = rest[3];
+  const entries: [string, RecallItem][] = items.map((item) => [item.id, item]);
+  const byId = new Map(entries);
   const views: ActivityView[] = [];
+  const source: ActivityFeedbackSource = { feedback, checked };
   for (const activity of activities) {
-    const item = byId.get(activityId(sessionId, tourId, activity.id));
-    if (item) {
-      const view = activityView(activity, item);
-      const entry = feedback?.get(item.id);
-      if (entry) {
-        view.feedback = entry;
-      }
-      view.reward = entry?.reward ?? (item.lastRating ? pointsService.answerReward(item.lastRating) : undefined);
-      view.checked = checked?.has(item.id) === true;
-      views.push(view);
+    const id = activityId(sessionId, tourId, activity.id);
+    const item = byId.get(id);
+    if (!item) {
+      continue;
     }
+    const view = activityView(activity, item);
+    applyActivityFeedback(view, item, source);
+    views.push(view);
   }
   return views;
 }

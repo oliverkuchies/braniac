@@ -1,8 +1,9 @@
 import * as fs from 'fs/promises';
+
+import type { Profile } from '../shared/topics';
+import { toProfile } from '../shared/topics';
 import { readJson, writeJson } from './bridge';
 import { PROFILE_FILE } from './paths';
-import { toProfile } from '../shared/topics';
-import type { Profile } from '../shared/topics';
 
 export class ProfileStore {
   private current: Profile | undefined;
@@ -28,9 +29,17 @@ export class ProfileStore {
       return false;
     }
     this.mtime = mtime;
-    this.current = mtime === undefined ? undefined : toProfile(await readJson<unknown>(PROFILE_FILE));
+    this.current = await this.loadCurrent(mtime);
     this.isLoaded = true;
     return true;
+  }
+
+  private async loadCurrent(mtime: number | undefined): Promise<Profile | undefined> {
+    if (mtime === undefined) {
+      return undefined;
+    }
+    const raw = await readJson<unknown>(PROFILE_FILE);
+    return toProfile(raw);
   }
 
   async save(raw: unknown): Promise<Profile | undefined> {

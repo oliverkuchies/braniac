@@ -6,12 +6,14 @@ export const ICON_PATHS = {
   steps: '<path d="M6 4h7.5M6 8h7.5M6 12h7.5"/><path d="M2.5 4h.5M2.5 8h.5M2.5 12h.5"/>',
   question: '<path d="M2.5 3h11v7.5H7.5L4.5 13v-2.5h-2z"/>',
   play: '<path d="M5.5 3.5 12 8l-6.5 4.5z"/>',
-  folder: '<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.5 1.5h4.7A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/>',
+  folder:
+    '<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.5 1.5h4.7A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/>',
   history: '<path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9"/><path d="M2.5 2.5v3h3"/><path d="M8 5v3l2 1.5"/>',
   plug: '<path d="M6 1.5v3M10 1.5v3"/><path d="M4 4.5h8v3a4 4 0 0 1-8 0z"/><path d="M8 11.5v3"/>',
   sun: '<circle cx="8" cy="8" r="3"/><path d="M8 1v1.4M8 13.6V15M1 8h1.4M13.6 8H15M3.05 3.05l1 1M11.95 11.95l1 1M3.05 12.95l1-1M11.95 4.05l1-1"/>',
   moon: '<path d="M13.4 9.7A5.6 5.6 0 0 1 6.3 2.6a5.6 5.6 0 1 0 7.1 7.1Z"/>',
-  settings: '<circle cx="8" cy="8" r="2.2"/><circle cx="8" cy="8" r="5.4"/><path d="M8 1v1.4M8 13.6V15M1 8h1.4M13.6 8H15M3.05 3.05l1 1M11.95 11.95l1 1M3.05 12.95l1-1M11.95 4.05l1-1"/>',
+  settings:
+    '<circle cx="8" cy="8" r="2.2"/><circle cx="8" cy="8" r="5.4"/><path d="M8 1v1.4M8 13.6V15M1 8h1.4M13.6 8H15M3.05 3.05l1 1M11.95 11.95l1 1M3.05 12.95l1-1M11.95 4.05l1-1"/>',
 } as const;
 
 export function icon(name: keyof typeof ICON_PATHS): string {
@@ -28,17 +30,27 @@ const MASCOT_LOBES = `
       <circle cx="20.75" cy="18.25" r="4.25"/>
       <circle cx="16" cy="13.5" r="5.75"/>`;
 
+const SAD_BROWS = '<path d="M10.75 13.4 L12.4 13.95"/><path d="M21.25 13.4 L19.6 13.95"/>';
+const SAD_SMILE =
+  '<path class="mc-smile" d="M14.25 21 Q16 19.6 17.75 21" fill="none" stroke="#831843" stroke-width="0.75" stroke-linecap="round"/>';
+const HAPPY_SMILE =
+  '<path class="mc-smile" d="M14.25 20 Q16 21.5 17.75 20" fill="none" stroke="#831843" stroke-width="0.75" stroke-linecap="round"/>';
+const SAD_TEAR = '<path class="mc-tear" d="M11.35 16.9 Q11.1 17.65 11.35 18 Q11.6 17.65 11.35 16.9" fill="#60a5fa"/>';
+
 export function mascot(mood: 'happy' | 'sad' = 'happy'): string {
   const sad = mood === 'sad';
-  const brows = sad
-    ? '<path d="M10.75 13.4 L12.4 13.95"/><path d="M21.25 13.4 L19.6 13.95"/>'
-    : '';
-  const smile = sad
-    ? '<path class="mc-smile" d="M14.25 21 Q16 19.6 17.75 21" fill="none" stroke="#831843" stroke-width="0.75" stroke-linecap="round"/>'
-    : '<path class="mc-smile" d="M14.25 20 Q16 21.5 17.75 20" fill="none" stroke="#831843" stroke-width="0.75" stroke-linecap="round"/>';
-  const tear = sad
-    ? '<path class="mc-tear" d="M11.35 16.9 Q11.1 17.65 11.35 18 Q11.6 17.65 11.35 16.9" fill="#60a5fa"/>'
-    : '';
+  let brows = '';
+  if (sad) {
+    brows = SAD_BROWS;
+  }
+  let smile = HAPPY_SMILE;
+  if (sad) {
+    smile = SAD_SMILE;
+  }
+  let tear = '';
+  if (sad) {
+    tear = SAD_TEAR;
+  }
   return `<svg class="mascot" viewBox="0 0 32 32" aria-hidden="true">
     <g class="mc-outline" fill="#831843" stroke="#831843" stroke-width="2">${MASCOT_LOBES}</g>
     <g class="mc-brain" fill="#f9a8d4">${MASCOT_LOBES}</g>
@@ -91,8 +103,13 @@ export function animatedMascot(
   motion: MascotMotion,
   options: { mood?: 'happy' | 'sad'; once?: string } = {},
 ): string {
-  const once = options.once ? ` data-motion-once="${escapeHtml(options.once)}"` : '';
-  return `<span class="${className} mascot-motion" data-motion="${motion}"${once}>${mascot(options.mood)}${MOTION_FX[motion] ?? ''}</span>`;
+  let once = '';
+  if (options.once) {
+    const onceValue = escapeHtml(options.once);
+    once = ` data-motion-once="${onceValue}"`;
+  }
+  const fx = MOTION_FX[motion] ?? '';
+  return `<span class="${className} mascot-motion" data-motion="${motion}"${once}>${mascot(options.mood)}${fx}</span>`;
 }
 
 export function escapeHtml(text: string): string {
@@ -103,4 +120,3 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
-

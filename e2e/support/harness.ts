@@ -1,22 +1,14 @@
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+
 import {
   _electron as electron,
-  expect,
-  test as base,
   type ElectronApplication,
+  expect,
   type Frame,
   type Page,
+  test as base,
 } from 'playwright/test';
 
 export const REPO = resolve(__dirname, '../..');
@@ -26,7 +18,15 @@ const WORKSPACE_NAME = 'uploads-service';
 const WINDOW = { width: 1440, height: 900 };
 const SIDEBAR_WIDTH = 430;
 
-const DEMO = JSON.parse(readFileSync(join(REPO, 'fixtures/demo/tour.json'), 'utf8'));
+const DEMO_PATH = join(REPO, 'fixtures/demo/tour.json');
+const DEMO_CONTENT = readFileSync(DEMO_PATH, 'utf8');
+const DEMO = JSON.parse(DEMO_CONTENT);
+
+const SETTINGS_FILE = 'settings.json';
+const PLUGIN_ID = 'braniac@braniac';
+const QUICK_INPUT_SELECTOR = '.quick-input-widget input';
+const VISIBLE_STATE = 'visible';
+const FAILURE_SCREENSHOT = 'failure.png';
 
 export type Complexity = { time?: string; space?: string; note?: string };
 
@@ -133,44 +133,92 @@ export type Paths = {
 
 type Json = Record<string, unknown>;
 
-function readJsonFile(file: string): any {
+function readJsonFile(file: string): Json | undefined {
   try {
-    return JSON.parse(readFileSync(file, 'utf8'));
+    const content = readFileSync(file, 'utf8');
+    const parsed: unknown = JSON.parse(content);
+    return parsed as Json;
   } catch {
     return undefined;
   }
 }
 
 function writeJsonFile(file: string, value: unknown): void {
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(value));
+  const directory = dirname(file);
+  mkdirSync(directory, { recursive: true });
+  const serialized = JSON.stringify(value);
+  writeFileSync(file, serialized);
 }
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolveDelay) => setTimeout(resolveDelay, ms));
 }
 
+export type WaitForOptions = {
+  timeout?: number;
+  interval?: number;
+};
+
+type ProbeResult<T> = { ok: true; value: T } | { ok: false; caught: boolean; error?: unknown };
+
+function probeOnce<T>(probe: () => T | undefined | false): ProbeResult<T> {
+  try {
+    const value = probe();
+    if (value) {
+      return { ok: true, value };
+    }
+    return { ok: false, caught: false };
+  } catch (error) {
+    return { ok: false, caught: true, error };
+  }
+}
+
+function timeoutError(timeout: number, description: string, lastError: unknown): Error {
+  let suffix = '';
+  if (lastError) {
+    suffix = `: ${String(lastError)}`;
+  }
+  return new Error(`Timed out after ${timeout}ms waiting for ${description}${suffix}`);
+}
+
+function resolveTimeout(options: WaitForOptions): number {
+  if (options.timeout !== undefined) {
+    return options.timeout;
+  }
+  return 20_000;
+}
+
+function resolveInterval(options: WaitForOptions): number {
+  if (options.interval !== undefined) {
+    return options.interval;
+  }
+  return 100;
+}
+
+function nextLastError<T>(result: ProbeResult<T>, previous: unknown): unknown {
+  if (!result.ok && result.caught) {
+    return result.error;
+  }
+  return previous;
+}
+
 export async function waitFor<T>(
   probe: () => T | undefined | false,
   description: string,
-  timeout = 20_000,
-  interval = 100,
+  options: WaitForOptions = {},
 ): Promise<T> {
+  const timeout = resolveTimeout(options);
+  const interval = resolveInterval(options);
   const deadline = Date.now() + timeout;
   let lastError: unknown;
   for (;;) {
-    try {
-      const value = probe();
-      if (value) {
-        return value;
-      }
-    } catch (error) {
-      lastError = error;
+    const result = probeOnce(probe);
+    if (result.ok) {
+      return result.value;
     }
+    lastError = nextLastError(result, lastError);
     if (Date.now() > deadline) {
-      throw new Error(
-        `Timed out after ${timeout}ms waiting for ${description}${lastError ? `: ${String(lastError)}` : ''}`,
-      );
+      throw timeoutError(timeout, description, lastError);
     }
     await delay(interval);
   }
@@ -182,22 +230,14 @@ export type BraniacFiles = {
   claude: (relative: string) => string;
   json: (relative: string, value: unknown) => void;
   claudeJson: (relative: string, value: unknown) => void;
-  read: (relative: string) => any;
+  read: (relative: string) => Json | undefined;
   exists: (relative: string) => boolean;
-  waitForJson: <T = any>(
-    relative: string,
-    predicate?: (value: T) => boolean,
-    timeout?: number,
-  ) => Promise<T>;
+  waitForJson: <T = Json>(relative: string, predicate?: (value: T) => boolean, timeout?: number) => Promise<T>;
   writeProfile: (profile?: Profile) => void;
   writeTour: (sessionId: string, tour: Tour, options?: { history?: boolean }) => void;
   writeHistoryTour: (sessionId: string, tour: Tour) => void;
   writeSession: (sessionId: string, meta: Json) => void;
-  installPlugin: (options?: {
-    scope?: 'user' | 'project';
-    projectPath?: string;
-    enabled?: boolean;
-  }) => void;
+  installPlugin: (options?: { scope?: 'user' | 'project'; projectPath?: string; enabled?: boolean }) => void;
   setPluginEnabled: (enabled: boolean) => void;
   writeText: (relative: string, text: string) => void;
   readWorkspace: (relative: string) => string;
@@ -207,12 +247,23 @@ export type BraniacFiles = {
 function makeFiles(paths: Paths): BraniacFiles {
   const braniac = (relative: string) => join(paths.braniac, relative);
   const claude = (relative: string) => join(paths.claude, relative);
-  const json = (relative: string, value: unknown) => writeJsonFile(braniac(relative), value);
-  const claudeJson = (relative: string, value: unknown) => writeJsonFile(claude(relative), value);
-  const read = (relative: string) => readJsonFile(braniac(relative));
+  const json = (relative: string, value: unknown) => {
+    const target = braniac(relative);
+    writeJsonFile(target, value);
+  };
+  const claudeJson = (relative: string, value: unknown) => {
+    const target = claude(relative);
+    writeJsonFile(target, value);
+  };
+  const read = (relative: string) => {
+    const target = braniac(relative);
+    return readJsonFile(target);
+  };
   const writeText = (relative: string, text: string) => {
-    mkdirSync(dirname(braniac(relative)), { recursive: true });
-    writeFileSync(braniac(relative), text);
+    const target = braniac(relative);
+    const directory = dirname(target);
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(target, text);
   };
 
   return {
@@ -222,18 +273,25 @@ function makeFiles(paths: Paths): BraniacFiles {
     json,
     claudeJson,
     read,
-    exists: (relative) => existsSync(braniac(relative)),
-    waitForJson: <T = any>(relative: string, predicate = () => true, timeout = 20_000) =>
+    exists: (relative) => {
+      const target = braniac(relative);
+      return existsSync(target);
+    },
+    waitForJson: <T = Json>(relative: string, predicate = () => true, timeout = 20_000) =>
       waitFor<T>(
         () => {
-          if (!existsSync(braniac(relative))) {
+          const target = braniac(relative);
+          if (!existsSync(target)) {
             return undefined;
           }
-          const value = readJsonFile(braniac(relative));
-          return value !== undefined && predicate(value as T) ? (value as T) : undefined;
+          const value = readJsonFile(target);
+          if (value !== undefined && predicate(value as T)) {
+            return value as T;
+          }
+          return undefined;
         },
         `~/.braniac/${relative}`,
-        timeout,
+        { timeout },
       ),
     writeProfile: (profile = PROFILE) => json('profile.json', profile),
     writeTour: (sessionId, tour, options = {}) => {
@@ -245,27 +303,31 @@ function makeFiles(paths: Paths): BraniacFiles {
     writeHistoryTour: (sessionId, tour) => json(`sessions/${sessionId}/history/${tour.id}.json`, tour),
     writeSession: (sessionId, meta) => json(`sessions/${sessionId}/session.json`, meta),
     installPlugin: ({ scope = 'user', projectPath, enabled } = {}) => {
+      const pluginEntry: { scope: string; projectPath?: string } = { scope };
+      if (projectPath) {
+        pluginEntry.projectPath = projectPath;
+      }
       claudeJson('plugins/installed_plugins.json', {
         version: 2,
         plugins: {
-          'braniac@braniac': [
-            {
-              scope,
-              ...(projectPath ? { projectPath } : {}),
-            },
-          ],
+          [PLUGIN_ID]: [pluginEntry],
         },
       });
       if (enabled !== undefined) {
-        claudeJson('settings.json', { enabledPlugins: { 'braniac@braniac': enabled } });
+        claudeJson(SETTINGS_FILE, { enabledPlugins: { [PLUGIN_ID]: enabled } });
       }
     },
-    setPluginEnabled: (enabled) => claudeJson('settings.json', { enabledPlugins: { 'braniac@braniac': enabled } }),
+    setPluginEnabled: (enabled) => claudeJson(SETTINGS_FILE, { enabledPlugins: { [PLUGIN_ID]: enabled } }),
     writeText,
-    readWorkspace: (relative) => readFileSync(join(paths.workspace, relative), 'utf8'),
+    readWorkspace: (relative) => {
+      const target = join(paths.workspace, relative);
+      return readFileSync(target, 'utf8');
+    },
     writeWorkspace: (relative, text) => {
-      mkdirSync(dirname(join(paths.workspace, relative)), { recursive: true });
-      writeFileSync(join(paths.workspace, relative), text);
+      const target = join(paths.workspace, relative);
+      const directory = dirname(target);
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(target, text);
     },
   };
 }
@@ -319,12 +381,27 @@ export type Session = {
   close: () => Promise<void>;
 };
 
+function commandPaletteShortcut(): string {
+  if (process.platform === 'darwin') {
+    return 'Meta+Shift+P';
+  }
+  return 'Control+Shift+P';
+}
+
+function quickOpenShortcut(): string {
+  if (process.platform === 'darwin') {
+    return 'Meta+P';
+  }
+  return 'Control+P';
+}
+
 async function runCommand(window: Page, title: string): Promise<void> {
   await window.keyboard.press('Escape');
   await window.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await window.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+P' : 'Control+Shift+P');
-  const input = window.locator('.quick-input-widget input');
-  await input.waitFor({ state: 'visible' });
+  const shortcut = commandPaletteShortcut();
+  await window.keyboard.press(shortcut);
+  const input = window.locator(QUICK_INPUT_SELECTOR);
+  await input.waitFor({ state: VISIBLE_STATE });
   await input.fill(`>${title}`);
   await window.waitForTimeout(400);
   await window.keyboard.press('Enter');
@@ -346,20 +423,35 @@ async function widenSidebar(window: Page): Promise<void> {
   await window.waitForTimeout(500);
 }
 
+async function frameMatches(frame: Frame, selector: string): Promise<boolean> {
+  if (!frame.url().startsWith('vscode-webview://')) {
+    return false;
+  }
+  try {
+    const locator = frame.locator(selector);
+    const count = await locator.count();
+    return count > 0;
+  } catch {
+    return false;
+  }
+}
+
+async function findFrameInWindow(window: Page, selector: string): Promise<Frame | undefined> {
+  for (const frame of window.frames()) {
+    const matches = await frameMatches(frame, selector);
+    if (matches) {
+      return frame;
+    }
+  }
+  return undefined;
+}
+
 async function findFrame(window: Page, selector: string, timeout = 45_000): Promise<Frame> {
   const deadline = Date.now() + timeout;
   for (;;) {
-    for (const frame of window.frames()) {
-      if (!frame.url().startsWith('vscode-webview://')) {
-        continue;
-      }
-      try {
-        if (await frame.locator(selector).count()) {
-          return frame;
-        }
-      } catch {
-        continue;
-      }
+    const frame = await findFrameInWindow(window, selector);
+    if (frame) {
+      return frame;
     }
     if (Date.now() > deadline) {
       throw new Error(`The Braniac guide never showed ${selector}`);
@@ -380,7 +472,9 @@ async function notificationText(window: Page): Promise<string> {
   const count = await items.count();
   const texts: string[] = [];
   for (let i = 0; i < count; i++) {
-    texts.push((await items.nth(i).innerText()).trim());
+    const itemText = await items.nth(i).innerText();
+    const trimmed = itemText.trim();
+    texts.push(trimmed);
   }
   return texts.join('\n');
 }
@@ -390,23 +484,49 @@ async function clearNotifications(window: Page): Promise<void> {
 }
 
 async function waitForWindowFile(files: BraniacFiles): Promise<string> {
-  return waitFor(
-    () => {
-      const dir = files.braniac('windows');
-      if (!existsSync(dir)) {
-        return undefined;
-      }
-      const names = readdirSync(dir).filter((name) => name.endsWith('.json'));
-      return names.length ? join(dir, names[0]) : undefined;
-    },
-    'the extension to write its presence heartbeat',
-  );
+  return waitFor(() => {
+    const dir = files.braniac('windows');
+    if (!existsSync(dir)) {
+      return undefined;
+    }
+    const names = readdirSync(dir).filter((name) => name.endsWith('.json'));
+    if (names.length) {
+      return join(dir, names[0]);
+    }
+    return undefined;
+  }, 'the extension to write its presence heartbeat');
+}
+
+function storedSettings(value: Json | undefined): Json {
+  if (value !== undefined) {
+    return value;
+  }
+  return {};
+}
+
+function launchArgs(options: LaunchOptions): string[] {
+  if (options.args !== undefined) {
+    return options.args;
+  }
+  return [];
+}
+
+function launchTimeout(options: LaunchOptions): number {
+  if (options.timeout !== undefined) {
+    return options.timeout;
+  }
+  return 60_000;
 }
 
 async function launchOnce(files: BraniacFiles, options: LaunchOptions = {}): Promise<Session> {
-  const settingsFile = join(files.paths.userData, 'User', 'settings.json');
-  writeJsonFile(settingsFile, { ...SETTINGS, ...readJsonFile(settingsFile) });
-  mkdirSync(join(files.paths.root, 'extensions'), { recursive: true });
+  const settingsFile = join(files.paths.userData, 'User', SETTINGS_FILE);
+  const existingSettings = readJsonFile(settingsFile);
+  const mergedSettings = storedSettings(existingSettings);
+  writeJsonFile(settingsFile, { ...SETTINGS, ...mergedSettings });
+  const extensionsDir = join(files.paths.root, 'extensions');
+  mkdirSync(extensionsDir, { recursive: true });
+  const extraArgs = launchArgs(options);
+  const timeout = launchTimeout(options);
 
   const env: Record<string, string> = {
     ...process.env,
@@ -420,29 +540,31 @@ async function launchOnce(files: BraniacFiles, options: LaunchOptions = {}): Pro
     args: [
       files.paths.workspace,
       `--user-data-dir=${files.paths.userData}`,
-      `--extensions-dir=${join(files.paths.root, 'extensions')}`,
+      `--extensions-dir=${extensionsDir}`,
       `--extensionDevelopmentPath=${REPO}`,
       '--skip-welcome',
       '--skip-release-notes',
       '--disable-workspace-trust',
       '--use-mock-keychain',
       '--new-window',
-      ...(options.args ?? []),
+      ...extraArgs,
     ],
     env,
-    timeout: options.timeout ?? 60_000,
+    timeout,
   });
 
   const window = await app.firstWindow();
   try {
     await window.locator('.monaco-workbench').waitFor({ timeout: 60_000 });
-    await app.evaluate(({ BrowserWindow }, size) => {
-      const win = BrowserWindow.getAllWindows()[0];
-      if (win) {
-        win.setContentSize(size.width, size.height);
-        win.center();
-      }
-    }, WINDOW).catch(() => undefined);
+    await app
+      .evaluate(({ BrowserWindow }, size) => {
+        const win = BrowserWindow.getAllWindows()[0];
+        if (win) {
+          win.setContentSize(size.width, size.height);
+          win.center();
+        }
+      }, WINDOW)
+      .catch(() => undefined);
     await waitForWindowFile(files);
   } catch (error) {
     await app.close().catch(() => undefined);
@@ -457,8 +579,8 @@ async function launchOnce(files: BraniacFiles, options: LaunchOptions = {}): Pro
     files,
     runCommand: (title) => runCommand(window, title),
     quickInput: async () => {
-      const input = window.locator('.quick-input-widget input');
-      await input.waitFor({ state: 'visible' });
+      const input = window.locator(QUICK_INPUT_SELECTOR);
+      await input.waitFor({ state: VISIBLE_STATE });
       return input;
     },
     pick: async (text) => {
@@ -470,9 +592,10 @@ async function launchOnce(files: BraniacFiles, options: LaunchOptions = {}): Pro
       await window.waitForTimeout(600);
     },
     openFile: async (pattern) => {
-      await window.keyboard.press(process.platform === 'darwin' ? 'Meta+P' : 'Control+P');
-      const input = window.locator('.quick-input-widget input');
-      await input.waitFor({ state: 'visible' });
+      const shortcut = quickOpenShortcut();
+      await window.keyboard.press(shortcut);
+      const input = window.locator(QUICK_INPUT_SELECTOR);
+      await input.waitFor({ state: VISIBLE_STATE });
       await input.fill(pattern);
       await window.waitForTimeout(400);
       await window.keyboard.press('Enter');
@@ -524,7 +647,9 @@ type Fixtures = {
 
 export const test = base.extend<Fixtures>({
   files: async ({}, use) => {
-    const root = mkdtempSync(join(tmpdir(), 'braniac-e2e-'));
+    const tempRoot = tmpdir();
+    const prefix = join(tempRoot, 'braniac-e2e-');
+    const root = mkdtempSync(prefix);
     const paths: Paths = {
       root,
       workspace: join(root, WORKSPACE_NAME),
@@ -534,12 +659,16 @@ export const test = base.extend<Fixtures>({
       userData: join(root, 'user-data'),
     };
     try {
-      cpSync(join(REPO, 'fixtures/demo/uploads-service'), paths.workspace, { recursive: true });
+      const fixtureWorkspace = join(REPO, 'fixtures/demo/uploads-service');
+      cpSync(fixtureWorkspace, paths.workspace, { recursive: true });
       mkdirSync(paths.braniac, { recursive: true });
       mkdirSync(paths.claude, { recursive: true });
-      mkdirSync(join(paths.userData, 'User'), { recursive: true });
-      writeJsonFile(join(paths.userData, 'User', 'settings.json'), SETTINGS);
-      await use(makeFiles(paths));
+      const userDir = join(paths.userData, 'User');
+      mkdirSync(userDir, { recursive: true });
+      const settingsFile = join(paths.userData, 'User', SETTINGS_FILE);
+      writeJsonFile(settingsFile, SETTINGS);
+      const files = makeFiles(paths);
+      await use(files);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -558,8 +687,9 @@ export const test = base.extend<Fixtures>({
     for (const session of sessions) {
       if (testInfo.status !== testInfo.expectedStatus) {
         try {
-          await session.window.screenshot({ path: testInfo.outputPath('failure.png') });
-          await testInfo.attach('failure', { path: testInfo.outputPath('failure.png'), contentType: 'image/png' });
+          const screenshotPath = testInfo.outputPath(FAILURE_SCREENSHOT);
+          await session.window.screenshot({ path: screenshotPath });
+          await testInfo.attach('failure', { path: screenshotPath, contentType: 'image/png' });
         } catch {
           // The window may already be gone.
         }

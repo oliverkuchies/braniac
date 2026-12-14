@@ -5,7 +5,10 @@ export function basename(file: string): string {
 }
 
 export function lineLabel(start: number, end: number): string {
-  return end > start ? `lines ${start + 1}–${end + 1}` : `line ${start + 1}`;
+  if (end > start) {
+    return `lines ${start + 1}–${end + 1}`;
+  }
+  return `line ${start + 1}`;
 }
 
 export function oneBasedLabel(line: number, endLine: number | undefined): string {

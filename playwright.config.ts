@@ -1,4 +1,13 @@
+import type { PlaywrightTestConfig } from 'playwright/test';
 import { defineConfig } from 'playwright/test';
+
+const isCI = Boolean(process.env.CI);
+const retries = Number(isCI);
+const reporter: NonNullable<PlaywrightTestConfig['reporter']> = [['list']];
+
+if (isCI) {
+  reporter.push(['html', { open: 'never' }]);
+}
 
 export default defineConfig({
   testDir: './e2e',
@@ -9,8 +18,8 @@ export default defineConfig({
   },
   fullyParallel: false,
   workers: 1,
-  retries: process.env.CI ? 1 : 0,
+  retries,
   forbidOnly: Boolean(process.env.CI),
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
+  reporter,
   outputDir: 'test-results',
 });

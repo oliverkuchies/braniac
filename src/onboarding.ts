@@ -1,8 +1,10 @@
 import * as vscode from 'vscode';
+
 import { ProfileStore } from './profile';
 
 export const ONBOARDING_DISMISSED_KEY = 'braniac.onboardingDismissed';
 const ONBOARDING_OFFERED_KEY = 'braniac.onboardingOffered';
+const CHOOSE_TOPICS = 'Choose topics';
 
 export async function offerOnboarding(
   context: vscode.ExtensionContext,
@@ -19,10 +21,10 @@ export async function offerOnboarding(
   await context.globalState.update(ONBOARDING_OFFERED_KEY, true);
   const choice = await vscode.window.showInformationMessage(
     'Braniac: pick the topics you want to learn, and tours and answers will focus on them.',
-    'Choose topics',
+    CHOOSE_TOPICS,
     'Later',
   );
-  if (choice === 'Choose topics') {
+  if (choice === CHOOSE_TOPICS) {
     await chooseTopics();
   }
 }

@@ -1,8 +1,9 @@
 import * as fs from 'fs/promises';
 import * as vscode from 'vscode';
-import { Answer, Tour, readJson, sessionFile } from './bridge';
-import { SESSIONS_ROOT } from './braniacPaths';
+
 import { isFreshTour } from '../shared/tourQueue';
+import { SESSIONS_ROOT } from './braniacPaths';
+import { Answer, readJson, sessionFile, Tour } from './bridge';
 
 const POLL_MS = 750;
 
@@ -38,21 +39,27 @@ export class BridgeWatcher implements vscode.Disposable {
         return;
       }
       for (const sessionId of sessions) {
-        await this.check<Tour>(sessionFile(sessionId, 'tour.json'), (tour) => {
-          this.onTourFile();
-          if (Array.isArray(tour.steps) && isFreshTour(tour)) {
-            this.onTour({ ...tour, sessionId });
-          }
-        });
-        await this.check<Answer>(sessionFile(sessionId, 'answer.json'), (answer) => {
-          if (typeof answer.text === 'string' && answer.at >= this.startedAt) {
-            this.onAnswer(sessionId, answer);
-          }
-        });
+        await this.checkSession(sessionId);
       }
     } finally {
       this.isPolling = false;
     }
+  }
+
+  private async checkSession(sessionId: string): Promise<void> {
+    const tourFile = sessionFile(sessionId, 'tour.json');
+    await this.check<Tour>(tourFile, (tour) => {
+      this.onTourFile();
+      if (Array.isArray(tour.steps) && isFreshTour(tour)) {
+        this.onTour({ ...tour, sessionId });
+      }
+    });
+    const answerFile = sessionFile(sessionId, 'answer.json');
+    await this.check<Answer>(answerFile, (answer) => {
+      if (typeof answer.text === 'string' && answer.at >= this.startedAt) {
+        this.onAnswer(sessionId, answer);
+      }
+    });
   }
 
   private async check<T>(file: string, handle: (value: T) => void): Promise<void> {

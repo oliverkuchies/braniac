@@ -1,4 +1,5 @@
 import type { Meta } from '@storybook/html-vite';
+
 import type { ThemeName } from './themes';
 
 export type FrameArgs = { width: number; height: number };
@@ -11,4 +12,9 @@ export const frameArgs: Meta<FrameArgs> = {
   },
 };
 
-export const themeOf = (globals: Record<string, unknown>): ThemeName => (globals.theme === 'light' ? 'light' : 'dark');
+export const themeOf = (globals: Record<string, unknown>): ThemeName => {
+  if (globals.theme === 'light') {
+    return 'light';
+  }
+  return 'dark';
+};

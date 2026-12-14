@@ -200,7 +200,8 @@
     "screenshots:vscode": "npm run compile && node scripts/screenshots/vscode.mjs site/assets/store/vscode",
     "screenshots:cli": "npm run cli:build && node scripts/screenshots/cli.mjs site/assets/store/cli",
     "screenshots:claude": "node scripts/screenshots/claude.mjs site/assets/store/vscode site/assets/store/claude",
-    "screenshots": "npm run screenshots:stories && npm run screenshots:vscode && npm run screenshots:cli && npm run screenshots:claude"
+    "screenshots": "npm run screenshots:stories && npm run screenshots:vscode && npm run screenshots:cli && npm run screenshots:claude",
+    "lint": "eslint src shared cli test stories e2e .storybook claude-plugin playwright.config.ts"
   },
   "devDependencies": {
     "@storybook/html-vite": "10.6.9",
@@ -208,12 +209,20 @@
     "@types/node": "^26.6.11",
     "@types/vscode": "^1.90.0",
     "esbuild": "0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-prettier": "^5.5.7",
+    "eslint-plugin-simple-import-sort": "^13.0.0",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "eslint-plugin-unused-imports": "^4.4.1",
     "highlight.js": "11.12.0",
     "markdown-it": "15.0.3",
     "mermaid": "12.4.0",
     "playwright": "1.65.1",
+    "prettier": "^3.10.3",
     "storybook": "10.6.9",
     "typescript": "^5.6.0",
+    "typescript-eslint": "^8.76.0",
     "vite": "8.4.0"
   },
   "dependencies": {

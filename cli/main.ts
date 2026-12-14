@@ -2,9 +2,10 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+
+import type { CliTheme } from '../shared/cli/theme';
 import { readCliState } from './cliState';
 import { startServer } from './server';
-import type { CliTheme } from '../shared/cli/theme';
 
 type Options = {
   folders: string[];
@@ -13,6 +14,13 @@ type Options = {
   theme?: CliTheme | 'auto';
   open: boolean;
 };
+
+type ArgContext = {
+  argv: string[];
+  index: number;
+};
+
+type OptionHandler = (options: Options, context: ArgContext) => void;
 
 const HELP = `Braniac
 
@@ -33,13 +41,22 @@ Options:
 
 The first folder defaults to the current directory.`;
 
+const DEFAULT_HOST = '127.0.0.1';
+const BROWSER_ERROR = 'Braniac: could not open a browser. Open';
+const FOLDER_FLAG = '--folder';
+const PORT_FLAG = '--port';
+const HOST_FLAG = '--host';
+const THEME_FLAG = '--theme';
+
 function version(): string {
   if (process.env.BRANIAC_VERSION) {
     return process.env.BRANIAC_VERSION;
   }
   try {
     const file = path.resolve(__dirname, '..', '..', 'package.json');
-    return (JSON.parse(fs.readFileSync(file, 'utf8')) as { version?: string }).version ?? '0.0.0';
+    const text = fs.readFileSync(file, 'utf8');
+    const parsed = JSON.parse(text) as { version?: string };
+    return parsed.version ?? '0.0.0';
   } catch {
     return '0.0.0';
   }
@@ -51,106 +68,197 @@ function fail(message: string): never {
   process.exit(1);
 }
 
+function takeValue(context: ArgContext, name: string): string {
+  const next = context.argv[context.index];
+  context.index += 1;
+  if (next === undefined) {
+    fail(`${name} needs a value`);
+  }
+  return next;
+}
+
+function showHelp(_options: Options, _context: ArgContext): void {
+  console.log(HELP);
+  process.exit(0);
+}
+
+function showVersion(_options: Options, _context: ArgContext): void {
+  const current = version();
+  console.log(current);
+  process.exit(0);
+}
+
+function handleFolder(options: Options, context: ArgContext): void {
+  const folder = takeValue(context, FOLDER_FLAG);
+  options.folders.push(folder);
+}
+
+function handlePort(options: Options, context: ArgContext): void {
+  const raw = takeValue(context, PORT_FLAG);
+  const port = Number(raw);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    fail('--port needs a number between 0 and 65535');
+  }
+  options.port = port;
+}
+
+function handleHost(options: Options, context: ArgContext): void {
+  options.host = takeValue(context, HOST_FLAG);
+}
+
+function isTheme(value: string): value is CliTheme | 'auto' {
+  return value === 'dark' || value === 'light' || value === 'auto';
+}
+
+function handleTheme(options: Options, context: ArgContext): void {
+  const theme = takeValue(context, THEME_FLAG);
+  if (!isTheme(theme)) {
+    fail('--theme needs dark, light or auto');
+  }
+  options.theme = theme;
+}
+
+function handleNoOpen(options: Options): void {
+  options.open = false;
+}
+
+const OPTION_HANDLERS: Record<string, OptionHandler> = {
+  '-h': showHelp,
+  '--help': showHelp,
+  '-v': showVersion,
+  '--version': showVersion,
+  [FOLDER_FLAG]: handleFolder,
+  [PORT_FLAG]: handlePort,
+  [HOST_FLAG]: handleHost,
+  [THEME_FLAG]: handleTheme,
+  '--no-open': handleNoOpen,
+};
+
+function parseArg(options: Options, arg: string, context: ArgContext): void {
+  const handler = OPTION_HANDLERS[arg];
+  if (handler) {
+    handler(options, context);
+    return;
+  }
+  if (arg.startsWith('-')) {
+    fail(`unknown option ${arg}`);
+  }
+  options.folders.push(arg);
+}
+
+function parseInto(options: Options, argv: string[]): void {
+  const context: ArgContext = { argv, index: 0 };
+  while (context.index < argv.length) {
+    const arg = argv[context.index];
+    context.index += 1;
+    parseArg(options, arg, context);
+  }
+}
+
+function expandFolder(folder: string): string {
+  if (folder === '~' || folder.startsWith('~/')) {
+    const home = os.homedir();
+    const suffix = folder.slice(1);
+    return path.join(home, suffix);
+  }
+  return folder;
+}
+
+function resolveFolder(folder: string): string {
+  const expanded = expandFolder(folder);
+  return path.resolve(expanded);
+}
+
+function foldersOrDefault(folders: string[]): string[] {
+  if (folders.length > 0) {
+    return folders;
+  }
+  return [process.cwd()];
+}
+
+function validateFolder(folder: string): void {
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(folder);
+  } catch {
+    fail(`no such folder: ${folder}`);
+  }
+  if (!stat.isDirectory()) {
+    fail(`not a folder: ${folder}`);
+  }
+}
+
+function validateFolders(folders: string[]): void {
+  for (const folder of folders) {
+    validateFolder(folder);
+  }
+}
+
 function parseArgs(argv: string[]): Options {
   const options: Options = {
     folders: [],
-    host: '127.0.0.1',
+    host: DEFAULT_HOST,
     port: 0,
     open: true,
   };
-
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    const value = (name: string): string => {
-      const next = argv[++i];
-      if (next === undefined) {
-        fail(`${name} needs a value`);
-      }
-      return next;
-    };
-    switch (arg) {
-      case '-h':
-      case '--help':
-        console.log(HELP);
-        process.exit(0);
-        break;
-      case '-v':
-      case '--version':
-        console.log(version());
-        process.exit(0);
-        break;
-      case '--folder':
-        options.folders.push(value('--folder'));
-        break;
-      case '--port': {
-        const port = Number(value('--port'));
-        if (!Number.isInteger(port) || port < 0 || port > 65535) {
-          fail('--port needs a number between 0 and 65535');
-        }
-        options.port = port;
-        break;
-      }
-      case '--host':
-        options.host = value('--host');
-        break;
-      case '--theme': {
-        const theme = value('--theme');
-        if (theme !== 'dark' && theme !== 'light' && theme !== 'auto') {
-          fail('--theme needs dark, light or auto');
-        }
-        options.theme = theme;
-        break;
-      }
-      case '--no-open':
-        options.open = false;
-        break;
-      default:
-        if (arg.startsWith('-')) {
-          fail(`unknown option ${arg}`);
-        }
-        options.folders.push(arg);
-        break;
-    }
-  }
-
-  const expand = (folder: string): string =>
-    folder === '~' || folder.startsWith('~/') ? path.join(os.homedir(), folder.slice(1)) : folder;
-  const folders = (options.folders.length > 0 ? options.folders : [process.cwd()]).map((folder) =>
-    path.resolve(expand(folder)),
-  );
-  options.folders = [...new Set(folders)];
-  for (const folder of options.folders) {
-    let stat: fs.Stats;
-    try {
-      stat = fs.statSync(folder);
-    } catch {
-      fail(`no such folder: ${folder}`);
-    }
-    if (!stat.isDirectory()) {
-      fail(`not a folder: ${folder}`);
-    }
-  }
+  parseInto(options, argv);
+  const chosen = foldersOrDefault(options.folders);
+  const folders = chosen.map(resolveFolder);
+  const unique = new Set(folders);
+  options.folders = [...unique];
+  validateFolders(options.folders);
   return options;
+}
+
+function browserCommand(platform: string): string {
+  if (platform === 'darwin') {
+    return 'open';
+  }
+  if (platform === 'win32') {
+    return 'cmd';
+  }
+  return 'xdg-open';
+}
+
+function browserArgs(platform: string, url: string): string[] {
+  if (platform === 'win32') {
+    return ['/c', 'start', '', url];
+  }
+  return [url];
+}
+
+function reportBrowserError(url: string): void {
+  console.error(`${BROWSER_ERROR} ${url}`);
 }
 
 function openBrowser(url: string): void {
   const platform = process.platform;
-  const command = platform === 'darwin' ? 'open' : platform === 'win32' ? 'cmd' : 'xdg-open';
-  const args = platform === 'win32' ? ['/c', 'start', '', url] : [url];
+  const command = browserCommand(platform);
+  const args = browserArgs(platform, url);
   try {
     const child = spawn(command, args, { detached: true, stdio: 'ignore' });
-    child.on('error', () => console.error(`Braniac: could not open a browser. Open ${url}`));
+    child.on('error', () => reportBrowserError(url));
     child.unref();
   } catch {
-    console.error(`Braniac: could not open a browser. Open ${url}`);
+    reportBrowserError(url);
   }
 }
 
+function resolveTheme(chosen: CliTheme | 'auto' | undefined, saved: CliTheme | undefined): CliTheme | 'auto' {
+  if (chosen) {
+    return chosen;
+  }
+  if (saved === 'light' || saved === 'dark') {
+    return saved;
+  }
+  return 'dark';
+}
+
 async function main(): Promise<void> {
-  const options = parseArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const options = parseArgs(argv);
   const saved = await readCliState();
-  const theme =
-    options.theme ?? (saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : 'dark');
+  const theme = resolveTheme(options.theme, saved.theme);
 
   const running = await startServer({
     folders: options.folders,
@@ -188,7 +296,15 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => void shutdown());
 }
 
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return String(error);
+}
+
 void main().catch((error: unknown) => {
-  console.error(`Braniac could not start the CLI sidebar: ${error instanceof Error ? error.message : String(error)}`);
+  const message = errorMessage(error);
+  console.error(`Braniac could not start the CLI sidebar: ${message}`);
   process.exit(1);
 });

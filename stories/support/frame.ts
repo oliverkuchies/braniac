@@ -1,12 +1,13 @@
 import { action } from 'storybook/actions';
-import { diagramPageHtml, guidePageHtml, historyView, renderState } from '../../shared/guideHtml';
-import type { PluginStatus } from '../../shared/protocol';
+
 import type { HistoryScope, ProfileView } from '../../shared/guideHtml';
+import { diagramPageHtml, guidePageHtml, historyView, renderState } from '../../shared/guideHtml';
 import type { HistorySession } from '../../shared/historyTypes';
 import type { GuideState } from '../../shared/model';
+import type { PluginStatus } from '../../shared/protocol';
 import { renderMarkdown } from './markdown';
-import { THEMES, THEME_KIND } from './themes';
 import type { ThemeName } from './themes';
+import { THEME_KIND, THEMES } from './themes';
 
 export type GuideScene = {
   state: GuideState;
@@ -28,7 +29,21 @@ export type FrameOptions = {
   height: number;
 };
 
+type FrameEventData = {
+  braniacFrame?: string;
+  message?: WebviewMessage;
+};
+
+type MessageAction = {
+  scene: GuideScene;
+  shouldRender: boolean;
+  scrollToTop: boolean;
+};
+
+type RenderFn = (scrollToTop: boolean) => Promise<void>;
+
 const NONCE = 'storybook';
+const PROJECT_SCOPE: HistoryScope = 'project';
 const logMessage = action('webview → extension');
 let frameCount = 0;
 
@@ -68,21 +83,133 @@ function createFrame(options: FrameOptions, html: string): HTMLIFrameElement {
   return frame;
 }
 
+function questionsPageOf(scene: GuideScene): number {
+  return scene.questionsPage ?? 0;
+}
+
+function historyScopeOf(scene: GuideScene): HistoryScope {
+  return scene.historyScope ?? PROJECT_SCOPE;
+}
+
+function historyPageOf(scene: GuideScene): number {
+  return scene.historyPage ?? 0;
+}
+
+function pluginOf(scene: GuideScene): PluginStatus {
+  return scene.plugin ?? 'enabled';
+}
+
+function renderHistory(scene: GuideScene): ReturnType<typeof historyView> {
+  const scope = historyScopeOf(scene);
+  const page = historyPageOf(scene);
+  return historyView(scene.history, scope, page);
+}
+
+function isHistoryScope(id: unknown): id is HistoryScope {
+  if (id === PROJECT_SCOPE) {
+    return true;
+  }
+  return id === 'all';
+}
+
+function pageFrom(id: unknown): number | undefined {
+  const page = Number(id);
+  if (Number.isInteger(page) && page >= 0) {
+    return page;
+  }
+  return undefined;
+}
+
+function historyPageScene(scene: GuideScene, id: unknown): GuideScene {
+  const page = pageFrom(id);
+  if (page === undefined) {
+    return scene;
+  }
+  return { ...scene, historyPage: page };
+}
+
+function questionsPageScene(scene: GuideScene, id: unknown): GuideScene {
+  const page = pageFrom(id);
+  if (page === undefined) {
+    return scene;
+  }
+  return { ...scene, questionsPage: page };
+}
+
+function scopeAction(message: WebviewMessage, scene: GuideScene): MessageAction | undefined {
+  if (message.type !== 'historyScope') {
+    return undefined;
+  }
+  if (!isHistoryScope(message.id)) {
+    return undefined;
+  }
+  const nextScene = { ...scene, historyScope: message.id, historyPage: 0 };
+  return { scene: nextScene, shouldRender: true, scrollToTop: false };
+}
+
+function pageAction(message: WebviewMessage, scene: GuideScene): MessageAction | undefined {
+  if (message.type === 'historyPage') {
+    const nextScene = historyPageScene(scene, message.id);
+    return { scene: nextScene, shouldRender: nextScene !== scene, scrollToTop: false };
+  }
+  if (message.type === 'questionsPage') {
+    const nextScene = questionsPageScene(scene, message.id);
+    return { scene: nextScene, shouldRender: nextScene !== scene, scrollToTop: false };
+  }
+  return undefined;
+}
+
+function resolveAction(
+  message: WebviewMessage,
+  scene: GuideScene,
+  controller?: SceneController,
+): MessageAction | undefined {
+  const scopeResult = scopeAction(message, scene);
+  if (scopeResult) {
+    return scopeResult;
+  }
+  const pageResult = pageAction(message, scene);
+  if (pageResult) {
+    return pageResult;
+  }
+  if (!controller) {
+    return undefined;
+  }
+  const next = controller(message, scene);
+  if (!next) {
+    return undefined;
+  }
+  return { scene: next, shouldRender: true, scrollToTop: true };
+}
+
+function frameMessage(event: MessageEvent, frameId: string): WebviewMessage | undefined {
+  const data = event.data as FrameEventData | undefined;
+  if (data?.braniacFrame !== frameId || !data.message) {
+    return undefined;
+  }
+  return data.message;
+}
+
+function renderAction(action: MessageAction, render: RenderFn): void {
+  if (action.shouldRender) {
+    void render(action.scrollToTop);
+  }
+}
+
 export function guideFrame(scene: GuideScene, options: FrameOptions, controller?: SceneController): HTMLIFrameElement {
   const frameId = `braniac-${++frameCount}`;
   const page = guidePageHtml({ cspSource: "'self'", mermaidSrc: mermaidSrc(), nonce: NONCE });
-  const frame = createFrame(options, prepare(page, options.theme, frameId));
+  const preparedPage = prepare(page, options.theme, frameId);
+  const frame = createFrame(options, preparedPage);
   let current = scene;
 
   const render = async (scrollToTop: boolean) => {
-    const html = await renderState(
-      renderMarkdown,
-      { ...current.state, questionsPage: current.questionsPage ?? 0 },
-      historyView(current.history, current.historyScope ?? 'project', current.historyPage ?? 0),
-      current.view,
-    );
+    const state = { ...current.state, questionsPage: questionsPageOf(current) };
+    const history = renderHistory(current);
+    const html = await renderState(renderMarkdown, state, history, current.view);
+    const plugin = pluginOf(current);
     frame.contentWindow?.postMessage(
-      { type: 'render', html, glossary: current.state.glossary, plugin: current.plugin ?? 'enabled', scrollToTop },
+      { type: 'render', html, glossary: current.state.glossary, plugin, scrollToTop },
       '*',
     );
   };
@@ -92,41 +219,21 @@ export function guideFrame(scene: GuideScene, options: FrameOptions, controller?
       window.removeEventListener('message', onMessage);
       return;
     }
-    const data = event.data as { braniacFrame?: string; message?: WebviewMessage } | undefined;
-    if (data?.braniacFrame !== frameId || !data.message) {
+    const message = frameMessage(event, frameId);
+    if (!message) {
       return;
     }
-    if (data.message.type === 'ready') {
+    if (message.type === 'ready') {
       void render(true);
       return;
     }
-    logMessage(data.message);
-    if (data.message.type === 'historyScope' && (data.message.id === 'project' || data.message.id === 'all')) {
-      current = { ...current, historyScope: data.message.id, historyPage: 0 };
-      void render(false);
+    logMessage(message);
+    const nextAction = resolveAction(message, current, controller);
+    if (!nextAction) {
       return;
     }
-    if (data.message.type === 'historyPage') {
-      const page = Number(data.message.id);
-      if (Number.isInteger(page) && page >= 0) {
-        current = { ...current, historyPage: page };
-        void render(false);
-      }
-      return;
-    }
-    if (data.message.type === 'questionsPage') {
-      const page = Number(data.message.id);
-      if (Number.isInteger(page) && page >= 0) {
-        current = { ...current, questionsPage: page };
-        void render(false);
-      }
-      return;
-    }
-    const next = controller?.(data.message, current);
-    if (next) {
-      current = next;
-      void render(true);
-    }
+    current = nextAction.scene;
+    renderAction(nextAction, render);
   };
   window.addEventListener('message', onMessage);
   return frame;
@@ -134,7 +241,8 @@ export function guideFrame(scene: GuideScene, options: FrameOptions, controller?
 
 export function diagramFrame(source: string, options: FrameOptions): HTMLIFrameElement {
   const page = diagramPageHtml({ cspSource: "'self'", mermaidSrc: mermaidSrc(), nonce: NONCE }, source);
-  return createFrame(options, prepare(page, options.theme, 'diagram'));
+  const preparedPage = prepare(page, options.theme, 'diagram');
+  return createFrame(options, preparedPage);
 }
 
 export async function frameDocument(canvas: HTMLElement, selector: string): Promise<Document> {
