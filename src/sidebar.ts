@@ -1,25 +1,29 @@
 import * as vscode from 'vscode';
+
 import {
-  HistoryScope,
-  ProfileView,
   diagramPageHtml,
   formatWhen,
   guidePageHtml,
+  HistoryScope,
+  HistoryView,
   historyView,
   plural,
+  ProfileView,
   renderState,
 } from '../shared/guideHtml';
 import { escapeHtml } from '../shared/html';
 import { ClaudePluginStatus } from './claudePlugin';
-import { TourHistory } from './history';
+import { HistorySession, HistoryTour, TourHistory } from './history';
 import { ONBOARDING_DISMISSED_KEY } from './onboarding';
 import { ProfileStore } from './profile';
 import { Telemetry } from './telemetry';
+import { COMMANDS, GUIDE_VIEW_ID, GuideState, TourController } from './tour';
 import { pageOptions, renderMarkdown } from './webview';
 
-import { COMMANDS, GUIDE_VIEW_ID, GuideState, TourController } from './tour';
-
 const ALLOWED_COMMANDS = new Set<string>([COMMANDS.next, COMMANDS.prev, COMMANDS.end]);
+const HISTORY_SCOPE_KEY = 'braniac.historyScope';
+const HISTORY_PAGE_KEY = 'braniac.historyPage';
+const DETAIL_SEPARATOR = ' · ';
 
 type Message =
   | { type: 'ready' }
@@ -48,15 +52,30 @@ type Message =
   | { type: 'editProfile' }
   | { type: 'cancelProfile' };
 
-const HISTORY_SCOPE_KEY = 'braniac.historyScope';
-const HISTORY_PAGE_KEY = 'braniac.historyPage';
+type OpenPastTourInput = {
+  tour: TourController;
+  history: TourHistory;
+  sessionId: string;
+  tourId: string;
+};
 
-export async function openPastTour(
-  tour: TourController,
-  history: TourHistory,
-  sessionId: string,
-  tourId: string,
-): Promise<void> {
+type QuickPickTourItem = vscode.QuickPickItem & { sessionId?: string; tourId?: string };
+
+type RenderPostInput = {
+  view: vscode.WebviewView;
+  state: GuideState;
+  html: string;
+  scrollToTop: boolean;
+};
+
+type MessageHandlers = {
+  [K in Message['type']]: (message: Extract<Message, { type: K }>) => Promise<void>;
+};
+
+type AnyMessageHandler = (message: Message) => Promise<void>;
+
+export async function openPastTour(input: OpenPastTourInput): Promise<void> {
+  const { tour, history, sessionId, tourId } = input;
   const found = await history.open(sessionId, tourId);
   if (!found) {
     void vscode.window.showWarningMessage('Braniac could not find that tour any more.');
@@ -73,35 +92,107 @@ export async function pickPastTour(tour: TourController, history: TourHistory): 
     void vscode.window.showInformationMessage('No past Braniac tours for the files in this workspace yet.');
     return;
   }
-  type Item = vscode.QuickPickItem & { sessionId?: string; tourId?: string };
-  const items: Item[] = [];
-  for (const session of sessions) {
-    items.push({
-      label: session.folder ? `${session.title} · ${session.folder}` : session.title,
-      kind: vscode.QuickPickItemKind.Separator,
-    });
-    for (const past of session.tours) {
-      items.push({
-        label: past.title,
-        description: formatWhen(past.createdAt),
-        detail: [
-          ...(past.sections.length > 0 ? [past.sections.join(' · ')] : []),
-          plural(past.stepCount, 'step'),
-          ...(past.questionCount ? [plural(past.questionCount, 'question')] : []),
-        ].join(' · '),
-        sessionId: session.sessionId,
-        tourId: past.id,
-      });
-    }
-  }
+  const items = buildQuickPickItems(sessions);
   const picked = await vscode.window.showQuickPick(items, {
     title: 'Braniac: past tours in this project',
     placeHolder: 'Pick a tour to replay',
     matchOnDescription: true,
   });
   if (picked?.sessionId && picked.tourId) {
-    await openPastTour(tour, history, picked.sessionId, picked.tourId);
+    await openPastTour({ tour, history, sessionId: picked.sessionId, tourId: picked.tourId });
   }
+}
+
+function buildQuickPickItems(sessions: HistorySession[]): QuickPickTourItem[] {
+  const items: QuickPickTourItem[] = [];
+  for (const session of sessions) {
+    addSessionItems(items, session);
+  }
+  return items;
+}
+
+function addSessionItems(items: QuickPickTourItem[], session: HistorySession): void {
+  items.push({
+    label: sessionHeaderLabel(session),
+    kind: vscode.QuickPickItemKind.Separator,
+  });
+  for (const past of session.tours) {
+    const item = tourPickItem(session.sessionId, past);
+    items.push(item);
+  }
+}
+
+function sessionHeaderLabel(session: HistorySession): string {
+  if (!session.folder) {
+    return session.title;
+  }
+  return `${session.title} · ${session.folder}`;
+}
+
+function tourPickItem(sessionId: string, past: HistoryTour): QuickPickTourItem {
+  const detail = tourDetail(past);
+  return {
+    label: past.title,
+    description: formatWhen(past.createdAt),
+    detail,
+    sessionId,
+    tourId: past.id,
+  };
+}
+
+function tourDetail(past: HistoryTour): string {
+  const sections = sectionDetail(past.sections);
+  const steps = plural(past.stepCount, 'step');
+  const questions = questionDetail(past.questionCount);
+  const parts = [...sections, steps, ...questions];
+  return parts.join(DETAIL_SEPARATOR);
+}
+
+function sectionDetail(sections: string[]): string[] {
+  if (sections.length === 0) {
+    return [];
+  }
+  return [sections.join(DETAIL_SEPARATOR)];
+}
+
+function questionDetail(questionCount: number): string[] {
+  if (!questionCount) {
+    return [];
+  }
+  const label = plural(questionCount, 'question');
+  return [label];
+}
+
+function errorReason(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return String(error);
+}
+
+function toPage(value: unknown): number {
+  if (typeof value === 'number') {
+    return value;
+  }
+  return Number(value);
+}
+
+function validPage(value: unknown): number | undefined {
+  const page = toPage(value);
+  if (!Number.isInteger(page)) {
+    return undefined;
+  }
+  if (page < 0) {
+    return undefined;
+  }
+  return page;
+}
+
+function ratingAnswer(answer: unknown): string {
+  if (typeof answer === 'string') {
+    return answer;
+  }
+  return '';
 }
 
 export class GuideView implements vscode.WebviewViewProvider, vscode.Disposable {
@@ -115,6 +206,145 @@ export class GuideView implements vscode.WebviewViewProvider, vscode.Disposable 
   private questionsPage = 0;
   private lastTourId: string | undefined;
   private readonly subscriptions: vscode.Disposable[] = [];
+  private readonly messageHandlers: MessageHandlers = {
+    ready: async () => {
+      this.lastHtml = undefined;
+      this.history.refreshSoon();
+      await this.update(true);
+    },
+    command: async (message) => {
+      if (ALLOWED_COMMANDS.has(message.command)) {
+        await vscode.commands.executeCommand(message.command);
+      }
+    },
+    question: async (message) => {
+      if (typeof message.text === 'string' && message.text.trim()) {
+        await this.tour.ask(message.text);
+      }
+    },
+    goto: async (message) => {
+      if (Number.isInteger(message.index)) {
+        await this.tour.goTo(message.index);
+      }
+    },
+    reveal: async () => {
+      await this.tour.revealCurrent();
+    },
+    activityRating: async (message) => {
+      if (typeof message.id === 'string') {
+        const answer = ratingAnswer(message.answer);
+        await this.tour.recordActivity(message.id, answer, message.rating);
+      }
+    },
+    activityCheck: async (message) => {
+      if (typeof message.id === 'string' && typeof message.answer === 'string') {
+        await this.tour.checkActivity(message.id, message.answer);
+      }
+    },
+    recallFeedback: async (message) => {
+      await this.tour.requestRecallFeedback(message.items);
+    },
+    stepCheck: async (message) => {
+      if (typeof message.step === 'number') {
+        await this.tour.checkStep(message.step, message.state);
+      }
+    },
+    revealStep: async (message) => {
+      if (Number.isInteger(message.step)) {
+        await this.tour.revealStep(message.step);
+      }
+    },
+    closeRecall: async () => {
+      await this.tour.closeRecall();
+    },
+    skipQuiz: async () => {
+      await this.tour.skipQuiz();
+    },
+    showQuizResult: async () => {
+      await this.tour.showQuizResult();
+    },
+    revealExchange: async (message) => {
+      if (typeof message.id === 'string') {
+        await this.tour.revealExchange(message.id);
+      }
+    },
+    replay: async (message) => {
+      if (typeof message.sessionId === 'string' && typeof message.tourId === 'string') {
+        await openPastTour({
+          tour: this.tour,
+          history: this.history,
+          sessionId: message.sessionId,
+          tourId: message.tourId,
+        });
+      }
+    },
+    refreshHistory: async () => {
+      await this.history.refresh();
+      await this.update(false);
+    },
+    historyScope: async (message) => {
+      if (message.id === 'project' || message.id === 'all') {
+        await this.memento.update(HISTORY_SCOPE_KEY, message.id);
+        await this.memento.update(HISTORY_PAGE_KEY, 0);
+        await this.update(false);
+      }
+    },
+    historyPage: async (message) => {
+      const page = validPage(message.id);
+      if (page === undefined) {
+        return;
+      }
+      await this.memento.update(HISTORY_PAGE_KEY, page);
+      await this.update(false);
+    },
+    questionsPage: async (message) => {
+      const page = validPage(message.id);
+      if (page === undefined) {
+        return;
+      }
+      this.questionsPage = page;
+      await this.update(false);
+    },
+    openDiagram: async (message) => {
+      if (typeof message.source === 'string') {
+        this.openDiagram(message.source);
+      }
+    },
+    saveProfile: async (message) => {
+      const profileInput = { level: message.level, goals: message.goals, focus: message.focus, quiz: message.quiz };
+      const saved = await this.profiles.save(profileInput).catch(() => undefined);
+      if (!saved) {
+        void vscode.window.showErrorMessage(
+          'Braniac could not save your topics of interest to ~/.braniac/profile.json.',
+        );
+        return;
+      }
+      const telemetryConfig = vscode.workspace.getConfiguration('braniac.telemetry');
+      await telemetryConfig.update('enabled', message.telemetry === true, vscode.ConfigurationTarget.Global);
+      this.isEditingProfile = false;
+      await this.update(true);
+      void vscode.window.showInformationMessage(
+        'Braniac saved your topics of interest. Claude sessions pick them up on the next tour or question.',
+      );
+    },
+    skipOnboarding: async () => {
+      await this.memento.update(ONBOARDING_DISMISSED_KEY, true);
+      await this.update(true);
+    },
+    installPlugin: async () => {
+      void vscode.window.showInformationMessage(
+        'Installing the Braniac plugin for Claude Code from here is coming soon.',
+      );
+    },
+    editProfile: async () => {
+      this.isEditingProfile = true;
+      await this.update(true);
+    },
+    cancelProfile: async () => {
+      this.isEditingProfile = false;
+      await this.update(true);
+    },
+  };
 
   constructor(
     private readonly tour: TourController,
@@ -125,13 +355,12 @@ export class GuideView implements vscode.WebviewViewProvider, vscode.Disposable 
     private readonly telemetry: Telemetry,
     private readonly memento: vscode.Memento,
   ) {
-    this.subscriptions.push(
-      plugin.onDidChange(() => this.updateBadge()),
-      tour.onDidChange(({ isNewStep }) => void this.update(isNewStep)),
-      history.onDidChange(() => void this.update(false)),
-      profiles.onDidChange(() => void this.update(false)),
-      plugin.onDidChange(() => void this.update(false)),
-    );
+    const pluginBadge = plugin.onDidChange(() => this.updateBadge());
+    const tourChange = tour.onDidChange(({ isNewStep }) => void this.update(isNewStep));
+    const historyChange = history.onDidChange(() => void this.update(false));
+    const profileChange = profiles.onDidChange(() => void this.update(false));
+    const pluginChange = plugin.onDidChange(() => void this.update(false));
+    this.subscriptions.push(pluginBadge, tourChange, historyChange, profileChange, pluginChange);
   }
 
   async editProfile(): Promise<void> {
@@ -144,22 +373,40 @@ export class GuideView implements vscode.WebviewViewProvider, vscode.Disposable 
     if (!this.view) {
       return;
     }
-    const tooltip =
-      this.plugin.status === 'disabled'
-        ? 'The Braniac plugin is turned off in Claude Code'
-        : this.plugin.status === 'missing'
-          ? 'The Braniac plugin is not installed in Claude Code'
-          : undefined;
-    this.view.badge = tooltip ? { value: 1, tooltip } : undefined;
+    const tooltip = this.badgeTooltip();
+    if (tooltip) {
+      this.view.badge = { value: 1, tooltip };
+      return;
+    }
+    this.view.badge = undefined;
+  }
+
+  private badgeTooltip(): string | undefined {
+    if (this.plugin.status === 'disabled') {
+      return 'The Braniac plugin is turned off in Claude Code';
+    }
+    if (this.plugin.status === 'missing') {
+      return 'The Braniac plugin is not installed in Claude Code';
+    }
+    return undefined;
   }
 
   private historyScope(): HistoryScope {
-    return this.memento.get<HistoryScope>(HISTORY_SCOPE_KEY) === 'all' ? 'all' : 'project';
+    if (this.memento.get<HistoryScope>(HISTORY_SCOPE_KEY) === 'all') {
+      return 'all';
+    }
+    return 'project';
   }
 
   private historyPage(): number {
     const page = this.memento.get<number>(HISTORY_PAGE_KEY);
-    return typeof page === 'number' && Number.isFinite(page) && page > 0 ? Math.floor(page) : 0;
+    if (typeof page !== 'number') {
+      return 0;
+    }
+    if (!Number.isFinite(page) || page <= 0) {
+      return 0;
+    }
+    return Math.floor(page);
   }
 
   private profileView(state: GuideState): ProfileView {
@@ -176,21 +423,24 @@ export class GuideView implements vscode.WebviewViewProvider, vscode.Disposable 
       localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media')],
     };
     this.lastHtml = undefined;
-    view.webview.html = guidePageHtml(pageOptions(view.webview, this.extensionUri));
+    const options = pageOptions(view.webview, this.extensionUri);
+    view.webview.html = guidePageHtml(options);
     this.updateBadge();
-    this.subscriptions.push(
-      view.webview.onDidReceiveMessage((message: Message) => void this.onMessage(message)),
-      view.onDidChangeVisibility(() => {
-        if (view.visible) {
-          this.history.refreshSoon();
-          void this.plugin.refresh();
-          void this.update(false);
-        }
-      }),
-      view.onDidDispose(() => {
-        this.view = undefined;
-      }),
-    );
+    const messageSubscription = view.webview.onDidReceiveMessage((message: Message) => void this.onMessage(message));
+    const visibilitySubscription = view.onDidChangeVisibility(() => this.handleVisibilityChange(view));
+    const disposeSubscription = view.onDidDispose(() => {
+      this.view = undefined;
+    });
+    this.subscriptions.push(messageSubscription, visibilitySubscription, disposeSubscription);
+  }
+
+  private handleVisibilityChange(view: vscode.WebviewView): void {
+    if (!view.visible) {
+      return;
+    }
+    this.history.refreshSoon();
+    void this.plugin.refresh();
+    void this.update(false);
   }
 
   dispose(): void {
@@ -207,32 +457,53 @@ export class GuideView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
     const count = ++this.renderCount;
     const state = this.tour.state();
-    if (state.tour?.id !== this.lastTourId) {
-      this.lastTourId = state.tour?.id;
-      this.questionsPage = 0;
-    }
-    state.questionsPage = this.questionsPage;
-    let html: string;
-    try {
-      html = await renderState(
-        renderMarkdown,
-        state,
-        historyView(this.history.sessions, this.historyScope(), this.historyPage()),
-        this.profileView(state),
-      );
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      html = `<p class="mermaid-error">Braniac could not draw this diagram: ${escapeHtml(reason)}</p>`;
-    }
+    this.syncTourState(state);
+    const html = await this.renderHtml(state);
     if (count !== this.renderCount || this.view !== view) {
       return;
     }
-    const isSame = html === this.lastHtml && !scrollToTop && !state.refreshing && !this.wasRefreshing;
+    this.postRender({ view, state, html, scrollToTop });
+  }
+
+  private syncTourState(state: GuideState): void {
+    const tourId = state.tour?.id;
+    if (tourId !== this.lastTourId) {
+      this.lastTourId = tourId;
+      this.questionsPage = 0;
+    }
+    state.questionsPage = this.questionsPage;
+  }
+
+  private async renderHtml(state: GuideState): Promise<string> {
+    try {
+      const viewHistory = this.buildHistoryView();
+      const profile = this.profileView(state);
+      return await renderState(renderMarkdown, state, viewHistory, profile);
+    } catch (error) {
+      const reason = errorReason(error);
+      const escaped = escapeHtml(reason);
+      return `<p class="mermaid-error">Braniac could not draw this diagram: ${escaped}</p>`;
+    }
+  }
+
+  private buildHistoryView(): HistoryView {
+    const scope = this.historyScope();
+    const page = this.historyPage();
+    return historyView(this.history.sessions, scope, page);
+  }
+
+  private postRender(input: RenderPostInput): void {
+    const { view, state, html, scrollToTop } = input;
+    const isSame = this.isSameHtml(html, scrollToTop, state);
     this.wasRefreshing = state.refreshing === true;
     this.lastHtml = html;
+    let postedHtml: string | undefined = html;
+    if (isSame) {
+      postedHtml = undefined;
+    }
     void view.webview.postMessage({
       type: 'render',
-      html: isSame ? undefined : html,
+      html: postedHtml,
       glossary: state.glossary,
       plugin: this.plugin.status,
       canAsk: state.canAsk && this.plugin.status !== 'disabled',
@@ -242,155 +513,35 @@ export class GuideView implements vscode.WebviewViewProvider, vscode.Disposable 
     });
   }
 
+  private isSameHtml(html: string, scrollToTop: boolean, state: GuideState): boolean {
+    return html === this.lastHtml && !scrollToTop && !state.refreshing && !this.wasRefreshing;
+  }
+
   private openDiagram(source: string): void {
-    const panel =
-      this.diagramPanel ??
-      vscode.window.createWebviewPanel('braniac.diagram', 'Braniac diagram', vscode.ViewColumn.Beside, {
-        enableScripts: true,
-        localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media')],
-      });
+    const panel = this.diagramPanel ?? this.createDiagramPanel();
     if (!this.diagramPanel) {
       this.diagramPanel = panel;
       panel.onDidDispose(() => {
         this.diagramPanel = undefined;
       });
     }
-    panel.webview.html = diagramPageHtml(pageOptions(panel.webview, this.extensionUri), source);
+    const options = pageOptions(panel.webview, this.extensionUri);
+    panel.webview.html = diagramPageHtml(options, source);
     panel.reveal(vscode.ViewColumn.Beside);
   }
 
+  private createDiagramPanel(): vscode.WebviewPanel {
+    return vscode.window.createWebviewPanel('braniac.diagram', 'Braniac diagram', vscode.ViewColumn.Beside, {
+      enableScripts: true,
+      localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media')],
+    });
+  }
+
   private async onMessage(message: Message): Promise<void> {
-    switch (message.type) {
-      case 'ready':
-        this.lastHtml = undefined;
-        this.history.refreshSoon();
-        await this.update(true);
-        return;
-      case 'historyScope':
-        if (message.id === 'project' || message.id === 'all') {
-          await this.memento.update(HISTORY_SCOPE_KEY, message.id);
-          await this.memento.update(HISTORY_PAGE_KEY, 0);
-          await this.update(false);
-        }
-        return;
-      case 'historyPage': {
-        const page = typeof message.id === 'number' ? message.id : Number(message.id);
-        if (Number.isInteger(page) && page >= 0) {
-          await this.memento.update(HISTORY_PAGE_KEY, page);
-          await this.update(false);
-        }
-        return;
-      }
-      case 'questionsPage': {
-        const page = typeof message.id === 'number' ? message.id : Number(message.id);
-        if (Number.isInteger(page) && page >= 0) {
-          this.questionsPage = page;
-          await this.update(false);
-        }
-        return;
-      }
-      case 'refreshHistory':
-        await this.history.refresh();
-        await this.update(false);
-        return;
-      case 'replay':
-        if (typeof message.sessionId === 'string' && typeof message.tourId === 'string') {
-          await openPastTour(this.tour, this.history, message.sessionId, message.tourId);
-        }
-        return;
-      case 'openDiagram':
-        if (typeof message.source === 'string') {
-          this.openDiagram(message.source);
-        }
-        return;
-      case 'command':
-        if (ALLOWED_COMMANDS.has(message.command)) {
-          await vscode.commands.executeCommand(message.command);
-        }
-        return;
-      case 'question':
-        if (typeof message.text === 'string' && message.text.trim()) {
-          await this.tour.ask(message.text);
-        }
-        return;
-      case 'activityRating':
-        if (typeof message.id === 'string') {
-          await this.tour.recordActivity(message.id, typeof message.answer === 'string' ? message.answer : '', message.rating);
-        }
-        return;
-      case 'activityCheck':
-        if (typeof message.id === 'string' && typeof message.answer === 'string') {
-          await this.tour.checkActivity(message.id, message.answer);
-        }
-        return;
-      case 'recallFeedback':
-        await this.tour.requestRecallFeedback(message.items);
-        return;
-      case 'stepCheck':
-        if (typeof message.step === 'number') {
-          await this.tour.checkStep(message.step, message.state);
-        }
-        return;
-      case 'closeRecall':
-        await this.tour.closeRecall();
-        return;
-      case 'skipQuiz':
-        await this.tour.skipQuiz();
-        return;
-      case 'showQuizResult':
-        await this.tour.showQuizResult();
-        return;
-      case 'revealStep':
-        if (Number.isInteger(message.step)) {
-          await this.tour.revealStep(message.step);
-        }
-        return;
-      case 'goto':
-        if (Number.isInteger(message.index)) {
-          await this.tour.goTo(message.index);
-        }
-        return;
-      case 'reveal':
-        await this.tour.revealCurrent();
-        return;
-      case 'saveProfile': {
-        const saved = await this.profiles
-          .save({ level: message.level, goals: message.goals, focus: message.focus, quiz: message.quiz })
-          .catch(() => undefined);
-        if (!saved) {
-          void vscode.window.showErrorMessage('Braniac could not save your topics of interest to ~/.braniac/profile.json.');
-          return;
-        }
-        await vscode.workspace
-          .getConfiguration('braniac.telemetry')
-          .update('enabled', message.telemetry === true, vscode.ConfigurationTarget.Global);
-        this.isEditingProfile = false;
-        await this.update(true);
-        void vscode.window.showInformationMessage(
-          'Braniac saved your topics of interest. Claude sessions pick them up on the next tour or question.',
-        );
-        return;
-      }
-      case 'installPlugin':
-        void vscode.window.showInformationMessage('Installing the Braniac plugin for Claude Code from here is coming soon.');
-        return;
-      case 'skipOnboarding':
-        await this.memento.update(ONBOARDING_DISMISSED_KEY, true);
-        await this.update(true);
-        return;
-      case 'editProfile':
-        this.isEditingProfile = true;
-        await this.update(true);
-        return;
-      case 'cancelProfile':
-        this.isEditingProfile = false;
-        await this.update(true);
-        return;
-      case 'revealExchange':
-        if (typeof message.id === 'string') {
-          await this.tour.revealExchange(message.id);
-        }
-        return;
+    const handler = this.messageHandlers[message.type] as AnyMessageHandler | undefined;
+    if (!handler) {
+      return;
     }
+    await handler(message);
   }
 }

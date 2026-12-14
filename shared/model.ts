@@ -1,4 +1,4 @@
-import { SECTION_KINDS } from './protocol';
+import type { PointsView, QuizRewardView } from './pointsService';
 import type {
   ActivityNode,
   AnswerReward,
@@ -10,8 +10,10 @@ import type {
   SectionKind,
   StepCheckState,
   Tour,
+  TourSection,
+  TourStep,
 } from './protocol';
-import type { PointsView, QuizRewardView } from './pointsService';
+import { SECTION_KINDS } from './protocol';
 import type { RecallView } from './recall';
 
 export { SECTION_KINDS };
@@ -131,25 +133,60 @@ export type RecallState = {
   result?: boolean;
 };
 
+function tourSections(tour: Tour): TourSection[] {
+  if (Array.isArray(tour.sections)) {
+    return tour.sections;
+  }
+  return [];
+}
+
+function sectionForStep(defined: TourSection[], step: TourStep): TourSection | undefined {
+  if (typeof step.section !== 'number') {
+    return undefined;
+  }
+  return defined[step.section];
+}
+
+function sectionTitle(section: TourSection | undefined): string {
+  if (typeof section?.title === 'string') {
+    const trimmed = section.title.trim();
+    if (trimmed !== '') {
+      return trimmed;
+    }
+  }
+  return 'Other';
+}
+
+function sectionKind(section: TourSection | undefined): SectionKind {
+  const kind = SECTION_KINDS.find((candidate) => candidate === section?.kind);
+  return kind ?? 'other';
+}
+
+function sectionSummary(section: TourSection | undefined): string | undefined {
+  if (typeof section?.summary === 'string') {
+    return section.summary;
+  }
+  return undefined;
+}
+
 export function sectionsOf(tour: Tour): GuideSection[] {
-  const defined = Array.isArray(tour.sections) ? tour.sections : [];
+  const defined = tourSections(tour);
   if (defined.length === 0) {
     return [];
   }
   const runs: GuideSection[] = [];
   tour.steps.forEach((step, index) => {
-    const section =
-      typeof step.section === 'number' ? defined[step.section] : undefined;
-    const title = typeof section?.title === 'string' && section.title.trim() !== '' ? section.title.trim() : 'Other';
+    const section = sectionForStep(defined, step);
     const last = runs[runs.length - 1];
-    if (last && tour.steps[index - 1]?.section === step.section) {
+    const previous = tour.steps[index - 1];
+    if (last && previous?.section === step.section) {
       last.count += 1;
       return;
     }
     runs.push({
-      title,
-      kind: SECTION_KINDS.find((kind) => kind === section?.kind) ?? 'other',
-      summary: typeof section?.summary === 'string' ? section.summary : undefined,
+      title: sectionTitle(section),
+      kind: sectionKind(section),
+      summary: sectionSummary(section),
       start: index,
       count: 1,
     });
@@ -188,10 +225,20 @@ export type GuideState = {
   refreshing?: boolean;
 };
 
+function complexityPart(label: string, value: string | undefined): string {
+  if (typeof value !== 'string') {
+    return '';
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return '';
+  }
+  return `${label} ${trimmed}`;
+}
+
 export function bigO(complexity: Complexity | undefined): string {
-  const parts = [
-    typeof complexity?.time === 'string' && complexity.time.trim() ? `time ${complexity.time.trim()}` : '',
-    typeof complexity?.space === 'string' && complexity.space.trim() ? `space ${complexity.space.trim()}` : '',
-  ].filter(Boolean);
+  const time = complexityPart('time', complexity?.time);
+  const space = complexityPart('space', complexity?.space);
+  const parts = [time, space].filter(Boolean);
   return parts.join(' · ');
 }

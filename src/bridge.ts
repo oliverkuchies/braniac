@@ -1,6 +1,7 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as vscode from 'vscode';
+
 import { SESSIONS_ROOT } from './braniacPaths';
 
 export type {
@@ -20,16 +21,19 @@ export type {
 
 export async function readJson<T>(file: string): Promise<T | undefined> {
   try {
-    return JSON.parse(await fs.readFile(file, 'utf8')) as T;
+    const body = await fs.readFile(file, 'utf8');
+    return JSON.parse(body) as T;
   } catch {
     return undefined;
   }
 }
 
 export async function writeJson(file: string, value: unknown): Promise<void> {
-  await fs.mkdir(path.dirname(file), { recursive: true });
+  const directory = path.dirname(file);
+  await fs.mkdir(directory, { recursive: true });
   const temp = `${file}.${process.pid}.tmp`;
-  await fs.writeFile(temp, JSON.stringify(value));
+  const body = JSON.stringify(value);
+  await fs.writeFile(temp, body);
   await fs.rename(temp, file);
 }
 

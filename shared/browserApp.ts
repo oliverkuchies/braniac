@@ -1,6 +1,6 @@
 import { renderMarkdown } from './browserMarkdown';
-import { renderGuide } from './host';
 import type { GuidePayload } from './host';
+import { renderGuide } from './host';
 
 type Theme = { isDark: boolean; variables: Record<string, string> };
 
@@ -27,10 +27,15 @@ function applyTheme(theme: Theme | undefined): void {
   if (!theme) {
     return;
   }
+  const root = document.documentElement;
   for (const [name, value] of Object.entries(theme.variables)) {
-    document.documentElement.style.setProperty(name, value);
+    root.style.setProperty(name, value);
   }
-  document.body.className = theme.isDark ? 'vscode-dark' : 'vscode-light';
+  if (theme.isDark) {
+    document.body.className = 'vscode-dark';
+    return;
+  }
+  document.body.className = 'vscode-light';
 }
 
 async function showState(message: StateMessage): Promise<void> {
@@ -72,13 +77,22 @@ function showDiagram(message: DiagramMessage): void {
   }
 }
 
-window.addEventListener('message', (event) => {
+function handleMessage(event: MessageEvent): void {
   const message = event.data as HostMessage | undefined;
-  if (message?.type === 'braniacState') {
+  if (!message) {
+    return;
+  }
+  if (message.type === 'braniacState') {
     void showState(message);
-  } else if (message?.type === 'braniacDiagram') {
+    return;
+  }
+  if (message.type === 'braniacDiagram') {
     showDiagram(message);
-  } else if (message?.type === 'braniacPlugin') {
+    return;
+  }
+  if (message.type === 'braniacPlugin') {
     window.postMessage({ type: 'render', plugin: message.plugin }, '*');
   }
-});
+}
+
+window.addEventListener('message', handleMessage);

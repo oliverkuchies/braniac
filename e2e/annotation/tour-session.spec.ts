@@ -1,50 +1,60 @@
 import { demoTour, expect, test } from '../support/harness';
 
+const SESSION_DEMO = 'session-demo';
+const FIRST_CHANGE = 'First change';
+const SECOND_CHANGE = 'Second change';
+const QUEUE_NOTICE = '.queue-notice';
+const SESSION_OTHER = 'session-other';
+const TOUR_FROM_ANOTHER_SESSION = 'Tour from another session';
+const SEPARATE_WORK_IN_THE_SAME_SESSION = 'Separate work in the same session';
+const SESSION_NEW = 'session-new';
+const CONTINUING_FROM_A_NEW_SESSION = 'Continuing from a new session';
+
 test('a newer tour from the same Claude session replaces the playing one', async ({ files, launch }) => {
   files.writeProfile();
   const session = await launch();
-  const first = demoTour(files.paths.workspace, 'session-demo', {
+  const first = demoTour(files.paths.workspace, SESSION_DEMO, {
     id: 'tour-first-change',
-    title: 'First change',
+    title: FIRST_CHANGE,
   });
-  const frame = await session.startTour('session-demo', first);
-  await expect(frame.locator('.intro h2')).toHaveText('First change');
+  const frame = await session.startTour(SESSION_DEMO, first);
+  await expect(frame.locator('.intro h2')).toHaveText(FIRST_CHANGE);
 
-  const second = demoTour(files.paths.workspace, 'session-demo', {
+  const second = demoTour(files.paths.workspace, SESSION_DEMO, {
     id: 'tour-second-change',
-    title: 'Second change',
+    title: SECOND_CHANGE,
   });
-  files.writeTour('session-demo', second, { history: false });
+  files.writeTour(SESSION_DEMO, second, { history: false });
 
-  await expect(frame.locator('.intro h2')).toHaveText('Second change');
-  await expect(frame.locator('.queue-notice')).toHaveCount(0);
+  await expect(frame.locator('.intro h2')).toHaveText(SECOND_CHANGE);
+  await expect(frame.locator(QUEUE_NOTICE)).toHaveCount(0);
 
-  const other = demoTour(files.paths.workspace, 'session-other', {
+  const other = demoTour(files.paths.workspace, SESSION_OTHER, {
     id: 'tour-other-session',
-    title: 'Tour from another session',
+    title: TOUR_FROM_ANOTHER_SESSION,
   });
-  files.writeTour('session-other', other, { history: false });
+  files.writeTour(SESSION_OTHER, other, { history: false });
 
-  await expect(frame.locator('.queue-notice')).toContainText('Tour from another session');
-  await expect(frame.locator('.intro h2')).toHaveText('Second change');
+  await expect(frame.locator(QUEUE_NOTICE)).toContainText(TOUR_FROM_ANOTHER_SESSION);
+  await expect(frame.locator('.intro h2')).toHaveText(SECOND_CHANGE);
 
-  const separate = demoTour(files.paths.workspace, 'session-demo', {
+  const separate = demoTour(files.paths.workspace, SESSION_DEMO, {
     id: 'tour-separate-work',
-    title: 'Separate work in the same session',
+    title: SEPARATE_WORK_IN_THE_SAME_SESSION,
     continues: false,
   });
-  files.writeTour('session-demo', separate, { history: false });
+  files.writeTour(SESSION_DEMO, separate, { history: false });
 
-  await expect(frame.locator('.queue-notice')).toContainText('Separate work in the same session');
-  await expect(frame.locator('.intro h2')).toHaveText('Second change');
+  await expect(frame.locator(QUEUE_NOTICE)).toContainText(SEPARATE_WORK_IN_THE_SAME_SESSION);
+  await expect(frame.locator('.intro h2')).toHaveText(SECOND_CHANGE);
 
-  const continued = demoTour(files.paths.workspace, 'session-new', {
+  const continued = demoTour(files.paths.workspace, SESSION_NEW, {
     id: 'tour-continued-work',
-    title: 'Continuing from a new session',
+    title: CONTINUING_FROM_A_NEW_SESSION,
     continues: true,
   });
-  files.writeTour('session-new', continued, { history: false });
+  files.writeTour(SESSION_NEW, continued, { history: false });
 
-  await expect(frame.locator('.intro h2')).toHaveText('Continuing from a new session');
-  await expect(frame.locator('.queue-notice')).toContainText('Separate work in the same session');
+  await expect(frame.locator('.intro h2')).toHaveText(CONTINUING_FROM_A_NEW_SESSION);
+  await expect(frame.locator(QUEUE_NOTICE)).toContainText(SEPARATE_WORK_IN_THE_SAME_SESSION);
 });

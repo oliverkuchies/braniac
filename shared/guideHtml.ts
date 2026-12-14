@@ -1,26 +1,29 @@
-import type { AnswerReward, CheckFeedback, Complexity, DiffLine } from './protocol';
-import { animatedMascot, escapeHtml, icon, mascot } from './html';
 import type { HistorySession } from './historyTypes';
+import type { MascotMotion } from './html';
+import { animatedMascot, escapeHtml, icon, mascot } from './html';
+import type { ActivityView, CurrentStep, Exchange, GuideSection, GuideState, RecallState } from './model';
 import { COMMANDS, sectionAt } from './model';
-import { RATING_LABELS } from './recall';
-import type { RecallView } from './recall';
-import { BADGE_LABELS, pointsService } from './pointsService';
 import type { BadgeId, PointsView, TierView } from './pointsService';
-import type {
-  CurrentStep,
-  Exchange,
-  GuideSection,
-  GuideState,
-  ActivityView,
-  RecallState,
-} from './model';
-import { DEFAULT_QUIZ_SETTINGS, LEVELS, MAX_FOCUS_LENGTH, QUIZ_QUESTIONS, TOPICS } from './topics';
+import { BADGE_LABELS, pointsService } from './pointsService';
+import type { ActivityNode, AnswerReward, CheckFeedback, Complexity, DiffLine, RecallRating } from './protocol';
+import type { RecallView } from './recall';
+import { RATING_LABELS } from './recall';
 import type { Profile } from './topics';
+import { DEFAULT_QUIZ_SETTINGS, LEVELS, MAX_FOCUS_LENGTH, QUIZ_QUESTIONS, TOPICS } from './topics';
 
 export type Markdown = (text: string) => Promise<string>;
 
 const OPEN_CODE_MAX_LINES = 15;
 const MERMAID_FENCE = /^[ \t]*(`{3,}|~{3,})[ \t]*mermaid[^\n]*\n([\s\S]*?)\n[ \t]*\1[ \t]*$/gm;
+const ACTIVITY_ORDER_FLOW = 'order-flow';
+const ACTIVITY_CLOZE = 'cloze';
+const ACTIVITY_COST_CHECK = 'cost-check';
+const ACTIVITY_WHAT_BREAKS = 'what-breaks';
+const REWARD_MASCOT = 'reward-mascot';
+const RESULT_MASCOT = 'result-mascot';
+const FEEDBACK_MASCOT = 'feedback-mascot';
+const QUIZ_COMPLETE_LABEL = 'Quiz complete';
+const CLOZE_BLANK = 'cloze-blank';
 
 const FENCE_LANGUAGES: Record<string, string> = {
   typescriptreact: 'tsx',
@@ -30,7 +33,145 @@ const FENCE_LANGUAGES: Record<string, string> = {
   dockercompose: 'yaml',
 };
 
-export type ProfileView = { profile: Profile | undefined; isOnboarding: boolean; isEditing: boolean; offerTelemetry?: boolean };
+type LevelOption = (typeof LEVELS)[number];
+type TopicOption = (typeof TOPICS)[number];
+type HistoryTour = HistorySession['tours'][number];
+type TourState = NonNullable<GuideState['tour']>;
+type SizedValue = { length: number };
+type OutlineStep = { title: string; where: string };
+type QuizResultCopy = { label: string; text: string };
+type OrderFlowActivity = Extract<ActivityView, { kind: typeof ACTIVITY_ORDER_FLOW }>;
+type ClozeActivity = Extract<ActivityView, { kind: typeof ACTIVITY_CLOZE }>;
+type CostCheckActivity = Extract<ActivityView, { kind: typeof ACTIVITY_COST_CHECK }>;
+type WhatBreaksActivity = Extract<ActivityView, { kind: typeof ACTIVITY_WHAT_BREAKS }>;
+type ActivitySection = { body: string; actions: string; feedbackBlock: string };
+type ActivityRenderContext = { md: Markdown; activity: ActivityView; index: number; rated: boolean; disabled: string };
+type WhatBreaksRenderInput = {
+  md: Markdown;
+  activity: WhatBreaksActivity;
+  index: number;
+  rated: boolean;
+  disabled: string;
+};
+type RenderStepInput = {
+  md: Markdown;
+  step: CurrentStep;
+  index: number;
+  total: number;
+  question: string | undefined;
+  intro: string;
+  sections: GuideSection[];
+};
+type TourStepInput = { md: Markdown; state: GuideState; tour: TourState; intro: string };
+type RenderStateContext = { md: Markdown; state: GuideState; history: HistoryView };
+type CollapsibleInput = { kind: string; label: string; html: string; isOpen: boolean };
+type RecallBodyParts = {
+  resultCard: string;
+  activities: string;
+  items: string;
+  coachButton: string;
+  feedback: string;
+  onResultPage: boolean;
+};
+type RenderStateArgs = [state: GuideState, history: HistoryView, view: ProfileView];
+
+function openAttr(open: boolean): string {
+  if (open) {
+    return ' open';
+  }
+  return '';
+}
+
+function openValue(open: boolean): string {
+  if (open) {
+    return 'open';
+  }
+  return '';
+}
+
+function hiddenAttr(hidden: boolean): string {
+  if (hidden) {
+    return ' hidden';
+  }
+  return '';
+}
+
+function disabledValue(disabled: boolean): string {
+  if (disabled) {
+    return 'disabled';
+  }
+  return '';
+}
+
+function disabledSuffix(disabled: boolean): string {
+  if (disabled) {
+    return ' disabled';
+  }
+  return '';
+}
+
+function selectedClass(selected: boolean): string {
+  if (selected) {
+    return 'selected';
+  }
+  return '';
+}
+
+function currentClass(current: boolean): string {
+  if (current) {
+    return 'current';
+  }
+  return '';
+}
+
+function toggleOnClass(active: boolean): string {
+  if (active) {
+    return 'on';
+  }
+  return '';
+}
+
+function escapeOptional(text: string | undefined): string {
+  if (!text) {
+    return '';
+  }
+  return escapeHtml(text);
+}
+
+function lengthOf(value: SizedValue | undefined): number {
+  if (value === undefined) {
+    return 0;
+  }
+  return value.length;
+}
+
+function lineCount(code: string): number {
+  const lines = code.split('\n');
+  return lines.length;
+}
+
+function attemptCount(attempts: number | undefined): number {
+  if (attempts === undefined) {
+    return 0;
+  }
+  return attempts;
+}
+
+export type ProfileView = {
+  profile: Profile | undefined;
+  isOnboarding: boolean;
+  isEditing: boolean;
+  offerTelemetry?: boolean;
+};
+
+function mermaidBlock(match: RegExpMatchArray): Promise<string> {
+  const source = escapeHtml(match[2]);
+  return Promise.resolve(`<div class="mermaid-block"><pre class="mermaid-source">${source}</pre></div>`);
+}
+
+function matchStart(match: RegExpMatchArray): number {
+  return match.index ?? 0;
+}
 
 async function renderRich(md: Markdown, text: string): Promise<string> {
   const parts: Promise<string>[] = [];
@@ -38,63 +179,119 @@ async function renderRich(md: Markdown, text: string): Promise<string> {
   for (const match of text.matchAll(MERMAID_FENCE)) {
     const before = text.slice(last, match.index);
     if (before.trim() !== '') {
-      parts.push(md(before));
+      const rendered = md(before);
+      parts.push(rendered);
     }
-    parts.push(
-      Promise.resolve(
-        `<div class="mermaid-block"><pre class="mermaid-source">${escapeHtml(match[2])}</pre></div>`,
-      ),
-    );
-    last = (match.index ?? 0) + match[0].length;
+    const block = mermaidBlock(match);
+    parts.push(block);
+    const start = matchStart(match);
+    last = start + match[0].length;
   }
   const rest = text.slice(last);
   if (rest.trim() !== '' || parts.length === 0) {
-    parts.push(md(rest));
+    const rendered = md(rest);
+    parts.push(rendered);
   }
-  return (await Promise.all(parts)).join('');
+  const resolved = await Promise.all(parts);
+  return resolved.join('');
 }
 
 function fence(code: string, language: string): string {
-  const longestRun = Math.max(2, ...(code.match(/`+/g) ?? []).map((run) => run.length));
+  const runs = code.match(/`+/g) ?? [];
+  const lengths = runs.map((run) => run.length);
+  const longestRun = Math.max(2, ...lengths);
   const ticks = '`'.repeat(longestRun + 1);
-  return `${ticks}${FENCE_LANGUAGES[language] ?? language}\n${code}\n${ticks}`;
+  const mappedLanguage = FENCE_LANGUAGES[language] ?? language;
+  return `${ticks}${mappedLanguage}\n${code}\n${ticks}`;
 }
 
 const DIFF_SIGN: Record<DiffLine['kind'], string> = { add: '+', del: '-', context: ' ', gap: '⋯' };
 
+function renderDiffLine(line: DiffLine): string {
+  const sign = DIFF_SIGN[line.kind] ?? ' ';
+  return `<span class="diff-line ${line.kind}"><span class="sign">${sign}</span><span class="text">${escapeHtml(line.text)}</span></span>`;
+}
+
 function renderDiff(diff: DiffLine[]): string {
-  const lines = diff
-    .map(
-      (line) =>
-        `<span class="diff-line ${line.kind}"><span class="sign">${DIFF_SIGN[line.kind] ?? ' '}</span><span class="text">${escapeHtml(line.text)}</span></span>`,
-    )
-    .join('');
+  const lines = diff.map(renderDiffLine).join('');
   return `<pre class="diff"><code>${lines}</code></pre>`;
 }
 
 function callout(kind: string, label: string, html: string): string {
-  return html
-    ? `<div class="callout ${kind}"><span class="label">${label}</span><div class="md">${html}</div></div>`
-    : '';
+  if (!html) {
+    return '';
+  }
+  return `<div class="callout ${kind}"><span class="label">${label}</span><div class="md">${html}</div></div>`;
+}
+
+function complexityChip(label: string, value: unknown): string {
+  if (typeof value !== 'string') {
+    return '';
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return '';
+  }
+  const escaped = escapeHtml(trimmed);
+  return `<span class="big-o"><span class="k">${label}</span><code>${escaped}</code></span>`;
+}
+
+async function complexityNote(md: Markdown, complexity: Complexity | undefined): Promise<string> {
+  const note = complexity?.note;
+  if (typeof note !== 'string') {
+    return '';
+  }
+  if (note.trim() === '') {
+    return '';
+  }
+  return renderRich(md, note);
+}
+
+function complexityNoteHtml(note: string): string {
+  if (!note) {
+    return '';
+  }
+  return `<div class="md">${note}</div>`;
 }
 
 async function renderComplexity(md: Markdown, complexity: Complexity | undefined): Promise<string> {
-  const chip = (label: string, value: unknown) =>
-    typeof value === 'string' && value.trim()
-      ? `<span class="big-o"><span class="k">${label}</span><code>${escapeHtml(value.trim())}</code></span>`
-      : '';
-  const chips = chip('Time', complexity?.time) + chip('Space', complexity?.space);
+  const timeChip = complexityChip('Time', complexity?.time);
+  const spaceChip = complexityChip('Space', complexity?.space);
+  const chips = timeChip + spaceChip;
   if (!chips) {
     return '';
   }
-  const note = typeof complexity?.note === 'string' && complexity.note.trim() ? await renderRich(md, complexity.note) : '';
-  return `<div class="callout complexity"><span class="label">Complexity</span><div class="big-os">${chips}</div>${
-    note ? `<div class="md">${note}</div>` : ''
-  }</div>`;
+  const note = await complexityNote(md, complexity);
+  const noteHtml = complexityNoteHtml(note);
+  return `<div class="callout complexity"><span class="label">Complexity</span><div class="big-os">${chips}</div>${noteHtml}</div>`;
 }
 
 function kindClass(section: GuideSection): string {
   return `kind-${section.kind}`;
+}
+
+function sectionCountHtml(section: GuideSection, position: number): string {
+  if (section.count <= 1) {
+    return '';
+  }
+  return `<span class="count">${position} of ${section.count}</span>`;
+}
+
+function sectionSummaryBlock(summary: string): string {
+  if (!summary) {
+    return '';
+  }
+  return `<div class="section-summary md">${summary}</div>`;
+}
+
+function sectionSummaryHtml(md: Markdown, section: GuideSection, isFirst: boolean): Promise<string> {
+  if (!isFirst) {
+    return Promise.resolve('');
+  }
+  if (!section.summary) {
+    return Promise.resolve('');
+  }
+  return renderRich(md, section.summary);
 }
 
 async function renderSectionTag(md: Markdown, sections: GuideSection[], index: number): Promise<string> {
@@ -104,30 +301,44 @@ async function renderSectionTag(md: Markdown, sections: GuideSection[], index: n
   }
   const position = index - section.start + 1;
   const isFirst = position === 1;
-  const summary = isFirst && section.summary ? await renderRich(md, section.summary) : '';
+  const summary = await sectionSummaryHtml(md, section, isFirst);
+  const countHtml = sectionCountHtml(section, position);
+  const summaryHtml = sectionSummaryBlock(summary);
   return `
     <div class="section-head ${kindClass(section)}">
       <div class="section-tag">
         <span class="dot"></span><span class="t">${escapeHtml(section.title)}</span>
-        ${section.count > 1 ? `<span class="count">${position} of ${section.count}</span>` : ''}
+        ${countHtml}
       </div>
-      ${summary ? `<div class="section-summary md">${summary}</div>` : ''}
+      ${summaryHtml}
     </div>`;
+}
+
+function renderSectionMapItem(section: GuideSection): string {
+  const kind = kindClass(section);
+  const title = escapeHtml(section.title);
+  return `
+        <li><button class="section-chip ${kind}" data-goto="${section.start}">
+          <span class="dot"></span><span class="t">${title}</span><span class="count">${section.count}</span>
+        </button></li>`;
 }
 
 function renderSectionMap(sections: GuideSection[]): string {
   if (sections.length < 2) {
     return '';
   }
-  const items = sections
-    .map(
-      (section) => `
-        <li><button class="section-chip ${kindClass(section)}" data-goto="${section.start}">
-          <span class="dot"></span><span class="t">${escapeHtml(section.title)}</span><span class="count">${section.count}</span>
-        </button></li>`,
-    )
-    .join('');
+  const items = sections.map(renderSectionMapItem).join('');
   return `<div class="section-map"><span class="label">In this tour</span><ol>${items}</ol></div>`;
+}
+
+function progressSegment(section: GuideSection, index: number): string {
+  const rawDone = index - section.start + 1;
+  const boundedDone = Math.min(section.count, rawDone);
+  const done = Math.max(0, boundedDone);
+  const percent = Math.round((done / section.count) * 100);
+  const kind = kindClass(section);
+  const title = escapeHtml(section.title);
+  return `<span class="segment ${kind}" style="flex: ${section.count}" title="${title}"><span style="width: ${percent}%"></span></span>`;
 }
 
 function renderProgress(sections: GuideSection[], index: number, total: number): string {
@@ -135,173 +346,351 @@ function renderProgress(sections: GuideSection[], index: number, total: number):
     const percent = Math.round(((index + 1) / total) * 100);
     return `<div class="progress"><span style="width: ${percent}%"></span></div>`;
   }
-  const segments = sections
-    .map((section) => {
-      const done = Math.max(0, Math.min(section.count, index - section.start + 1));
-      const percent = Math.round((done / section.count) * 100);
-      return `<span class="segment ${kindClass(section)}" style="flex: ${section.count}" title="${escapeHtml(section.title)}"><span style="width: ${percent}%"></span></span>`;
-    })
-    .join('');
+  const segments = sections.map((section) => progressSegment(section, index)).join('');
   return `<div class="progress segmented">${segments}</div>`;
 }
 
-function renderOutline(tour: NonNullable<GuideState['tour']>): string {
-  const item = (step: { title: string; where: string }, i: number) => `
-    <li class="${i === tour.index ? 'current' : ''}">
-      <button class="step-link" data-goto="${i}">
-        <span class="n">${i + 1}</span>
-        <span class="t">${escapeHtml(step.title)}</span>
-        <span class="w">${escapeHtml(step.where)}</span>
+function renderOutlineItem(step: OutlineStep, index: number, currentIndex: number): string {
+  const className = currentClass(index === currentIndex);
+  const title = escapeHtml(step.title);
+  const where = escapeHtml(step.where);
+  return `
+    <li class="${className}">
+      <button class="step-link" data-goto="${index}">
+        <span class="n">${index + 1}</span>
+        <span class="t">${title}</span>
+        <span class="w">${where}</span>
       </button>
     </li>`;
-  if (tour.sections.length === 0) {
-    return `<section class="steps"><h4>All steps</h4><ol>${tour.steps.map(item).join('')}</ol></section>`;
+}
+
+function isOutlineSectionCurrent(tour: TourState, section: GuideSection): boolean {
+  if (tour.index < section.start) {
+    return false;
   }
-  const groups = tour.sections
-    .map((section) => {
-      const isCurrent = tour.index >= section.start && tour.index < section.start + section.count;
-      const items = tour.steps
-        .slice(section.start, section.start + section.count)
-        .map((step, offset) => item(step, section.start + offset))
-        .join('');
-      return `
-        <div class="outline-section ${kindClass(section)} ${isCurrent ? 'current' : ''}">
-          <button class="outline-heading" data-goto="${section.start}">
-            <span class="dot"></span><span class="t">${escapeHtml(section.title)}</span><span class="count">${plural(section.count, 'step')}</span>
+  return tour.index < section.start + section.count;
+}
+
+function renderOutlineSection(tour: TourState, section: GuideSection): string {
+  const start = section.start;
+  const count = section.count;
+  const isCurrent = isOutlineSectionCurrent(tour, section);
+  const sectionKind = kindClass(section);
+  const className = currentClass(isCurrent);
+  const steps = tour.steps.slice(start, start + count);
+  const items = steps.map((step, offset) => renderOutlineItem(step, start + offset, tour.index)).join('');
+  const title = escapeHtml(section.title);
+  const countLabel = plural(count, 'step');
+  return `
+        <div class="outline-section ${sectionKind} ${className}">
+          <button class="outline-heading" data-goto="${start}">
+            <span class="dot"></span><span class="t">${title}</span><span class="count">${countLabel}</span>
           </button>
           <ol>${items}</ol>
         </div>`;
-    })
-    .join('');
+}
+
+function renderOutline(tour: TourState): string {
+  if (tour.sections.length === 0) {
+    const items = tour.steps.map((step, i) => renderOutlineItem(step, i, tour.index)).join('');
+    return `<section class="steps"><h4>All steps</h4><ol>${items}</ol></section>`;
+  }
+  const groups = tour.sections.map((section) => renderOutlineSection(tour, section)).join('');
   return `<section class="steps"><h4>Outline</h4>${groups}</section>`;
 }
 
-async function renderStep(
-  md: Markdown,
-  step: CurrentStep,
-  index: number,
-  total: number,
-  question: string | undefined,
-  intro: string,
-  sections: GuideSection[],
-): Promise<string> {
-  const isLast = index === total - 1;
+function lastQuestion(isLast: boolean, question: string | undefined): string | undefined {
+  if (isLast) {
+    return question;
+  }
+  return undefined;
+}
+
+function optionalRich(md: Markdown, text: string | undefined): Promise<string> {
+  if (!text) {
+    return Promise.resolve('');
+  }
+  return renderRich(md, text);
+}
+
+function renderQuickCheckOptional(md: Markdown, item: RecallView | undefined): Promise<string> {
+  if (!item) {
+    return Promise.resolve('');
+  }
+  return renderQuickCheck(md, item);
+}
+
+function stepNextLabel(index: number, total: number, sections: GuideSection[]): string {
+  if (index === total - 1) {
+    return 'Finish ✓';
+  }
   const section = sectionAt(sections, index);
   const following = sectionAt(sections, index + 1);
-  const nextLabel = isLast
-    ? 'Finish ✓'
-    : following && following !== section
-      ? `Next: ${escapeHtml(following.title)} →`
-      : 'Next →';
-  const optional = (text: string | undefined) => (text ? renderRich(md, text) : Promise.resolve(''));
-  const diff = Array.isArray(step.diff) && step.diff.length > 0 ? step.diff : undefined;
-  const contentWeight =
-    (step.what?.length ?? 0) +
-    (step.explain?.length ?? 0) +
-    (step.note?.length ?? 0) +
-    (step.diff?.length ?? 0) * 40 +
-    step.code.split('\n').length * 40;
-  const isLongStep =
-    (step.explain?.length ?? 0) > 500 ||
-    contentWeight > 1200 ||
-    step.code.split('\n').length > 20 ||
-    (step.diff?.length ?? 0) > 20;
-  const remember = step.remember?.length
-    ? Promise.all(step.remember.slice(0, 4).map((item) => renderRich(md, item))).then(
-        (items) =>
-          `<div class="remember"><span class="label">What to remember</span><ul>${items.map((item) => `<li>${item}</li>`).join('')}</ul></div>`,
-      )
-    : Promise.resolve('');
-  const [sectionTag, complexity, what, explain, note, why, take, learn, watch, rememberHtml, food, code, quick] =
-    await Promise.all([
-      renderSectionTag(md, sections, index),
-      renderComplexity(md, step.complexity),
-      renderRich(md, step.what),
-      optional(step.explain),
-      optional(step.note),
-      optional(step.why),
-      optional(step.take),
-      optional(step.learn),
-      optional(step.watch),
-      remember,
-      optional(isLast ? question : undefined),
-      md(fence(step.code, step.language)),
-      step.quickCheck ? renderQuickCheck(md, step.quickCheck) : Promise.resolve(''),
-    ]);
-  const isOpen = step.code.split('\n').length <= OPEN_CODE_MAX_LINES;
-  const explainSection = explain
-    ? `<details class="callout explain"${isLongStep ? '' : ' open'}>
+  if (following && following !== section) {
+    return `Next: ${escapeHtml(following.title)} →`;
+  }
+  return 'Next →';
+}
+
+function stepDiff(step: CurrentStep): DiffLine[] | undefined {
+  const diff = step.diff;
+  if (!Array.isArray(diff)) {
+    return undefined;
+  }
+  if (diff.length === 0) {
+    return undefined;
+  }
+  return diff;
+}
+
+function stepContentWeight(step: CurrentStep): number {
+  const what = lengthOf(step.what);
+  const explain = lengthOf(step.explain);
+  const note = lengthOf(step.note);
+  const diff = lengthOf(step.diff);
+  const code = lineCount(step.code);
+  return what + explain + note + diff * 40 + code * 40;
+}
+
+function stepIsLong(step: CurrentStep): boolean {
+  if (lengthOf(step.explain) > 500) {
+    return true;
+  }
+  if (stepContentWeight(step) > 1200) {
+    return true;
+  }
+  if (lineCount(step.code) > 20) {
+    return true;
+  }
+  return lengthOf(step.diff) > 20;
+}
+
+function renderRememberBlock(items: string[]): string {
+  const listItems = items.map((item) => `<li>${item}</li>`).join('');
+  return `<div class="remember"><span class="label">What to remember</span><ul>${listItems}</ul></div>`;
+}
+
+function rememberHtml(md: Markdown, step: CurrentStep): Promise<string> {
+  const items = step.remember;
+  if (!items || items.length === 0) {
+    return Promise.resolve('');
+  }
+  const remembered = items.slice(0, 4);
+  const rendered = remembered.map((item) => renderRich(md, item));
+  return Promise.all(rendered).then(renderRememberBlock);
+}
+
+function renderExplainSection(explain: string, isLongStep: boolean): string {
+  if (!explain) {
+    return '';
+  }
+  const open = openAttr(!isLongStep);
+  return `<details class="callout explain"${open}>
         <summary class="label">Under the hood</summary>
         <div class="md">${explain}</div>
-      </details>`
-    : '';
-  const diffSection = diff
-    ? `<details class="code diff-view"${!isLongStep && diff.length <= OPEN_CODE_MAX_LINES ? ' open' : ''}>
+      </details>`;
+}
+
+function diffIsOpen(isLongStep: boolean, diff: DiffLine[]): boolean {
+  if (isLongStep) {
+    return false;
+  }
+  return diff.length <= OPEN_CODE_MAX_LINES;
+}
+
+function renderDiffSection(diff: DiffLine[] | undefined, isLongStep: boolean): string {
+  if (!diff) {
+    return '';
+  }
+  const isOpen = diffIsOpen(isLongStep, diff);
+  const open = openAttr(isOpen);
+  const rendered = renderDiff(diff);
+  return `<details class="code diff-view"${open}>
         <summary>Changes</summary>
-        ${renderDiff(diff)}
-      </details>`
-    : '';
+        ${rendered}
+      </details>`;
+}
+
+function codeSectionIsOpen(shortCode: boolean, diff: DiffLine[] | undefined, isLongStep: boolean): boolean {
+  if (isLongStep) {
+    return false;
+  }
+  if (diff) {
+    return false;
+  }
+  return shortCode;
+}
+
+function renderStepCode(md: Markdown, step: CurrentStep): Promise<string> {
+  const fenced = fence(step.code, step.language);
+  return md(fenced);
+}
+
+async function renderStep(input: RenderStepInput): Promise<string> {
+  const { md, step, index, total, question, intro, sections } = input;
+  const isLast = index === total - 1;
+  const nextLabel = stepNextLabel(index, total, sections);
+  const diff = stepDiff(step);
+  const isLongStep = stepIsLong(step);
+  const rememberPromise = rememberHtml(md, step);
+  const foodText = lastQuestion(isLast, question);
+  const promises: Promise<string>[] = [
+    renderSectionTag(md, sections, index),
+    renderComplexity(md, step.complexity),
+    renderRich(md, step.what),
+    optionalRich(md, step.explain),
+    optionalRich(md, step.note),
+    optionalRich(md, step.why),
+    optionalRich(md, step.take),
+    optionalRich(md, step.learn),
+    optionalRich(md, step.watch),
+    rememberPromise,
+    optionalRich(md, foodText),
+    renderStepCode(md, step),
+    renderQuickCheckOptional(md, step.quickCheck),
+  ];
+  const [sectionTag, complexity, what, explain, note, why, take, learn, watch, rememberValue, food, code, quick] =
+    await Promise.all(promises);
+  const isShortCode = lineCount(step.code) <= OPEN_CODE_MAX_LINES;
+  const explainSection = renderExplainSection(explain, isLongStep);
+  const diffSection = renderDiffSection(diff, isLongStep);
+  const codeIsOpen = codeSectionIsOpen(isShortCode, diff, isLongStep);
+  const codeOpen = openAttr(codeIsOpen);
+  const backDisabled = disabledValue(index === 0);
+  const title = escapeHtml(step.title);
+  const where = escapeHtml(step.where);
+  const noteHtml = callout('note', 'Note', note);
+  const whyHtml = callout('why', 'Why it is here', why);
+  const takeHtml = callout('take', 'My take', take);
+  const learnHtml = callout('learn', 'Something worth learning', learn);
+  const watchHtml = callout('watch', 'Watch out for this', watch);
+  const foodHtml = callout('food', 'Food for thought', food);
   return `
     <section class="card step">
       ${intro}
       ${sectionTag}
-      <h3>${escapeHtml(step.title)}</h3>
-      <a href="#" class="where" data-action="reveal">${escapeHtml(step.where)}</a>
+      <h3>${title}</h3>
+      <a href="#" class="where" data-action="reveal">${where}</a>
       <div class="md">${what}</div>
       ${explainSection}
       ${complexity}
-      ${callout('note', 'Note', note)}
-      ${callout('why', 'Why it is here', why)}
-      ${callout('take', 'My take', take)}
-      ${callout('learn', 'Something worth learning', learn)}
-      ${callout('watch', 'Watch out for this', watch)}
-      ${rememberHtml}
+      ${noteHtml}
+      ${whyHtml}
+      ${takeHtml}
+      ${learnHtml}
+      ${watchHtml}
+      ${rememberValue}
       ${quick}
       ${diffSection}
-      <details class="code"${isOpen && !diff && !isLongStep ? ' open' : ''}>
+      <details class="code"${codeOpen}>
         <summary>Code</summary>
         <div class="md">${code}</div>
       </details>
       <div class="nav">
-        <button class="secondary" data-command="${COMMANDS.prev}" ${index === 0 ? 'disabled' : ''}>← Back</button>
+        <button class="secondary" data-command="${COMMANDS.prev}" ${backDisabled}>← Back</button>
         <button class="primary" data-command="${COMMANDS.next}">${nextLabel}</button>
         <button class="ghost" data-command="${COMMANDS.end}">End tour</button>
       </div>
-      ${callout('food', 'Food for thought', food)}
+      ${foodHtml}
     </section>`;
 }
 
+function quickCheckLabel(item: RecallView): string {
+  if (item.checked) {
+    return 'Quick check · answered';
+  }
+  return 'Quick check · try it now or in the quiz';
+}
+
+function quickCheckOpen(item: RecallView): boolean {
+  if (item.checked === true) {
+    return true;
+  }
+  return item.feedback !== undefined;
+}
+
+function quickCheckItem(item: RecallView): RecallView {
+  return { ...item, code: undefined, step: undefined, where: undefined };
+}
+
 async function renderQuickCheck(md: Markdown, item: RecallView): Promise<string> {
-  const isOpen = item.checked === true || item.feedback !== undefined;
-  const label = item.checked ? 'Quick check · answered' : 'Quick check · try it now or in the quiz';
-  return `<details class="quick-check" data-key="quick-${escapeHtml(item.id)}"${isOpen ? ' open' : ''}>
+  const isOpen = quickCheckOpen(item);
+  const open = openAttr(isOpen);
+  const label = quickCheckLabel(item);
+  const cleaned = quickCheckItem(item);
+  const rendered = await renderRecallItem(md, cleaned, 'quick');
+  const id = escapeHtml(item.id);
+  return `<details class="quick-check" data-key="quick-${id}"${open}>
       <summary class="label">${label}</summary>
-      ${await renderRecallItem(md, { ...item, code: undefined, step: undefined, where: undefined }, 'quick')}
+      ${rendered}
     </details>`;
 }
 
-async function renderExchange(md: Markdown, exchange: Exchange): Promise<string> {
-  const answer = exchange.answer
-    ? `<div class="md">${await renderRich(md, exchange.answer)}</div>`
-    : exchange.isStale
-      ? '<p class="muted">Still waiting. Claude picks questions up once its session is idle; check the Claude Code terminal.</p>'
-      : `<div class="answer-skeleton" role="status" aria-live="polite" aria-busy="true" aria-label="Braniac is thinking">
+async function exchangeAnswer(md: Markdown, exchange: Exchange): Promise<string> {
+  if (exchange.answer) {
+    const rendered = await renderRich(md, exchange.answer);
+    return `<div class="md">${rendered}</div>`;
+  }
+  if (exchange.isStale) {
+    return '<p class="muted">Still waiting. Claude picks questions up once its session is idle; check the Claude Code terminal.</p>';
+  }
+  return `<div class="answer-skeleton" role="status" aria-live="polite" aria-busy="true" aria-label="Braniac is thinking">
           <div class="skeleton-line"></div>
           <div class="skeleton-line medium"></div>
           <div class="skeleton-line short"></div>
         </div>`;
-  const where =
-    exchange.file && exchange.line !== undefined
-      ? `<a href="#" class="where" data-action="revealExchange" data-id="${escapeHtml(exchange.id)}">${escapeHtml(
-          exchange.file.split(/[\\/]/).pop() ?? exchange.file,
-        )} · ${exchange.endLine && exchange.endLine > exchange.line ? `lines ${exchange.line}–${exchange.endLine}` : `line ${exchange.line}`}</a>`
-      : '';
+}
+
+function exchangeLineLabel(line: number, endLine: number | undefined): string {
+  if (endLine && endLine > line) {
+    return `lines ${line}–${endLine}`;
+  }
+  return `line ${line}`;
+}
+
+function exchangeLink(exchange: Exchange): string {
+  const file = exchange.file;
+  const line = exchange.line;
+  if (!file) {
+    return '';
+  }
+  if (line === undefined) {
+    return '';
+  }
+  const segments = file.split(/[\\/]/);
+  const lastSegment = segments.pop();
+  const name = lastSegment ?? file;
+  const escapedName = escapeHtml(name);
+  const label = exchangeLineLabel(line, exchange.endLine);
+  const id = escapeHtml(exchange.id);
+  return `<a href="#" class="where" data-action="revealExchange" data-id="${id}">${escapedName} · ${label}</a>`;
+}
+
+function exchangeQuestionHtml(exchange: Exchange): string {
+  if (!exchange.question) {
+    return '';
+  }
+  const question = escapeHtml(exchange.question);
+  return `<div class="question">${question}</div>`;
+}
+
+async function renderExchange(md: Markdown, exchange: Exchange): Promise<string> {
+  const answer = await exchangeAnswer(md, exchange);
+  const where = exchangeLink(exchange);
+  const question = exchangeQuestionHtml(exchange);
   return `
     <article class="exchange">
-      ${exchange.question ? `<div class="question">${escapeHtml(exchange.question)}</div>` : ''}
+      ${question}
       <div class="answer">${answer}</div>
       ${where}
     </article>`;
+}
+
+function formatWhenOptions(isThisYear: boolean): Intl.DateTimeFormatOptions {
+  if (isThisYear) {
+    return { day: 'numeric', month: 'short' };
+  }
+  return { day: 'numeric', month: 'short', year: 'numeric' };
 }
 
 export function formatWhen(at: number, now = Date.now()): string {
@@ -317,15 +706,16 @@ export function formatWhen(at: number, now = Date.now()): string {
     return `Yesterday ${time}`;
   }
   const isThisYear = date.getFullYear() === new Date(now).getFullYear();
-  return `${date.toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    ...(isThisYear ? {} : { year: 'numeric' }),
-  })} ${time}`;
+  const options = formatWhenOptions(isThisYear);
+  const dateText = date.toLocaleDateString(undefined, options);
+  return `${dateText} ${time}`;
 }
 
 export function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? '' : 's'}`;
+  if (count === 1) {
+    return `${count} ${word}`;
+  }
+  return `${count} ${word}s`;
 }
 
 export type HistoryScope = 'project' | 'all';
@@ -344,10 +734,19 @@ export type HistoryView = {
 
 export function historyView(sessions: HistorySession[], scope: HistoryScope, page = 0): HistoryView {
   const inProject = sessions.filter((session) => session.isInProject);
-  const scoped = scope === 'all' ? sessions : inProject;
+  let scoped: HistorySession[];
+  if (scope === 'all') {
+    scoped = sessions;
+  } else {
+    scoped = inProject;
+  }
   const pageSize = HISTORY_PAGE_SIZE;
-  const pageCount = Math.max(1, Math.ceil(scoped.length / pageSize));
-  const current = Math.min(Math.max(0, Math.trunc(page) || 0), pageCount - 1);
+  const pageTotal = Math.ceil(scoped.length / pageSize);
+  const pageCount = Math.max(1, pageTotal);
+  const truncated = Math.trunc(page);
+  const normalized = truncated || 0;
+  const boundedLow = Math.max(0, normalized);
+  const current = Math.min(boundedLow, pageCount - 1);
   const start = current * pageSize;
   return {
     scope,
@@ -360,10 +759,16 @@ export function historyView(sessions: HistorySession[], scope: HistoryScope, pag
   };
 }
 
+function renderScopeOption(view: HistoryView, scope: HistoryScope, label: string): string {
+  const active = view.scope === scope;
+  const className = toggleOnClass(active);
+  return `<button class="${className}" data-action="historyScope" data-id="${scope}" aria-pressed="${active}">${label}</button>`;
+}
+
 function renderScopeToggle(view: HistoryView): string {
-  const option = (scope: HistoryScope, label: string) =>
-    `<button class="${view.scope === scope ? 'on' : ''}" data-action="historyScope" data-id="${scope}" aria-pressed="${view.scope === scope}">${label}</button>`;
-  return `<div class="scope-toggle" role="group" aria-label="Which sessions to list">${option('project', 'This project')}${option('all', 'All projects')}</div>`;
+  const project = renderScopeOption(view, 'project', 'This project');
+  const all = renderScopeOption(view, 'all', 'All projects');
+  return `<div class="scope-toggle" role="group" aria-label="Which sessions to list">${project}${all}</div>`;
 }
 
 function renderHistoryPager(view: HistoryView): string {
@@ -372,10 +777,12 @@ function renderHistoryPager(view: HistoryView): string {
   }
   const from = view.page * view.pageSize + 1;
   const to = view.page * view.pageSize + view.sessions.length;
+  const prevDisabled = disabledValue(view.page === 0);
+  const nextDisabled = disabledValue(view.page >= view.pageCount - 1);
   return `<div class="history-pager" role="group" aria-label="Past session pages">
-    <button class="secondary" data-action="historyPage" data-id="${view.page - 1}" ${view.page === 0 ? 'disabled' : ''}>← Previous</button>
+    <button class="secondary" data-action="historyPage" data-id="${view.page - 1}" ${prevDisabled}>← Previous</button>
     <span class="pager-label">${from}–${to} of ${view.total}</span>
-    <button class="secondary" data-action="historyPage" data-id="${view.page + 1}" ${view.page >= view.pageCount - 1 ? 'disabled' : ''}>Next →</button>
+    <button class="secondary" data-action="historyPage" data-id="${view.page + 1}" ${nextDisabled}>Next →</button>
   </div>`;
 }
 
@@ -399,8 +806,12 @@ export function questionsView(exchanges: Exchange[], page = 0, sessionId?: strin
     )
     .reverse();
   const pageSize = QUESTIONS_PAGE_SIZE;
-  const pageCount = Math.max(1, Math.ceil(questions.length / pageSize));
-  const current = Math.min(Math.max(0, Math.trunc(page) || 0), pageCount - 1);
+  const pageTotal = Math.ceil(questions.length / pageSize);
+  const pageCount = Math.max(1, pageTotal);
+  const truncated = Math.trunc(page);
+  const normalized = truncated || 0;
+  const boundedLow = Math.max(0, normalized);
+  const current = Math.min(boundedLow, pageCount - 1);
   const start = current * pageSize;
   return {
     exchanges: questions.slice(start, start + pageSize),
@@ -417,78 +828,194 @@ function renderQuestionsPager(view: QuestionsView): string {
   }
   const from = view.page * view.pageSize + 1;
   const to = view.page * view.pageSize + view.exchanges.length;
+  const prevDisabled = disabledValue(view.page === 0);
+  const nextDisabled = disabledValue(view.page >= view.pageCount - 1);
   return `<div class="qa-pager" role="group" aria-label="Question pages">
-    <button class="secondary" data-action="questionsPage" data-id="${view.page - 1}" ${view.page === 0 ? 'disabled' : ''}>← Previous</button>
+    <button class="secondary" data-action="questionsPage" data-id="${view.page - 1}" ${prevDisabled}>← Previous</button>
     <span class="pager-label">${from}–${to} of ${view.total}</span>
-    <button class="secondary" data-action="questionsPage" data-id="${view.page + 1}" ${view.page >= view.pageCount - 1 ? 'disabled' : ''}>Next →</button>
+    <button class="secondary" data-action="questionsPage" data-id="${view.page + 1}" ${nextDisabled}>Next →</button>
   </div>`;
 }
 
-function renderHistory(view: HistoryView, state: GuideState): string {
-  const current = state.tour;
-  const sessions = view.sessions
-    .map((session, i) => {
-      const isCurrentSession =
-        current?.sessionId === session.sessionId && session.tours.some((tour) => tour.id === current.id);
-      const tours = session.tours
-        .map((tour) => {
-          const isCurrent = isCurrentSession && current?.id === tour.id;
-          const chips = [
-            `<span class="chip" title="${plural(tour.stepCount, 'step')}">${icon('steps')}${tour.stepCount}</span>`,
-            ...(tour.questionCount > 0
-              ? [`<span class="chip" title="${plural(tour.questionCount, 'question')}">${icon('question')}${tour.questionCount}</span>`]
-              : []),
-          ].join('');
-          return `
-            <li class="${isCurrent ? 'current' : ''}">
-              <button class="history-link" data-replay="${escapeHtml(tour.id)}" data-session="${escapeHtml(session.sessionId)}" title="Replay this tour">
-                <span class="play">${icon('play')}</span>
+function historyChips(tour: HistoryTour): string {
+  const stepCount = tour.stepCount;
+  const stepLabel = plural(stepCount, 'step');
+  const stepsIcon = icon('steps');
+  const stepChip = `<span class="chip" title="${stepLabel}">${stepsIcon}${stepCount}</span>`;
+  const chips = [stepChip];
+  if (tour.questionCount > 0) {
+    const questionCount = tour.questionCount;
+    const questionLabel = plural(questionCount, 'question');
+    const questionIcon = icon('question');
+    const questionChip = `<span class="chip" title="${questionLabel}">${questionIcon}${questionCount}</span>`;
+    chips.push(questionChip);
+  }
+  return chips.join('');
+}
+
+function sessionIsCurrent(session: HistorySession, current: TourState | undefined): boolean {
+  if (!current) {
+    return false;
+  }
+  if (current.sessionId !== session.sessionId) {
+    return false;
+  }
+  const currentId = current.id;
+  return session.tours.some((tour) => tour.id === currentId);
+}
+
+function tourIsCurrent(isCurrentSession: boolean, current: TourState | undefined, tour: HistoryTour): boolean {
+  if (!isCurrentSession) {
+    return false;
+  }
+  if (!current) {
+    return false;
+  }
+  return current.id === tour.id;
+}
+
+function renderHistoryTour(tour: HistoryTour, sessionId: string, isCurrent: boolean): string {
+  const className = currentClass(isCurrent);
+  const chips = historyChips(tour);
+  const title = escapeHtml(tour.title);
+  const whenRaw = formatWhen(tour.createdAt);
+  const when = escapeHtml(whenRaw);
+  const id = escapeHtml(tour.id);
+  const escapedSessionId = escapeHtml(sessionId);
+  const playIcon = icon('play');
+  return `
+            <li class="${className}">
+              <button class="history-link" data-replay="${id}" data-session="${escapedSessionId}" title="Replay this tour">
+                <span class="play">${playIcon}</span>
                 <span class="body">
-                  <span class="t">${escapeHtml(tour.title)}</span>
-                  <span class="meta"><span class="when">${escapeHtml(formatWhen(tour.createdAt))}</span>${chips}</span>
+                  <span class="t">${title}</span>
+                  <span class="meta"><span class="when">${when}</span>${chips}</span>
                 </span>
               </button>
             </li>`;
-        })
-        .join('');
-      const isOpenByDefault = isCurrentSession || (current === undefined && i === 0);
-      const folder = session.folder
-        ? `<span class="folder" title="${escapeHtml(session.cwd ?? session.folder)}">${icon('folder')}<span>${escapeHtml(session.folder)}</span></span>`
-        : '';
-      return `
-        <details class="history-session" data-key="session:${escapeHtml(session.key)}" ${isOpenByDefault ? 'open' : ''}>
+}
+
+function historySessionIsOpen(isCurrentSession: boolean, current: TourState | undefined, index: number): boolean {
+  if (isCurrentSession) {
+    return true;
+  }
+  if (current !== undefined) {
+    return false;
+  }
+  return index === 0;
+}
+
+function historySessionFolder(session: HistorySession): string {
+  const folder = session.folder;
+  if (!folder) {
+    return '';
+  }
+  const cwd = session.cwd ?? folder;
+  const title = escapeHtml(cwd);
+  const iconHtml = icon('folder');
+  const folderHtml = escapeHtml(folder);
+  return `<span class="folder" title="${title}">${iconHtml}<span>${folderHtml}</span></span>`;
+}
+
+function renderHistorySession(session: HistorySession, index: number, current: TourState | undefined): string {
+  const isCurrentSession = sessionIsCurrent(session, current);
+  const tours = session.tours
+    .map((tour) => {
+      const tourCurrent = tourIsCurrent(isCurrentSession, current, tour);
+      return renderHistoryTour(tour, session.sessionId, tourCurrent);
+    })
+    .join('');
+  const isOpenByDefault = historySessionIsOpen(isCurrentSession, current, index);
+  const open = openValue(isOpenByDefault);
+  const folder = historySessionFolder(session);
+  const key = escapeHtml(session.key);
+  const title = escapeHtml(session.title);
+  const whenRaw = formatWhen(session.updatedAt);
+  const when = escapeHtml(whenRaw);
+  const toursLabel = plural(session.tours.length, 'tour');
+  const chevron = icon('chevron');
+  return `
+        <details class="history-session" data-key="session:${key}" ${open}>
           <summary>
-            <span class="chev">${icon('chevron')}</span>
+            <span class="chev">${chevron}</span>
             <span class="body">
-              <span class="t">${escapeHtml(session.title)}</span>
+              <span class="t">${title}</span>
               ${folder}
-              <span class="w">${escapeHtml(formatWhen(session.updatedAt))} · ${plural(session.tours.length, 'tour')}</span>
+              <span class="w">${when} · ${toursLabel}</span>
             </span>
           </summary>
           <ol class="history-tours">${tours}</ol>
         </details>`;
-    })
-    .join('');
-  const elsewhere =
-    view.scope === 'project' && view.otherCount > 0
-      ? ` ${plural(view.otherCount, 'session')} from other projects ${view.otherCount === 1 ? 'is' : 'are'} under <strong>All projects</strong>.`
-      : '';
-  const empty =
-    view.scope === 'all'
-      ? 'No past tours yet. Every tour Claude plays is kept here, so you can replay it later.'
-      : `No past tours for this project yet.${elsewhere || ' Every tour Claude plays here is kept, so you can replay it later.'}`;
-  const body = view.total
-    ? `<div class="history-list">${sessions}</div>${renderHistoryPager(view)}`
-    : `<div class="history-empty"><span class="history-empty-mascot">${mascot()}</span><p>${empty}</p></div>`;
-  const heading = `
-    <span class="heading-icon">${icon('history')}</span>
+}
+
+function historyVerb(count: number): string {
+  if (count === 1) {
+    return 'is';
+  }
+  return 'are';
+}
+
+function historyElsewhere(view: HistoryView): string {
+  if (view.scope !== 'project') {
+    return '';
+  }
+  if (view.otherCount <= 0) {
+    return '';
+  }
+  const countLabel = plural(view.otherCount, 'session');
+  const verb = historyVerb(view.otherCount);
+  return ` ${countLabel} from other projects ${verb} under <strong>All projects</strong>.`;
+}
+
+function historyEmpty(view: HistoryView, elsewhere: string): string {
+  if (view.scope === 'all') {
+    return 'No past tours yet. Every tour Claude plays is kept here, so you can replay it later.';
+  }
+  const fallback = elsewhere || ' Every tour Claude plays here is kept, so you can replay it later.';
+  return `No past tours for this project yet.${fallback}`;
+}
+
+function historyCountPill(count: number): string {
+  if (!count) {
+    return '';
+  }
+  return `<span class="count-pill">${count}</span>`;
+}
+
+function historyHeading(view: HistoryView): string {
+  const historyIcon = icon('history');
+  const countPill = historyCountPill(view.total);
+  const refreshIcon = icon('refresh');
+  return `
+    <span class="heading-icon">${historyIcon}</span>
     <span class="heading-text">Past sessions</span>
-    ${view.total ? `<span class="count-pill">${view.total}</span>` : ''}
-    <button class="icon-button" data-action="refreshHistory" title="Refresh">${icon('refresh')}</button>`;
-  const content = `${renderScopeToggle(view)}${body}`;
-  return current
-    ? `<details class="history" data-key="history"><summary class="panel-heading">${icon('chevron')}${heading}</summary>${content}</details>`
-    : `<section class="history"><h4 class="panel-heading">${heading}</h4>${content}</section>`;
+    ${countPill}
+    <button class="icon-button" data-action="refreshHistory" title="Refresh">${refreshIcon}</button>`;
+}
+
+function historyBody(view: HistoryView, sessions: string, empty: string): string {
+  if (view.total) {
+    const pager = renderHistoryPager(view);
+    return `<div class="history-list">${sessions}</div>${pager}`;
+  }
+  const emptyMascot = mascot();
+  return `<div class="history-empty"><span class="history-empty-mascot">${emptyMascot}</span><p>${empty}</p></div>`;
+}
+
+function renderHistory(view: HistoryView, state: GuideState): string {
+  const current = state.tour;
+  const sessions = view.sessions.map((session, index) => renderHistorySession(session, index, current)).join('');
+  const elsewhere = historyElsewhere(view);
+  const empty = historyEmpty(view, elsewhere);
+  const body = historyBody(view, sessions, empty);
+  const heading = historyHeading(view);
+  const toggle = renderScopeToggle(view);
+  const content = `${toggle}${body}`;
+  if (current) {
+    const chevron = icon('chevron');
+    return `<details class="history" data-key="history"><summary class="panel-heading">${chevron}${heading}</summary>${content}</details>`;
+  }
+  return `<section class="history"><h4 class="panel-heading">${heading}</h4>${content}</section>`;
 }
 
 function renderPluginWarning(): string {
@@ -503,70 +1030,173 @@ function renderPluginWarning(): string {
     </div>`;
 }
 
-function renderOnboarding(profile: Profile | undefined, isEditing: boolean, offerTelemetry = false): string {
-  const goals = profile?.goals.map((goal) => goal.id) ?? [];
-  const quiz = profile?.quiz ?? DEFAULT_QUIZ_SETTINGS;
-  const levels = LEVELS.map(
-    (level) => `
-      <li><button class="level-option ${profile?.level === level.id ? 'selected' : ''}" data-ob-level="${level.id}" aria-pressed="${profile?.level === level.id}">
-        <span class="t">${escapeHtml(level.label)}</span>
-        <span class="w">${escapeHtml(level.detail)}</span>
-      </button></li>`,
-  ).join('');
-  const topics = TOPICS.map((topic) => {
-    const isPicked = goals.includes(topic.id);
-    return `
-      <li><button class="topic ${isPicked ? 'selected' : ''}" data-ob-topic="${topic.id}" data-label="${escapeHtml(topic.label)}" aria-pressed="${isPicked}">
-        <span class="check">${icon('check')}</span>
-        <span class="t">${escapeHtml(topic.label)}</span>
-        <span class="w">${escapeHtml(topic.detail)}</span>
+function onboardingLevel(level: LevelOption, profile: Profile | undefined): string {
+  const selected = profile?.level === level.id;
+  const className = selectedClass(selected);
+  const label = escapeHtml(level.label);
+  const detail = escapeHtml(level.detail);
+  return `
+      <li><button class="level-option ${className}" data-ob-level="${level.id}" aria-pressed="${selected}">
+        <span class="t">${label}</span>
+        <span class="w">${detail}</span>
       </button></li>`;
+}
+
+function onboardingLevels(profile: Profile | undefined): string {
+  return LEVELS.map((level) => onboardingLevel(level, profile)).join('');
+}
+
+function onboardingTopic(topic: TopicOption, picked: boolean): string {
+  const className = selectedClass(picked);
+  const label = escapeHtml(topic.label);
+  const detail = escapeHtml(topic.detail);
+  const checkIcon = icon('check');
+  return `
+      <li><button class="topic ${className}" data-ob-topic="${topic.id}" data-label="${label}" aria-pressed="${picked}">
+        <span class="check">${checkIcon}</span>
+        <span class="t">${label}</span>
+        <span class="w">${detail}</span>
+      </button></li>`;
+}
+
+function onboardingTopics(profile: Profile | undefined): string {
+  const goals = profile?.goals.map((goal) => goal.id) ?? [];
+  return TOPICS.map((topic) => {
+    const picked = goals.includes(topic.id);
+    return onboardingTopic(topic, picked);
   }).join('');
-  const counts = QUIZ_QUESTIONS.map(
-    (count) =>
-      `<button class="${quiz.questions === count ? 'selected' : ''}" data-ob-quiz-count="${count}" aria-pressed="${quiz.questions === count}">${count}</button>`,
-  ).join('');
-  const dots = (isEditing ? [1, 2, 3, 4] : [0, 1, 2, 3, 4])
-    .map((n) => `<span class="ob-dot" data-dot="${n}"></span>`)
-    .join('');
-  const skip = isEditing ? '<button class="ghost" data-ob-cancel>Cancel</button>' : '<button class="ghost" data-ob-skip>Skip for now</button>';
-  const pluginStep = isEditing
-    ? ''
-    : `
+}
+
+function onboardingCount(count: number, currentCount: number): string {
+  const selected = currentCount === count;
+  const className = selectedClass(selected);
+  return `<button class="${className}" data-ob-quiz-count="${count}" aria-pressed="${selected}">${count}</button>`;
+}
+
+function onboardingCounts(quiz: Profile['quiz']): string {
+  return QUIZ_QUESTIONS.map((count) => onboardingCount(count, quiz.questions)).join('');
+}
+
+function onboardingDots(isEditing: boolean): string {
+  let steps: number[];
+  if (isEditing) {
+    steps = [1, 2, 3, 4];
+  } else {
+    steps = [0, 1, 2, 3, 4];
+  }
+  return steps.map((n) => `<span class="ob-dot" data-dot="${n}"></span>`).join('');
+}
+
+function onboardingSkip(isEditing: boolean): string {
+  if (isEditing) {
+    return '<button class="ghost" data-ob-cancel>Cancel</button>';
+  }
+  return '<button class="ghost" data-ob-skip>Skip for now</button>';
+}
+
+function onboardingPluginStep(isEditing: boolean, skip: string): string {
+  if (isEditing) {
+    return '';
+  }
+  const plugIcon = icon('plug');
+  const checkIcon = icon('check');
+  const warning = renderPluginWarning();
+  return `
       <div class="ob-step" data-ob-step="0">
         <h4>Claude Code plugin</h4>
         <p class="muted-plain">Braniac's tours and answers are written by Claude Code, through the Braniac plugin.</p>
         <div class="plugin-state card when-checking">
-          <span class="plugin-icon">${icon('plug')}</span>
+          <span class="plugin-icon">${plugIcon}</span>
           <span class="body"><span class="t">Checking Claude Code…</span></span>
         </div>
         <div class="plugin-state card ok when-enabled">
-          <span class="plugin-icon">${icon('check')}</span>
+          <span class="plugin-icon">${checkIcon}</span>
           <span class="body">
             <span class="t">Plugin installed and on</span>
             <span class="w">Ask Claude Code for a tour of your changes and it plays here.</span>
           </span>
         </div>
-        ${renderPluginWarning()}
+        ${warning}
         <div class="nav">
           <button class="primary" data-ob-nav="1">Next →</button>
           ${skip}
         </div>
       </div>`;
+}
+
+function onboardingTelemetry(offerTelemetry: boolean, isEditing: boolean): string {
+  if (!offerTelemetry || isEditing) {
+    return '';
+  }
   return `
-    <section class="onboarding" data-step="${isEditing ? 1 : 0}">
+        <div class="ob-telemetry">
+          <p class="muted-plain">Help improve Braniac. We use anonymous usage data to see which features people enjoy and what to improve next.</p>
+          <ol class="level-list">
+            <li><button class="level-option" data-ob-telemetry aria-pressed="false">
+              <span class="t">Send anonymous usage data</span>
+              <span class="w">Optional and off by default. We never send code, prompts, file names, or personal data, and you can turn it off any time.</span>
+            </button></li>
+          </ol>
+        </div>`;
+}
+
+function onboardingFocus(profile: Profile | undefined): string {
+  const focus = profile?.focus ?? '';
+  return escapeHtml(focus);
+}
+
+function onboardingStepNumber(isEditing: boolean): number {
+  if (isEditing) {
+    return 1;
+  }
+  return 0;
+}
+
+function onboardingEyebrow(isEditing: boolean): string {
+  if (isEditing) {
+    return 'Edit your learning profile';
+  }
+  return 'Welcome to Braniac';
+}
+
+function onboardingBackButton(isEditing: boolean): string {
+  if (isEditing) {
+    return '';
+  }
+  return '<button class="secondary" data-ob-nav="0">← Back</button>';
+}
+
+function renderOnboarding(profile: Profile | undefined, isEditing: boolean, offerTelemetry = false): string {
+  const quiz = profile?.quiz ?? DEFAULT_QUIZ_SETTINGS;
+  const levels = onboardingLevels(profile);
+  const topics = onboardingTopics(profile);
+  const counts = onboardingCounts(quiz);
+  const dots = onboardingDots(isEditing);
+  const skip = onboardingSkip(isEditing);
+  const pluginStep = onboardingPluginStep(isEditing, skip);
+  const stepNumber = onboardingStepNumber(isEditing);
+  const eyebrow = onboardingEyebrow(isEditing);
+  const stepOneHidden = hiddenAttr(!isEditing);
+  const backButton = onboardingBackButton(isEditing);
+  const nextDisabled = disabledValue(!profile);
+  const quizSelected = selectedClass(quiz.enabled);
+  const quizHidden = hiddenAttr(!quiz.enabled);
+  const focus = onboardingFocus(profile);
+  const telemetry = onboardingTelemetry(offerTelemetry, isEditing);
+  return `
+    <section class="onboarding" data-step="${stepNumber}">
       <div class="ob-head">
         ${animatedMascot('ob-mascot', 'wave', { once: 'onboarding' })}
-        <div class="eyebrow">${isEditing ? 'Edit your learning profile' : 'Welcome to Braniac'} <span class="ob-dots">${dots}</span></div>
+        <div class="eyebrow">${eyebrow} <span class="ob-dots">${dots}</span></div>
         <h2>What do you want to learn?</h2>
         <p class="muted-plain">Braniac uses this to decide which techniques to explain, how deep to go, and which terms to define.</p>
       </div>${pluginStep}
-      <div class="ob-step" data-ob-step="1"${isEditing ? '' : ' hidden'}>
+      <div class="ob-step" data-ob-step="1"${stepOneHidden}>
         <h4>1 · Your experience</h4>
         <ol class="level-list">${levels}</ol>
         <div class="nav">
-          ${isEditing ? '' : '<button class="secondary" data-ob-nav="0">← Back</button>'}
-          <button class="primary" data-ob-nav="2" ${profile ? '' : 'disabled'}>Next →</button>
+          ${backButton}
+          <button class="primary" data-ob-nav="2" ${nextDisabled}>Next →</button>
           ${skip}
         </div>
       </div>
@@ -586,12 +1216,12 @@ function renderOnboarding(profile: Profile | undefined, isEditing: boolean, offe
         <h4>3 · The quiz</h4>
         <p class="muted-plain">After a tour, Braniac can ask you to recall what you learned. You choose whether it runs and how long it is.</p>
         <ol class="level-list">
-          <li><button class="level-option ${quiz.enabled ? 'selected' : ''}" data-ob-quiz-toggle="enabled" aria-pressed="${quiz.enabled}">
+          <li><button class="level-option ${quizSelected}" data-ob-quiz-toggle="enabled" aria-pressed="${quiz.enabled}">
             <span class="t">Quiz me after each tour</span>
             <span class="w">Free-recall questions and puzzles, checked by Braniac. Turn it off to finish tours without a quiz.</span>
           </button></li>
         </ol>
-        <div class="ob-quiz-controls"${quiz.enabled ? '' : ' hidden'}>
+        <div class="ob-quiz-controls"${quizHidden}>
           <div class="ob-quiz-length">
             <span class="label">Questions per quiz</span>
             <div class="ob-count-toggle" role="group" aria-label="Questions per quiz">${counts}</div>
@@ -604,7 +1234,7 @@ function renderOnboarding(profile: Profile | undefined, isEditing: boolean, offe
       </div>
       <div class="ob-step" data-ob-step="4" hidden>
         <h4>4 · Anything specific?</h4>
-        <textarea class="ob-focus" maxlength="${MAX_FOCUS_LENGTH}" rows="3" placeholder="Optional, e.g. &quot;Getting fluent in NestJS&quot; or &quot;Preparing for system design interviews&quot;">${escapeHtml(profile?.focus ?? '')}</textarea>
+        <textarea class="ob-focus" maxlength="${MAX_FOCUS_LENGTH}" rows="3" placeholder="Optional, e.g. &quot;Getting fluent in NestJS&quot; or &quot;Preparing for system design interviews&quot;">${focus}</textarea>
         <div class="ob-summary card">
           <span class="label">Your topics</span>
           <div class="ob-level"></div>
@@ -612,18 +1242,7 @@ function renderOnboarding(profile: Profile | undefined, isEditing: boolean, offe
           <p class="muted ob-empty">No topics picked: Braniac teaches whatever the code needs.</p>
         </div>
         <p class="ob-quiz-summary muted"></p>
-        ${offerTelemetry && !isEditing
-          ? `
-        <div class="ob-telemetry">
-          <p class="muted-plain">Help improve Braniac. We use anonymous usage data to see which features people enjoy and what to improve next.</p>
-          <ol class="level-list">
-            <li><button class="level-option" data-ob-telemetry aria-pressed="false">
-              <span class="t">Send anonymous usage data</span>
-              <span class="w">Optional and off by default. We never send code, prompts, file names, or personal data, and you can turn it off any time.</span>
-            </button></li>
-          </ol>
-        </div>`
-          : ''}
+        ${telemetry}
         <p class="ob-error mermaid-error" hidden>Pick at least one topic or describe what you want to learn.</p>
         <div class="nav">
           <button class="secondary" data-ob-nav="3">← Back</button>
@@ -635,29 +1254,53 @@ function renderOnboarding(profile: Profile | undefined, isEditing: boolean, offe
 
 function activityKindLabel(activity: ActivityView): string {
   switch (activity.kind) {
-    case 'order-flow':
+    case ACTIVITY_ORDER_FLOW:
       return 'Puzzle · put it in order';
-    case 'cloze':
+    case ACTIVITY_CLOZE:
       return 'Puzzle · fill the gap';
-    case 'cost-check':
+    case ACTIVITY_COST_CHECK:
       return 'Puzzle · cost check';
-    case 'what-breaks':
+    case ACTIVITY_WHAT_BREAKS:
       return 'What breaks?';
   }
 }
 
 function renderStepLink(step: number | undefined): string {
-  return step !== undefined
-    ? `<button type="button" class="link-button recall-step" data-action="revealStep" data-reveal-step="${step}" title="Go back to the tour step where this answer can be found">← Back to step ${step + 1}</button>`
-    : '';
+  if (step === undefined) {
+    return '';
+  }
+  return `<button type="button" class="link-button recall-step" data-action="revealStep" data-reveal-step="${step}" title="Go back to the tour step where this answer can be found">← Back to step ${step + 1}</button>`;
 }
 
 function signed(points: number): string {
-  return points > 0 ? `+${points}` : String(points);
+  if (points > 0) {
+    return `+${points}`;
+  }
+  return String(points);
 }
 
 function cellLabel(points: number): string {
-  return `${Math.abs(points) === 1 ? 'brain cell' : 'brain cells'}`;
+  if (Math.abs(points) === 1) {
+    return 'brain cell';
+  }
+  return 'brain cells';
+}
+
+function answerRewardPointsChip(points: number): string {
+  if (points <= 0) {
+    return '';
+  }
+  const signedPoints = signed(points);
+  const label = cellLabel(points);
+  return `<span class="reward-points positive">${signedPoints} ${label}</span>`;
+}
+
+function answerRewardMascot(reward: AnswerReward, key: string): string {
+  if (reward.mood === 'happy') {
+    const once = `reward:${key}:${reward.text}`;
+    return animatedMascot(REWARD_MASCOT, 'celebrate', { once });
+  }
+  return animatedMascot(REWARD_MASCOT, 'droop', { mood: 'sad' });
 }
 
 function renderAnswerReward(reward: AnswerReward | undefined, key: string): string {
@@ -665,25 +1308,23 @@ function renderAnswerReward(reward: AnswerReward | undefined, key: string): stri
     return '';
   }
   const points = pointsService.floor(reward.points);
-  const pointsChip =
-    points > 0
-      ? `<span class="reward-points positive">${signed(points)} ${cellLabel(points)}</span>`
-      : '';
+  const pointsChip = answerRewardPointsChip(points);
+  const mascotHtml = answerRewardMascot(reward, key);
+  const copy = escapeHtml(reward.text);
   return `<div class="answer-reward ${reward.mood}" aria-live="polite">
-    ${
-      reward.mood === 'happy'
-        ? animatedMascot('reward-mascot', 'celebrate', { once: `reward:${key}:${reward.text}` })
-        : animatedMascot('reward-mascot', 'droop', { mood: 'sad' })
-    }
-    <span class="reward-copy">${escapeHtml(reward.text)}</span>
+    ${mascotHtml}
+    <span class="reward-copy">${copy}</span>
     ${pointsChip}
   </div>`;
 }
 
 function renderRewardBar(reward: NonNullable<RecallState['reward']>): string {
+  const total = pointsService.floor(reward.total);
+  const earnedRaw = pointsService.floor(reward.earned);
+  const earned = signed(earnedRaw);
   return `<div class="reward-bar">
-    <span class="reward-total">${pointsService.floor(reward.total)} brain cells</span>
-    <span class="reward-earned">${signed(pointsService.floor(reward.earned))} this quiz</span>
+    <span class="reward-total">${total} brain cells</span>
+    <span class="reward-earned">${earned} this quiz</span>
     <span class="reward-count">${reward.correct}/${reward.totalItems} correct</span>
   </div>`;
 }
@@ -697,10 +1338,24 @@ function renderBadges(badges: BadgeId[]): string {
     .join('')}</div>`;
 }
 
+function tierMilestone(tier: TierView): string {
+  if (!tier.next) {
+    return 'Top tier reached';
+  }
+  const remaining = tier.next.remaining;
+  const label = cellLabel(remaining);
+  const escapedLabel = escapeHtml(tier.next.label);
+  return `${remaining} ${label} to ${escapedLabel}`;
+}
+
+function renderTierProgress(next: NonNullable<TierView['next']>, milestone: string): string {
+  const percent = Math.round(next.progress * 100);
+  const label = escapeHtml(milestone);
+  return `<div class="points-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-label="${label}"><span style="width: ${percent}%"></span></div>`;
+}
+
 function renderTier(tier: TierView): string {
-  const milestone = tier.next
-    ? `${tier.next.remaining} ${cellLabel(tier.next.remaining)} to ${escapeHtml(tier.next.label)}`
-    : 'Top tier reached';
+  const milestone = tierMilestone(tier);
   const parts = [
     `<div class="points-tier">
       <span class="tier-chip tier-${tier.id}">${escapeHtml(tier.label)}</span>
@@ -708,13 +1363,24 @@ function renderTier(tier: TierView): string {
     </div>`,
   ];
   if (tier.next) {
-    const percent = Math.round(tier.next.progress * 100);
-    parts.push(
-      `<div class="points-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-label="${escapeHtml(milestone)}"><span style="width: ${percent}%"></span></div>`,
-    );
+    const progressBar = renderTierProgress(tier.next, milestone);
+    parts.push(progressBar);
   }
-  parts.push(`<p class="muted-plain points-tier-note">${escapeHtml(tier.description)}</p>`);
+  const description = escapeHtml(tier.description);
+  parts.push(`<p class="muted-plain points-tier-note">${description}</p>`);
   return parts.join('');
+}
+
+function retentionText(retention: NonNullable<PointsView['retention']>): string {
+  const reviewed = retention.reviewed;
+  if (retention.kept === 0) {
+    return `Nothing kept yet · 0 of ${reviewed} reviewed.`;
+  }
+  if (retention.kept === retention.reviewed) {
+    return `You've kept everything you reviewed · ${reviewed} of ${reviewed}.`;
+  }
+  const percent = Math.round(retention.ratio * 100);
+  return `You've kept ${percent}% of what you reviewed · ${retention.kept} of ${reviewed}.`;
 }
 
 function renderRetention(points: PointsView): string {
@@ -722,13 +1388,7 @@ function renderRetention(points: PointsView): string {
   if (!retention) {
     return '';
   }
-  const percent = Math.round(retention.ratio * 100);
-  const text =
-    retention.kept === 0
-      ? `Nothing kept yet · 0 of ${retention.reviewed} reviewed.`
-      : retention.kept === retention.reviewed
-        ? `You've kept everything you reviewed · ${retention.reviewed} of ${retention.reviewed}.`
-        : `You've kept ${percent}% of what you reviewed · ${retention.kept} of ${retention.reviewed}.`;
+  const text = retentionText(retention);
   return `<p class="points-stat">${text}</p>`;
 }
 
@@ -740,51 +1400,81 @@ function renderTopic(points: PointsView): string {
   return `<p class="points-stat">Strongest topic: ${escapeHtml(topic.label)} · ${topic.kept} of ${topic.reviewed} kept.</p>`;
 }
 
+function pointsWeek(points: PointsView): string {
+  const weekPoints = pointsService.floor(points.week);
+  if (weekPoints === 0) {
+    return '';
+  }
+  const signedPoints = signed(weekPoints);
+  const label = cellLabel(weekPoints);
+  return ` · ${signedPoints} ${label} in the last 7 days`;
+}
+
+function pointsQuizWord(quizzes: number): string {
+  if (quizzes === 1) {
+    return 'quiz';
+  }
+  return 'quizzes';
+}
+
+function pointsSummary(points: PointsView): string {
+  if (points.quizzes === 0) {
+    return 'Finish a quiz to start your count.';
+  }
+  const week = pointsWeek(points);
+  const word = pointsQuizWord(points.quizzes);
+  return `${points.quizzes} ${word} finished${week}`;
+}
+
+function pointsSummaryHtml(summary: string): string {
+  if (!summary) {
+    return '';
+  }
+  return `<p class="muted-plain">${summary}</p>`;
+}
+
 function renderPointsCard(points: PointsView | undefined): string {
   if (!points) {
     return '';
   }
   const tier = points.tier ?? pointsService.tierFor(points.total);
-  const weekPoints = pointsService.floor(points.week);
-  const week =
-    weekPoints === 0
-      ? ''
-      : ` · ${signed(weekPoints)} ${cellLabel(weekPoints)} in the last 7 days`;
+  const summary = pointsSummary(points);
+  const summaryHtml = pointsSummaryHtml(summary);
   const total = pointsService.floor(points.total);
-  const summary =
-    points.quizzes === 0
-      ? 'Finish a quiz to start your count.'
-      : `${points.quizzes} ${points.quizzes === 1 ? 'quiz' : 'quizzes'} finished${week}`;
+  const cells = cellLabel(total);
+  const tierHtml = renderTier(tier);
+  const retentionHtml = renderRetention(points);
+  const topicHtml = renderTopic(points);
+  const badgesHtml = renderBadges(points.badges);
   return `<section class="card points-card tier-${tier.id}">
     <div class="points-head">
       <span class="points-mascot">${mascot()}<span class="points-neurons" aria-hidden="true"></span></span>
       <div class="points-copy">
         <div class="eyebrow">Your brain cells</div>
-        <div class="points-total">${total} ${cellLabel(total)}</div>
+        <div class="points-total">${total} ${cells}</div>
       </div>
     </div>
-    ${renderTier(tier)}
-    ${summary ? `<p class="muted-plain">${summary}</p>` : ''}
-    ${renderRetention(points)}
-    ${renderTopic(points)}
-    ${renderBadges(points.badges)}
+    ${tierHtml}
+    ${summaryHtml}
+    ${retentionHtml}
+    ${topicHtml}
+    ${badgesHtml}
   </section>`;
 }
 
-function quizResultCopy(reward: NonNullable<RecallState['reward']>): {
-  label: string;
-  text: string;
-} {
-  const questions = `${reward.totalItems} ${reward.totalItems === 1 ? 'question' : 'questions'}`;
+function quizResultCopy(reward: NonNullable<RecallState['reward']>): QuizResultCopy {
+  const questions = plural(reward.totalItems, 'question');
   const earned = pointsService.floor(reward.earned);
   if (earned > 0) {
+    const signedPoints = signed(earned);
+    const cells = cellLabel(earned);
     return {
-      label: 'Quiz complete',
-      text: `You answered all ${questions} and earned ${signed(earned)} ${cellLabel(earned)}.`,
+      label: QUIZ_COMPLETE_LABEL,
+      text: `You answered all ${questions} and earned ${signedPoints} ${cells}.`,
     };
   }
   return {
-    label: 'Quiz complete',
+    label: QUIZ_COMPLETE_LABEL,
     text: `You answered all ${questions}. The ones you missed are marked, and the next tour starts fresh.`,
   };
 }
@@ -792,153 +1482,325 @@ function quizResultCopy(reward: NonNullable<RecallState['reward']>): {
 function renderQuizComplete(reward: NonNullable<RecallState['reward']>): string {
   const copy = quizResultCopy(reward);
   const total = pointsService.floor(reward.total);
+  const once = `result:${reward.quizzes}:${total}`;
+  const mascotHtml = animatedMascot(RESULT_MASCOT, 'celebrate', { once });
+  const totalCells = cellLabel(total);
+  const quizWord = pointsQuizWord(reward.quizzes);
+  const badgesHtml = renderBadges(reward.badges);
   return `<div class="quiz-result complete" role="status">
-    ${animatedMascot('result-mascot', 'celebrate', { once: `result:${reward.quizzes}:${total}` })}
+    ${mascotHtml}
     <div class="result-body">
       <span class="label">${copy.label}</span>
       <p>${copy.text}</p>
-      <p class="muted-plain">${total} ${cellLabel(total)} total · ${reward.quizzes} ${reward.quizzes === 1 ? 'quiz' : 'quizzes'} finished</p>
-      ${renderBadges(reward.badges)}
+      <p class="muted-plain">${total} ${totalCells} total · ${reward.quizzes} ${quizWord} finished</p>
+      ${badgesHtml}
     </div>
   </div>`;
 }
 
 function renderQuizSkipped(reward: NonNullable<RecallState['reward']>): string {
   const total = pointsService.floor(reward.total);
-  const questions = `${reward.totalItems} ${reward.totalItems === 1 ? 'question' : 'questions'}`;
+  const questions = plural(reward.totalItems, 'question');
+  const once = `skipped:${reward.totalItems}:${total}`;
+  const mascotHtml = animatedMascot(RESULT_MASCOT, 'wave', { once });
+  const totalCells = cellLabel(total);
   return `<div class="quiz-result skipped" role="status">
-    ${animatedMascot('result-mascot', 'wave', { once: `skipped:${reward.totalItems}:${total}` })}
+    ${mascotHtml}
     <div class="result-body">
       <span class="label">Quiz skipped</span>
       <p>You skipped the ${questions}. Your next tour starts fresh.</p>
-      <p class="muted-plain">${total} ${cellLabel(total)} total</p>
+      <p class="muted-plain">${total} ${totalCells} total</p>
     </div>
   </div>`;
 }
 
-async function renderActivity(
-  md: Markdown,
-  activity: ActivityView,
-  index: number,
-): Promise<string> {
-  const [prompt, explain] = await Promise.all([
-    renderRich(md, activity.prompt),
-    renderRich(md, activity.explain),
-  ]);
-  const rated = activity.checked === true;
+function activityAnswerAttr(activity: ActivityView): string {
+  if (activity.kind === ACTIVITY_ORDER_FLOW) {
+    const payload = activity.payload;
+    return payload.answer.join(',');
+  }
+  if (activity.kind === ACTIVITY_CLOZE) {
+    return activity.payload.answer;
+  }
+  if (activity.kind === ACTIVITY_COST_CHECK) {
+    return JSON.stringify(activity.payload.answer);
+  }
+  return '';
+}
+
+function lastRatingHtml(rating: RecallRating | undefined): string {
+  if (!rating) {
+    return '';
+  }
+  const label = RATING_LABELS[rating];
+  const escaped = escapeHtml(label);
+  return `<span class="recall-last">Last time: ${escaped}</span>`;
+}
+
+function activityWhereHtml(activity: ActivityView, stepLink: string): string {
+  if (!activity.where && !stepLink) {
+    return '';
+  }
+  const whereText = escapeOptional(activity.where);
+  return `<div class="recall-where">${whereText}${stepLink}</div>`;
+}
+
+function isMissedCloze(activity: ActivityView, rated: boolean, rating: RecallRating): boolean {
+  if (!rated) {
+    return false;
+  }
+  if (rating !== 'missed') {
+    return false;
+  }
+  return activity.kind === ACTIVITY_CLOZE;
+}
+
+function activityStatusText(activity: ActivityView, rated: boolean): string {
   const rating = activity.lastRating;
-  const disabled = rated ? ' disabled' : '';
-  const answerAttr =
-    activity.kind === 'order-flow'
-      ? activity.payload.answer.join(',')
-      : activity.kind === 'cloze'
-        ? activity.payload.answer
-        : activity.kind === 'cost-check'
-          ? JSON.stringify(activity.payload.answer)
-          : '';
-  const last = rating ? `<span class="recall-last">Last time: ${escapeHtml(RATING_LABELS[rating])}</span>` : '';
-  const stepLink = renderStepLink(activity.step);
-  const where =
-    activity.where || stepLink
-      ? `<div class="recall-where">${activity.where ? escapeHtml(activity.where) : ''}${stepLink}</div>`
-      : '';
-  const statusText = rating
-    ? rated && rating === 'missed' && activity.kind === 'cloze'
-      ? `The answer is ${activity.payload.answer}.`
-      : RATING_LABELS[rating]
-    : '';
+  if (!rating) {
+    return '';
+  }
+  if (isMissedCloze(activity, rated, rating)) {
+    return `The answer is ${activity.payload.answer}.`;
+  }
+  return RATING_LABELS[rating];
+}
 
-  let body = '';
-  let actions = '';
-  let feedbackBlock = '';
+function nodeEntry(node: ActivityNode): [string, string] {
+  return [node.id, node.label];
+}
 
-  if (activity.kind === 'order-flow') {
-    const labels = new Map(activity.payload.nodes.map((node) => [node.id, node.label]));
-    const items = activity.payload.start
-      .map(
-        (id) => `
-          <li class="order-item" data-node-id="${escapeHtml(id)}">
+function orderFlowItem(id: string, labels: Map<string, string>, disabled: string): string {
+  const rawLabel = labels.get(id) ?? id;
+  const label = escapeHtml(rawLabel);
+  const escapedId = escapeHtml(id);
+  return `
+          <li class="order-item" data-node-id="${escapedId}">
             <span class="order-move">
               <button type="button" class="icon-button" data-order-up aria-label="Move up"${disabled}>↑</button>
               <button type="button" class="icon-button" data-order-down aria-label="Move down"${disabled}>↓</button>
             </span>
-            <span class="order-label">${escapeHtml(labels.get(id) ?? id)}</span>
-          </li>`,
-      )
-      .join('');
-    body = `
+            <span class="order-label">${label}</span>
+          </li>`;
+}
+
+function orderFlowBody(activity: OrderFlowActivity, disabled: string): string {
+  const payload = activity.payload;
+  const entries = payload.nodes.map(nodeEntry);
+  const labels = new Map(entries);
+  const items = payload.start.map((id) => orderFlowItem(id, labels, disabled)).join('');
+  const answerText = payload.answer.join(',');
+  const answer = escapeHtml(answerText);
+  const startText = payload.start.join(',');
+  const start = escapeHtml(startText);
+  return `
       <p class="activity-hint">Put the steps back in order. Use the arrows; there is no drag.</p>
-      <ol class="order-list" data-answer="${escapeHtml(activity.payload.answer.join(','))}" data-start="${escapeHtml(activity.payload.start.join(','))}">${items}</ol>`;
-    actions = `
+      <ol class="order-list" data-answer="${answer}" data-start="${start}">${items}</ol>`;
+}
+
+function orderFlowActions(disabled: string): string {
+  return `
       <button class="secondary" data-activity-check${disabled}>Check order</button>
       <button class="ghost" data-order-reset${disabled}>Reset</button>`;
-  } else if (activity.kind === 'cloze') {
-    const parts = activity.payload.code.split('___');
-    const filled = activity.checked === true && activity.lastAnswer ? activity.lastAnswer : undefined;
-    const blankClass = filled && activity.lastRating === 'missed' ? 'cloze-blank wrong' : 'cloze-blank';
-    const code =
-      parts.length === 2
-        ? `${escapeHtml(parts[0])}<span class="${blankClass}" data-cloze-blank>${filled ? escapeHtml(filled) : '?'}</span>${escapeHtml(parts[1])}`
-        : escapeHtml(activity.payload.code);
-    const options = activity.payload.options?.length
-      ? `<div class="cloze-options">${activity.payload.options
-          .map(
-            (option) =>
-              `<button type="button" class="secondary" data-cloze-option="${escapeHtml(option)}"${disabled}>${escapeHtml(option)}</button>`,
-          )
-          .join('')}</div>`
-      : `
+}
+
+function clozeFilled(activity: ClozeActivity): string | undefined {
+  if (activity.checked !== true) {
+    return undefined;
+  }
+  if (!activity.lastAnswer) {
+    return undefined;
+  }
+  return activity.lastAnswer;
+}
+
+function clozeBlankClass(activity: ClozeActivity, filled: string | undefined): string {
+  if (!filled) {
+    return CLOZE_BLANK;
+  }
+  if (activity.lastRating === 'missed') {
+    return 'cloze-blank wrong';
+  }
+  return CLOZE_BLANK;
+}
+
+function clozeCodeHtml(activity: ClozeActivity, filled: string | undefined): string {
+  const code = activity.payload.code;
+  const parts = code.split('___');
+  if (parts.length !== 2) {
+    return escapeHtml(code);
+  }
+  const blankClass = clozeBlankClass(activity, filled);
+  let filledHtml = '?';
+  if (filled) {
+    filledHtml = escapeHtml(filled);
+  }
+  const before = escapeHtml(parts[0]);
+  const after = escapeHtml(parts[1]);
+  return `${before}<span class="${blankClass}" data-cloze-blank>${filledHtml}</span>${after}`;
+}
+
+function clozeOptionButton(option: string, disabled: string): string {
+  const escaped = escapeHtml(option);
+  return `<button type="button" class="secondary" data-cloze-option="${escaped}"${disabled}>${escaped}</button>`;
+}
+
+function clozeOptionsHtml(activity: ClozeActivity, disabled: string): string {
+  const payload = activity.payload;
+  const options = payload.options;
+  if (options && options.length > 0) {
+    const buttons = options.map((option) => clozeOptionButton(option, disabled)).join('');
+    return `<div class="cloze-options">${buttons}</div>`;
+  }
+  const draftKey = escapeHtml(activity.recallId);
+  return `
         <div class="cloze-row">
-          <input class="activity-input" data-draft-key="${escapeHtml(activity.recallId)}" placeholder="Fill the gap" autocomplete="off" spellcheck="false"${disabled}>
+          <input class="activity-input" data-draft-key="${draftKey}" placeholder="Fill the gap" autocomplete="off" spellcheck="false"${disabled}>
           <button class="secondary" data-activity-check${disabled}>Check</button>
         </div>`;
-    body = `<pre class="activity-code"><code>${code}</code></pre>${options}`;
-    actions = '';
-  } else if (activity.kind === 'cost-check') {
-    const choices = (options: string[]) =>
-      `<option value="">Choose…</option>${options
-        .map((option) => `<option value="${escapeHtml(option)}">${escapeHtml(option)}</option>`)
-        .join('')}`;
-    body = `
-      <pre class="activity-code"><code>${escapeHtml(activity.payload.code)}</code></pre>
+}
+
+function clozeBody(activity: ClozeActivity, disabled: string): string {
+  const filled = clozeFilled(activity);
+  const code = clozeCodeHtml(activity, filled);
+  const options = clozeOptionsHtml(activity, disabled);
+  return `<pre class="activity-code"><code>${code}</code></pre>${options}`;
+}
+
+function costOption(option: string): string {
+  const escaped = escapeHtml(option);
+  return `<option value="${escaped}">${escaped}</option>`;
+}
+
+function costChoices(options: string[]): string {
+  const rendered = options.map(costOption).join('');
+  return `<option value="">Choose…</option>${rendered}`;
+}
+
+function costBody(activity: CostCheckActivity, disabled: string): string {
+  const payload = activity.payload;
+  const code = escapeHtml(payload.code);
+  const recallId = escapeHtml(activity.recallId);
+  const timeChoices = costChoices(payload.timeOptions);
+  const spaceChoices = costChoices(payload.spaceOptions);
+  return `
+      <pre class="activity-code"><code>${code}</code></pre>
       <div class="cost-grid">
         <label class="activity-field">Time complexity
-          <select class="activity-select" data-cost="time" data-draft-key="${escapeHtml(activity.recallId)}:time"${disabled}>${choices(activity.payload.timeOptions)}</select>
+          <select class="activity-select" data-cost="time" data-draft-key="${recallId}:time"${disabled}>${timeChoices}</select>
         </label>
         <label class="activity-field">Space complexity
-          <select class="activity-select" data-cost="space" data-draft-key="${escapeHtml(activity.recallId)}:space"${disabled}>${choices(activity.payload.spaceOptions)}</select>
+          <select class="activity-select" data-cost="space" data-draft-key="${recallId}:space"${disabled}>${spaceChoices}</select>
         </label>
       </div>`;
-    actions = `<button class="secondary" data-activity-check${disabled}>Check</button>`;
-  } else {
-    const change = await renderRich(md, activity.payload.change);
-    const feedback = activity.feedback;
-    const checking = feedback?.pending === true;
-    feedbackBlock = `${await renderCheckFeedback(md, feedback)}${rated ? '' : renderSelfRate(feedback, 0)}`;
-    body = `
-      <div class="activity-change md">${change}</div>
-      <pre class="activity-code"><code>${escapeHtml(activity.payload.code)}</code></pre>
-      <label class="recall-label" for="activity-answer-${index}">What happens?</label>
-      <textarea class="activity-input recall-answer" id="activity-answer-${index}" data-draft-key="${escapeHtml(activity.recallId)}" rows="2" placeholder="Write your answer, then check it with Braniac."${disabled}></textarea>`;
-    actions = rated
-      ? ''
-      : `<button class="secondary" data-activity-check-ai${checking ? ' disabled' : ''}>${checkLabel(feedback)}</button>`;
-  }
+}
 
+function costActions(disabled: string): string {
+  return `<button class="secondary" data-activity-check${disabled}>Check</button>`;
+}
+
+function whatBreaksActions(feedback: CheckFeedback | undefined, rated: boolean): string {
+  if (rated) {
+    return '';
+  }
+  const checking = feedback?.pending === true;
+  const checkDisabled = disabledSuffix(checking);
+  const label = checkLabel(feedback);
+  return `<button class="secondary" data-activity-check-ai${checkDisabled}>${label}</button>`;
+}
+
+function whatBreaksSelfRate(feedback: CheckFeedback | undefined, rated: boolean): string {
+  if (rated) {
+    return '';
+  }
+  return renderSelfRate(feedback, 0);
+}
+
+async function renderWhatBreaksSection(input: WhatBreaksRenderInput): Promise<ActivitySection> {
+  const { md, activity, index, rated, disabled } = input;
+  const change = await renderRich(md, activity.payload.change);
+  const feedback = activity.feedback;
+  const feedbackHtml = await renderCheckFeedback(md, feedback);
+  const selfRate = whatBreaksSelfRate(feedback, rated);
+  const feedbackBlock = `${feedbackHtml}${selfRate}`;
+  const code = escapeHtml(activity.payload.code);
+  const recallId = escapeHtml(activity.recallId);
+  const body = `
+      <div class="activity-change md">${change}</div>
+      <pre class="activity-code"><code>${code}</code></pre>
+      <label class="recall-label" for="activity-answer-${index}">What happens?</label>
+      <textarea class="activity-input recall-answer" id="activity-answer-${index}" data-draft-key="${recallId}" rows="2" placeholder="Write your answer, then check it with Braniac."${disabled}></textarea>`;
+  const actions = whatBreaksActions(feedback, rated);
+  return { body, actions, feedbackBlock };
+}
+
+async function renderActivitySection(context: ActivityRenderContext): Promise<ActivitySection> {
+  const { md, activity, index, rated, disabled } = context;
+  if (activity.kind === ACTIVITY_ORDER_FLOW) {
+    const body = orderFlowBody(activity, disabled);
+    const actions = orderFlowActions(disabled);
+    return { body, actions, feedbackBlock: '' };
+  }
+  if (activity.kind === ACTIVITY_CLOZE) {
+    const body = clozeBody(activity, disabled);
+    return { body, actions: '', feedbackBlock: '' };
+  }
+  if (activity.kind === ACTIVITY_COST_CHECK) {
+    const body = costBody(activity, disabled);
+    const actions = costActions(disabled);
+    return { body, actions, feedbackBlock: '' };
+  }
+  const whatBreaksInput: WhatBreaksRenderInput = { md, activity, index, rated, disabled };
+  return renderWhatBreaksSection(whatBreaksInput);
+}
+
+function activityActionsBlock(actions: string): string {
+  if (!actions) {
+    return '';
+  }
+  return `<div class="activity-actions">${actions}</div>`;
+}
+
+async function renderActivity(md: Markdown, activity: ActivityView, index: number): Promise<string> {
+  const [prompt, explain] = await Promise.all([renderRich(md, activity.prompt), renderRich(md, activity.explain)]);
+  const rated = activity.checked === true;
+  const disabled = disabledSuffix(rated);
+  const answerAttr = activityAnswerAttr(activity);
+  const last = lastRatingHtml(activity.lastRating);
+  const stepLink = renderStepLink(activity.step);
+  const where = activityWhereHtml(activity, stepLink);
+  const statusText = activityStatusText(activity, rated);
+  const sectionInput: ActivityRenderContext = { md, activity, index, rated, disabled };
+  const section = await renderActivitySection(sectionInput);
+  const body = section.body;
+  const actionsHtml = activityActionsBlock(section.actions);
+  const feedbackBlock = section.feedbackBlock;
+  const rewardHtml = renderAnswerReward(activity.reward, activity.recallId);
+  const explainHidden = hiddenAttr(!rated);
+  const kindRaw = activityKindLabel(activity);
+  const kindLabel = escapeHtml(kindRaw);
+  const activityId = escapeHtml(activity.id);
+  const recallId = escapeHtml(activity.recallId);
+  const kindAttr = escapeHtml(activity.kind);
+  const answer = escapeHtml(answerAttr);
+  const attempts = attemptCount(activity.attempts);
+  const ratingAttr = escapeOptional(activity.lastRating);
+  const concept = escapeOptional(activity.concept);
+  const statusHtml = escapeHtml(statusText);
   return `
-    <article class="activity-item" data-activity-id="${escapeHtml(activity.id)}" data-recall-id="${escapeHtml(activity.recallId)}" data-kind="${escapeHtml(activity.kind)}" data-answer="${escapeHtml(answerAttr)}" data-attempts="${activity.attempts ?? 0}" data-rated="${rated}" data-rating="${rating ? escapeHtml(rating) : ''}" data-concept="${escapeHtml(activity.concept ?? '')}">
+    <article class="activity-item" data-activity-id="${activityId}" data-recall-id="${recallId}" data-kind="${kindAttr}" data-answer="${answer}" data-attempts="${attempts}" data-rated="${rated}" data-rating="${ratingAttr}" data-concept="${concept}">
       <div class="activity-eyebrow">
-        <span class="activity-kind">${escapeHtml(activityKindLabel(activity))}</span>
+        <span class="activity-kind">${kindLabel}</span>
         ${last}
       </div>
       <div class="recall-q md">${prompt}</div>
       ${where}
       ${body}
-      ${actions ? `<div class="activity-actions">${actions}</div>` : ''}
+      ${actionsHtml}
       ${feedbackBlock}
-      ${renderAnswerReward(activity.reward, activity.recallId)}
-      <div class="activity-status" aria-live="polite">${escapeHtml(statusText)}</div>
-      <div class="activity-explain"${rated ? '' : ' hidden'}>
+      ${rewardHtml}
+      <div class="activity-status" aria-live="polite">${statusHtml}</div>
+      <div class="activity-explain"${explainHidden}>
         <span class="label">Why</span>
         <div class="md">${explain}</div>
       </div>
@@ -949,7 +1811,10 @@ function checkLabel(feedback: CheckFeedback | undefined): string {
   if (feedback?.pending) {
     return 'Checking...';
   }
-  return feedback?.text ? 'Check again' : 'Check answer';
+  if (feedback?.text) {
+    return 'Check again';
+  }
+  return 'Check answer';
 }
 
 function feedbackLabel(feedback: CheckFeedback | undefined): string {
@@ -962,34 +1827,91 @@ function feedbackLabel(feedback: CheckFeedback | undefined): string {
   return 'Braniac';
 }
 
+function feedbackNodOnce(feedback: CheckFeedback): string {
+  const text = feedback.text ?? '';
+  return `nod:${text.slice(0, 80)}`;
+}
+
+function feedbackIdleMascot(feedback: CheckFeedback): string {
+  if (feedback.verdict === 'correct') {
+    return animatedMascot(FEEDBACK_MASCOT, 'idle');
+  }
+  return animatedMascot(FEEDBACK_MASCOT, 'look');
+}
+
 function feedbackMascot(feedback: CheckFeedback | undefined): string {
   if (!feedback) {
     return '';
   }
   if (feedback.pending) {
-    return animatedMascot('feedback-mascot', 'think');
+    return animatedMascot(FEEDBACK_MASCOT, 'think');
   }
   if (feedback.stale) {
-    return animatedMascot('feedback-mascot', 'sleepy');
+    return animatedMascot(FEEDBACK_MASCOT, 'sleepy');
   }
   if (feedback.verdict === 'close') {
-    return animatedMascot('feedback-mascot', 'nod', { once: `nod:${(feedback.text ?? '').slice(0, 80)}` });
+    const once = feedbackNodOnce(feedback);
+    return animatedMascot(FEEDBACK_MASCOT, 'nod', { once });
   }
-  return animatedMascot('feedback-mascot', feedback.verdict === 'correct' ? 'idle' : 'look');
+  return feedbackIdleMascot(feedback);
+}
+
+function feedbackVerdict(feedback: CheckFeedback | undefined): string {
+  if (feedback?.stale) {
+    return 'stale';
+  }
+  if (feedback?.verdict) {
+    return feedback.verdict;
+  }
+  return '';
+}
+
+function feedbackVerdictClass(verdict: string): string {
+  if (!verdict) {
+    return '';
+  }
+  return ` ${verdict}`;
+}
+
+function feedbackBodyText(feedback: CheckFeedback | undefined, text: string): string {
+  if (feedback?.pending) {
+    return 'Reading your answer...';
+  }
+  return text;
 }
 
 async function renderCheckFeedback(md: Markdown, feedback: CheckFeedback | undefined): Promise<string> {
-  const text = feedback?.text ? await renderRich(md, feedback.text) : '';
-  const verdict = feedback?.stale ? 'stale' : (feedback?.verdict ?? '');
+  const rawText = feedback?.text;
+  let text = '';
+  if (rawText) {
+    text = await renderRich(md, rawText);
+  }
+  const verdict = feedbackVerdict(feedback);
+  const verdictClass = feedbackVerdictClass(verdict);
+  const hidden = hiddenAttr(!feedback);
+  const mascotHtml = feedbackMascot(feedback);
+  const labelText = feedbackLabel(feedback);
+  const label = `${mascotHtml}${labelText}`;
+  const bodyText = feedbackBodyText(feedback, text);
   return `
-      <div class="activity-feedback${verdict ? ` ${verdict}` : ''}" aria-live="polite"${feedback ? '' : ' hidden'}>
-        <span class="label">${feedbackMascot(feedback)}${feedbackLabel(feedback)}</span>
-        <div class="md">${feedback?.pending ? 'Reading your answer...' : text}</div>
+      <div class="activity-feedback${verdictClass}" aria-live="polite"${hidden}>
+        <span class="label">${label}</span>
+        <div class="md">${bodyText}</div>
       </div>`;
 }
 
+function shouldShowSelfRate(feedback: CheckFeedback | undefined, tries: number): boolean {
+  if (feedback?.pending) {
+    return false;
+  }
+  if (feedback?.stale) {
+    return true;
+  }
+  return tries >= 3;
+}
+
 function renderSelfRate(feedback: CheckFeedback | undefined, tries: number): string {
-  if (feedback?.pending || !(feedback?.stale || tries >= 3)) {
+  if (!shouldShowSelfRate(feedback, tries)) {
     return '';
   }
   return `<div class="self-rate">
@@ -1002,98 +1924,312 @@ function renderSelfRate(feedback: CheckFeedback | undefined, tries: number): str
       </div>`;
 }
 
+function recallCodeWhere(where: string | undefined): string {
+  if (!where) {
+    return '';
+  }
+  const escaped = escapeHtml(where);
+  return ` · ${escaped}`;
+}
+
+function recallCodeDetails(codeText: string, where: string | undefined, stepLink: string): string {
+  const whereLabel = recallCodeWhere(where);
+  const code = escapeHtml(codeText);
+  return `<details class="recall-code"><summary>Code${whereLabel}</summary><pre><code>${code}</code></pre></details>${stepLink}`;
+}
+
+function hasRecallWhere(item: RecallView): boolean {
+  if (item.where) {
+    return true;
+  }
+  return item.step !== undefined;
+}
+
+function recallContextHtml(item: RecallView, stepLink: string): string {
+  const code = item.code;
+  if (code) {
+    return recallCodeDetails(code, item.where, stepLink);
+  }
+  if (!hasRecallWhere(item)) {
+    return '';
+  }
+  const where = escapeOptional(item.where);
+  return `<div class="recall-where">${where}${stepLink}</div>`;
+}
+
+function recallStatusHtml(item: RecallView): string {
+  if (item.answeredEarly) {
+    return '<span class="recall-last">Answered during the tour</span>';
+  }
+  return lastRatingHtml(item.lastRating);
+}
+
+function recallWhyHtml(why: string): string {
+  if (!why) {
+    return '';
+  }
+  return `<div class="recall-why"><span class="label">Why it matters</span><div class="md">${why}</div></div>`;
+}
+
+function recallCheckButton(checked: boolean, feedback: CheckFeedback | undefined): string {
+  if (checked) {
+    return '';
+  }
+  const checking = feedback?.pending === true;
+  const disabled = disabledSuffix(checking);
+  const label = checkLabel(feedback);
+  return `<div class="activity-actions"><button class="secondary" data-recall-check-ai${disabled}>${label}</button></div>`;
+}
+
+function recallHintHtml(hint: string): string {
+  if (!hint) {
+    return '';
+  }
+  return `<details class="recall-hint"><summary>Hint</summary><div class="md">${hint}</div></details>`;
+}
+
+function recallRatingAttr(checked: boolean, item: RecallView): string {
+  if (!checked) {
+    return '';
+  }
+  const rating = item.lastRating;
+  if (!rating) {
+    return '';
+  }
+  return escapeHtml(rating);
+}
+
+function recallSelfRate(feedback: CheckFeedback | undefined, item: RecallView, checked: boolean): string {
+  if (checked) {
+    return '';
+  }
+  const tries = attemptCount(item.tries);
+  return renderSelfRate(feedback, tries);
+}
+
 async function renderRecallItem(md: Markdown, item: RecallView, index: number | string): Promise<string> {
   const [question, hint, answer, why] = await Promise.all([
     renderRich(md, item.question),
-    item.hint ? renderRich(md, item.hint) : Promise.resolve(''),
+    optionalRich(md, item.hint),
     renderRich(md, item.answer),
-    item.why ? renderRich(md, item.why) : Promise.resolve(''),
+    optionalRich(md, item.why),
   ]);
   const id = `recall-answer-${index}`;
   const checked = item.checked === true;
   const feedback = item.feedback;
-  const checking = feedback?.pending === true;
-  const context = item.code
-    ? `<details class="recall-code"><summary>Code${item.where ? ` · ${escapeHtml(item.where)}` : ''}</summary><pre><code>${escapeHtml(item.code)}</code></pre></details>${renderStepLink(item.step)}`
-    : item.where || item.step !== undefined
-      ? `<div class="recall-where">${item.where ? escapeHtml(item.where) : ''}${renderStepLink(item.step)}</div>`
-      : '';
-  const status = item.answeredEarly
-    ? '<span class="recall-last">Answered during the tour</span>'
-    : item.lastRating
-      ? `<span class="recall-last">Last time: ${escapeHtml(RATING_LABELS[item.lastRating])}</span>`
-      : '';
-  const whyBlock = why
-    ? `<div class="recall-why"><span class="label">Why it matters</span><div class="md">${why}</div></div>`
-    : '';
-  const checkButton = checked
-    ? ''
-    : `<div class="activity-actions"><button class="secondary" data-recall-check-ai${checking ? ' disabled' : ''}>${checkLabel(feedback)}</button></div>`;
+  const stepLink = renderStepLink(item.step);
+  const context = recallContextHtml(item, stepLink);
+  const status = recallStatusHtml(item);
+  const whyBlock = recallWhyHtml(why);
+  const checkButton = recallCheckButton(checked, feedback);
+  const hintHtml = recallHintHtml(hint);
+  const feedbackHtml = await renderCheckFeedback(md, feedback);
+  const selfRate = recallSelfRate(feedback, item, checked);
+  const rewardHtml = renderAnswerReward(item.reward, item.id);
+  const attempts = attemptCount(item.attempts);
+  const ratingAttr = recallRatingAttr(checked, item);
+  const concept = escapeOptional(item.concept);
+  const escapedId = escapeHtml(item.id);
+  const textareaDisabled = disabledSuffix(checked);
+  const modelHidden = hiddenAttr(!checked);
   return `
-    <article class="recall-item" data-recall-id="${escapeHtml(item.id)}" data-attempts="${item.attempts ?? 0}" data-rated="${checked}" data-rating="${checked && item.lastRating ? escapeHtml(item.lastRating) : ''}" data-concept="${escapeHtml(item.concept ?? '')}">
+    <article class="recall-item" data-recall-id="${escapedId}" data-attempts="${attempts}" data-rated="${checked}" data-rating="${ratingAttr}" data-concept="${concept}">
       <div class="recall-q md">${question}</div>
       ${status}
       ${whyBlock}
       ${context}
       <label class="recall-label" for="${id}">Your answer</label>
-      <textarea class="recall-answer" id="${id}" data-draft-key="${escapeHtml(item.id)}" rows="2" placeholder="Write your answer, then check it with Braniac."${checked ? ' disabled' : ''}></textarea>
-      ${hint ? `<details class="recall-hint"><summary>Hint</summary><div class="md">${hint}</div></details>` : ''}
+      <textarea class="recall-answer" id="${id}" data-draft-key="${escapedId}" rows="2" placeholder="Write your answer, then check it with Braniac."${textareaDisabled}></textarea>
+      ${hintHtml}
       ${checkButton}
-      ${await renderCheckFeedback(md, feedback)}
-      ${checked ? '' : renderSelfRate(feedback, item.tries ?? 0)}
-      ${renderAnswerReward(item.reward, item.id)}
+      ${feedbackHtml}
+      ${selfRate}
+      ${rewardHtml}
       <div class="activity-status" aria-live="polite"></div>
-      <div class="recall-model"${checked ? '' : ' hidden'}>
+      <div class="recall-model"${modelHidden}>
         <span class="label">Model answer</span>
         <div class="md">${answer}</div>
       </div>
     </article>`;
 }
 
+function feedbackMood(pending: boolean): MascotMotion {
+  if (pending) {
+    return 'think';
+  }
+  return 'idle';
+}
+
+async function recallFeedbackHtml(md: Markdown, recall: RecallState): Promise<string> {
+  const feedback = recall.feedback;
+  if (!feedback) {
+    return '';
+  }
+  const mood = feedbackMood(feedback.pending);
+  const mascotHtml = animatedMascot(FEEDBACK_MASCOT, mood);
+  const text = feedback.text ?? 'Reading your answers...';
+  const rendered = await renderRich(md, text);
+  return `<div class="recall-coach" aria-live="polite">
+        <span class="label">${mascotHtml}Braniac</span>
+        <div class="md">${rendered}</div>
+      </div>`;
+}
+
+function recallCoachButton(feedback: RecallState['feedback']): string {
+  if (feedback) {
+    return '';
+  }
+  return '<div class="recall-coach-actions"><button class="secondary" data-recall-coach hidden>Ask Braniac about my answers</button></div>';
+}
+
+function recallResultCard(reward: RecallState['reward']): string {
+  if (!reward) {
+    return '';
+  }
+  if (reward.completed) {
+    return renderQuizComplete(reward);
+  }
+  if (reward.skipped) {
+    return renderQuizSkipped(reward);
+  }
+  return '';
+}
+
+function isRecallResultPage(recall: RecallState, resultCard: string): boolean {
+  if (recall.result !== true) {
+    return false;
+  }
+  return resultCard !== '';
+}
+
+function recallCompleted(reward: RecallState['reward']): boolean {
+  if (!reward) {
+    return false;
+  }
+  return reward.completed;
+}
+
+function recallQuizNav(completed: boolean): string {
+  if (completed) {
+    return `<button class="secondary" data-action="closeRecall">Back to the tour</button><button class="primary" data-action="showQuizResult">Complete Tour</button>`;
+  }
+  return `<button class="secondary" data-action="closeRecall">Back to the tour</button><button class="ghost" data-action="skipQuiz">Skip quiz</button>`;
+}
+
+function recallResultNav(completed: boolean): string {
+  if (completed) {
+    return `<button class="secondary" data-action="closeRecall">Back to the tour</button><button class="primary" data-command="${COMMANDS.end}">Complete Tour</button>`;
+  }
+  return `<button class="secondary" data-action="closeRecall">Back to the tour</button><button class="primary" data-command="${COMMANDS.end}">End tour</button>`;
+}
+
+function recallGoalHtml(goal: string | undefined): string {
+  if (!goal) {
+    return '';
+  }
+  const escaped = escapeHtml(goal);
+  return `<p class="recall-goal">Towards: ${escaped}</p>`;
+}
+
+function recallHeading(onResultPage: boolean, hasActivities: boolean): string {
+  if (onResultPage) {
+    return 'Your result';
+  }
+  if (hasActivities) {
+    return 'Lock in what you read';
+  }
+  return 'What do you remember?';
+}
+
+function recallSubtitleText(hasActivities: boolean): string {
+  if (hasActivities) {
+    return 'Work through the puzzles, then write your answers and check them with Braniac. The code is still there if you need it.';
+  }
+  return 'Write your answers, then check them with Braniac. The code is still there if you need it.';
+}
+
+function recallSubtitle(onResultPage: boolean, hasActivities: boolean): string {
+  if (onResultPage) {
+    return '';
+  }
+  const text = recallSubtitleText(hasActivities);
+  return `<p class="muted-plain">${text}</p>`;
+}
+
+function recallTitleHtml(title: string | undefined): string {
+  if (!title) {
+    return '';
+  }
+  const escaped = escapeHtml(title);
+  return `<p class="recall-from">${escaped}</p>`;
+}
+
+function recallRewardBar(reward: RecallState['reward']): string {
+  if (!reward) {
+    return '';
+  }
+  return renderRewardBar(reward);
+}
+
+function recallNav(onResultPage: boolean, resultNav: string, quizNav: string): string {
+  if (onResultPage) {
+    return resultNav;
+  }
+  return quizNav;
+}
+
+function recallBody(parts: RecallBodyParts): string {
+  const { resultCard, activities, items, coachButton, feedback, onResultPage } = parts;
+  if (onResultPage) {
+    return `${resultCard}${coachButton}${feedback}`;
+  }
+  return `${activities}${items}<div class="recall-summary" aria-live="polite"></div>${coachButton}${feedback}`;
+}
+
 async function renderRecall(md: Markdown, recall: RecallState): Promise<string> {
-  const activities = await Promise.all(
-    (recall.activities ?? []).map((activity, index) => renderActivity(md, activity, index)),
-  );
-  const items = await Promise.all(recall.items.map((item, index) => renderRecallItem(md, item, index)));
-  const feedback = recall.feedback
-    ? `<div class="recall-coach" aria-live="polite">
-        <span class="label">${animatedMascot('feedback-mascot', recall.feedback.pending ? 'think' : 'idle')}Braniac</span>
-        <div class="md">${await renderRich(md, recall.feedback.text ?? 'Reading your answers...')}</div>
-      </div>`
-    : '';
-  const coachButton = recall.feedback
-    ? ''
-    : '<div class="recall-coach-actions"><button class="secondary" data-recall-coach hidden>Ask Braniac about my answers</button></div>';
+  const activityList = recall.activities ?? [];
+  const activityPromises = activityList.map((activity, index) => renderActivity(md, activity, index));
+  const activities = await Promise.all(activityPromises);
+  const itemPromises = recall.items.map((item, index) => renderRecallItem(md, item, index));
+  const items = await Promise.all(itemPromises);
+  const feedback = await recallFeedbackHtml(md, recall);
+  const coachButton = recallCoachButton(recall.feedback);
   const hasActivities = activities.length > 0;
   const reward = recall.reward;
-  const resultCard = reward?.completed
-    ? renderQuizComplete(reward)
-    : reward?.skipped
-      ? renderQuizSkipped(reward)
-      : '';
-  const onResultPage = recall.result === true && resultCard !== '';
-  const quizNav = reward?.completed
-    ? `<button class="secondary" data-action="closeRecall">Back to the tour</button><button class="primary" data-action="showQuizResult">Complete Tour</button>`
-    : `<button class="secondary" data-action="closeRecall">Back to the tour</button><button class="ghost" data-action="skipQuiz">Skip quiz</button>`;
-  const resultNav = reward?.completed
-    ? `<button class="secondary" data-action="closeRecall">Back to the tour</button><button class="primary" data-command="${COMMANDS.end}">Complete Tour</button>`
-    : `<button class="secondary" data-action="closeRecall">Back to the tour</button><button class="primary" data-command="${COMMANDS.end}">End tour</button>`;
-  const goal = recall.goal ? `<p class="recall-goal">Towards: ${escapeHtml(recall.goal)}</p>` : '';
-  const body = onResultPage
-    ? `${resultCard}${coachButton}${feedback}`
-    : `${activities.join('')}${items.join('')}<div class="recall-summary" aria-live="polite"></div>${coachButton}${feedback}`;
+  const resultCard = recallResultCard(reward);
+  const onResultPage = isRecallResultPage(recall, resultCard);
+  const completed = recallCompleted(reward);
+  const quizNav = recallQuizNav(completed);
+  const resultNav = recallResultNav(completed);
+  const goal = recallGoalHtml(recall.goal);
+  const activitiesHtml = activities.join('');
+  const itemsHtml = items.join('');
+  const bodyParts: RecallBodyParts = {
+    resultCard,
+    activities: activitiesHtml,
+    items: itemsHtml,
+    coachButton,
+    feedback,
+    onResultPage,
+  };
+  const body = recallBody(bodyParts);
+  const heading = recallHeading(onResultPage, hasActivities);
+  const subtitle = recallSubtitle(onResultPage, hasActivities);
+  const titleHtml = recallTitleHtml(recall.title);
+  const rewardHtml = recallRewardBar(reward);
+  const nav = recallNav(onResultPage, resultNav, quizNav);
   return `
     <section class="card recall">
       <div class="recall-head">
         <div class="eyebrow">Lock it in</div>
-        <h2>${onResultPage ? 'Your result' : hasActivities ? 'Lock in what you read' : 'What do you remember?'}</h2>
-        ${onResultPage ? '' : `<p class="muted-plain">${hasActivities ? 'Work through the puzzles, then write your answers and check them with Braniac. The code is still there if you need it.' : 'Write your answers, then check them with Braniac. The code is still there if you need it.'}</p>`}
-        ${recall.title ? `<p class="recall-from">${escapeHtml(recall.title)}</p>` : ''}
+        <h2>${heading}</h2>
+        ${subtitle}
+        ${titleHtml}
         ${goal}
-        ${reward ? renderRewardBar(reward) : ''}
+        ${rewardHtml}
       </div>
       ${body}
-      <div class="nav">${onResultPage ? resultNav : quizNav}</div>
+      <div class="nav">${nav}</div>
     </section>`;
 }
 
@@ -1108,97 +2244,239 @@ function renderTourSkeleton(): string {
     </section>`;
 }
 
-export async function renderState(
-  md: Markdown,
-  state: GuideState,
-  history: HistoryView,
-  view: ProfileView,
-): Promise<string> {
-  if (view.isOnboarding || view.isEditing) {
-    return renderOnboarding(view.profile, view.isEditing, view.offerTelemetry);
+async function tourOverviewHtml(md: Markdown, tour: TourState): Promise<string> {
+  if (!tour.overview) {
+    return '';
   }
-  const parts: string[] = [`<div class="plugin-warning">${renderPluginWarning()}</div>`];
-  const tour = state.tour;
+  const rendered = await renderRich(md, tour.overview);
+  return `<div class="overview md">${rendered}</div>`;
+}
 
-  if (state.recall?.active) {
-    parts.push(await renderRecall(md, state.recall));
-  } else if (tour) {
-    const [overview, benefit] = await Promise.all([
-      tour.overview ? renderRich(md, tour.overview).then((html) => `<div class="overview md">${html}</div>`) : '',
-      tour.benefit ? renderRich(md, tour.benefit) : '',
-    ]);
-    const collapsible = (kind: string, label: string, html: string, isOpen: boolean) =>
-      html
-        ? `<details class="callout ${kind}" ${isOpen ? 'open' : ''}><summary class="label">${label}</summary><div class="md">${html}</div></details>`
-        : '';
-    const isFirst = tour.index === 0;
-    const intro = isFirst
-      ? `<div class="intro">
-          <h2>${escapeHtml(tour.title)}</h2>
+async function tourBenefitHtml(md: Markdown, tour: TourState): Promise<string> {
+  if (!tour.benefit) {
+    return '';
+  }
+  return renderRich(md, tour.benefit);
+}
+
+function renderCollapsible(input: CollapsibleInput): string {
+  const { kind, label, html, isOpen } = input;
+  if (!html) {
+    return '';
+  }
+  const open = openValue(isOpen);
+  return `<details class="callout ${kind}" ${open}><summary class="label">${label}</summary><div class="md">${html}</div></details>`;
+}
+
+function tourIntroHtml(tour: TourState, overview: string, benefit: string): string {
+  if (tour.index !== 0) {
+    return '';
+  }
+  const title = escapeHtml(tour.title);
+  const benefitBlock = renderCollapsible({
+    kind: 'benefit',
+    label: "Why it's worth it",
+    html: benefit,
+    isOpen: false,
+  });
+  const sectionMap = renderSectionMap(tour.sections);
+  return `<div class="intro">
+          <h2>${title}</h2>
           ${overview}
-          ${collapsible('benefit', "Why it's worth it", benefit, false)}
-          ${renderSectionMap(tour.sections)}
-        </div>`
-      : '';
-    const counter = `Step ${tour.index + 1} of ${tour.total}`;
-    parts.push(`
+          ${benefitBlock}
+          ${sectionMap}
+        </div>`;
+}
+
+function tourReplayBadge(tour: TourState): string {
+  if (!tour.isReplay) {
+    return '';
+  }
+  const whenRaw = formatWhen(tour.createdAt);
+  const when = escapeHtml(whenRaw);
+  return `<span class="badge">Replay · ${when}</span> `;
+}
+
+function tourCounter(tour: TourState): string {
+  const counter = `Step ${tour.index + 1} of ${tour.total}`;
+  if (tour.index === 0) {
+    return counter;
+  }
+  const title = escapeHtml(tour.title);
+  return `${counter} · ${title}`;
+}
+
+function tourHeaderHtml(tour: TourState): string {
+  const badge = tourReplayBadge(tour);
+  const counter = tourCounter(tour);
+  const progress = renderProgress(tour.sections, tour.index, tour.total);
+  return `
       <header class="tour">
-        <div class="eyebrow">${tour.isReplay ? `<span class="badge">Replay · ${escapeHtml(formatWhen(tour.createdAt))}</span> ` : ''}${isFirst ? counter : `${counter} · ${escapeHtml(tour.title)}`}</div>
-        ${renderProgress(tour.sections, tour.index, tour.total)}
-      </header>`);
-    const queued = state.queued ?? [];
-    if (queued.length > 0) {
-      const titles = queued.map((queuedTour) => escapeHtml(queuedTour.title)).join(', ');
-      parts.push(
-        `<div class="queue-notice">${icon('play')}<span>${plural(queued.length, 'tour')} queued: ${titles} will play next.</span></div>`,
-      );
-    }
-    if (tour.current && !state.refreshing) {
-      parts.push(await renderStep(md, tour.current, tour.index, tour.total, tour.question, intro, tour.sections));
-    } else if (state.refreshing) {
-      parts.push(renderTourSkeleton());
-    } else if (intro) {
-      parts.push(`<section class="card step">${intro}</section>`);
-    }
-  } else {
-    parts.push(`
+        <div class="eyebrow">${badge}${counter}</div>
+        ${progress}
+      </header>`;
+}
+
+function tourQueueNotice(state: GuideState): string {
+  const queued = state.queued ?? [];
+  if (queued.length === 0) {
+    return '';
+  }
+  const titles = queued.map((queuedTour) => escapeHtml(queuedTour.title)).join(', ');
+  const count = plural(queued.length, 'tour');
+  const playIcon = icon('play');
+  return `<div class="queue-notice">${playIcon}<span>${count} queued: ${titles} will play next.</span></div>`;
+}
+
+async function renderCurrentTourSection(input: TourStepInput): Promise<string> {
+  const { md, state, tour, intro } = input;
+  const current = tour.current;
+  if (current && !state.refreshing) {
+    const stepInput: RenderStepInput = {
+      md,
+      step: current,
+      index: tour.index,
+      total: tour.total,
+      question: tour.question,
+      intro,
+      sections: tour.sections,
+    };
+    return renderStep(stepInput);
+  }
+  if (state.refreshing) {
+    return renderTourSkeleton();
+  }
+  if (!intro) {
+    return '';
+  }
+  return `<section class="card step">${intro}</section>`;
+}
+
+async function tourParts(context: RenderStateContext, tour: TourState): Promise<string[]> {
+  const { md, state } = context;
+  const overviewPromise = tourOverviewHtml(md, tour);
+  const benefitPromise = tourBenefitHtml(md, tour);
+  const overviewAndBenefit = await Promise.all([overviewPromise, benefitPromise]);
+  const [overview, benefit] = overviewAndBenefit;
+  const intro = tourIntroHtml(tour, overview, benefit);
+  const header = tourHeaderHtml(tour);
+  const queue = tourQueueNotice(state);
+  const currentInput: TourStepInput = { md, state, tour, intro };
+  const currentSection = await renderCurrentTourSection(currentInput);
+  return [header, queue, currentSection];
+}
+
+function emptyTourParts(state: GuideState, history: HistoryView): string[] {
+  const emptyMascot = animatedMascot('empty-mascot', 'look');
+  const section = `
       <section class="empty">
-        ${animatedMascot('empty-mascot', 'look')}
+        ${emptyMascot}
         <h2>No tour running</h2>
         <p>Ask Claude Code for a change and I'll walk you through what shipped.</p>
         <p class="empty-hint">Run <code>/braniac:tour</code> to start a tour now.</p>
-      </section>`);
-    parts.push(renderPointsCard(state.points));
-    parts.push(renderHistory(history, state));
-  }
+      </section>`;
+  const points = renderPointsCard(state.points);
+  const historyHtml = renderHistory(history, state);
+  return [section, points, historyHtml];
+}
 
-  const sessionId = state.tour?.sessionId;
-  if (sessionId !== undefined && state.exchanges.length > 0) {
-    const visible = state.exchanges.filter(
-      (exchange) => exchange.sessionId === undefined || exchange.sessionId === sessionId,
-    );
-    const questions = questionsView(visible, state.questionsPage ?? 0, sessionId);
-    const updates = [...visible].reverse().filter((exchange) => !exchange.question && exchange.answer);
-    if (questions.total > 0) {
-      const exchanges = await Promise.all(questions.exchanges.map((exchange) => renderExchange(md, exchange)));
-      parts.push(
-        `<section class="qa"><h4>Questions</h4>${exchanges.join('')}${renderQuestionsPager(questions)}</section>`,
-      );
-    }
-    if (updates.length > 0) {
-      const exchanges = await Promise.all(updates.map((exchange) => renderExchange(md, exchange)));
-      parts.push(`<section class="qa updates"><h4>Updates from Claude</h4>${exchanges.join('')}</section>`);
-    }
+async function mainContentParts(context: RenderStateContext): Promise<string[]> {
+  const { md, state, history } = context;
+  const recall = state.recall;
+  if (recall?.active) {
+    const rendered = await renderRecall(md, recall);
+    return [rendered];
   }
-
-  if (tour && !state.recall?.active) {
-    parts.push(renderOutline(tour));
-    parts.push(renderHistory(history, state));
+  const tour = state.tour;
+  if (tour) {
+    return tourParts(context, tour);
   }
+  return emptyTourParts(state, history);
+}
 
+function qaSessionId(state: GuideState): string | undefined {
+  const tour = state.tour;
+  if (!tour) {
+    return undefined;
+  }
+  return tour.sessionId;
+}
+
+function questionsPage(state: GuideState): number {
+  return state.questionsPage ?? 0;
+}
+
+function visibleExchanges(state: GuideState, sessionId: string): Exchange[] {
+  return state.exchanges.filter((exchange) => exchange.sessionId === undefined || exchange.sessionId === sessionId);
+}
+
+function questionUpdates(visible: Exchange[]): Exchange[] {
+  const reversed = [...visible].reverse();
+  return reversed.filter((exchange) => !exchange.question && exchange.answer);
+}
+
+async function qaParts(context: RenderStateContext): Promise<string[]> {
+  const { md, state } = context;
+  const sessionId = qaSessionId(state);
+  if (sessionId === undefined) {
+    return [];
+  }
+  if (state.exchanges.length === 0) {
+    return [];
+  }
+  const visible = visibleExchanges(state, sessionId);
+  const page = questionsPage(state);
+  const questions = questionsView(visible, page, sessionId);
+  const updates = questionUpdates(visible);
+  const parts: string[] = [];
+  if (questions.total > 0) {
+    const exchangePromises = questions.exchanges.map((exchange) => renderExchange(md, exchange));
+    const exchanges = await Promise.all(exchangePromises);
+    const joined = exchanges.join('');
+    const pager = renderQuestionsPager(questions);
+    parts.push(`<section class="qa"><h4>Questions</h4>${joined}${pager}</section>`);
+  }
+  if (updates.length > 0) {
+    const exchangePromises = updates.map((exchange) => renderExchange(md, exchange));
+    const exchanges = await Promise.all(exchangePromises);
+    const joined = exchanges.join('');
+    parts.push(`<section class="qa updates"><h4>Updates from Claude</h4>${joined}</section>`);
+  }
+  return parts;
+}
+
+function tourSidebarParts(state: GuideState, history: HistoryView): string[] {
+  const tour = state.tour;
+  const recall = state.recall;
+  if (!tour) {
+    return [];
+  }
+  if (recall?.active) {
+    return [];
+  }
+  const outline = renderOutline(tour);
+  const historyHtml = renderHistory(history, state);
+  return [outline, historyHtml];
+}
+
+export async function renderState(md: Markdown, ...args: RenderStateArgs): Promise<string> {
+  const [state, history, view] = args;
+  if (view.isOnboarding || view.isEditing) {
+    const onboarding = renderOnboarding(view.profile, view.isEditing, view.offerTelemetry);
+    return onboarding;
+  }
+  const warning = renderPluginWarning();
+  const parts: string[] = [`<div class="plugin-warning">${warning}</div>`];
+  const context: RenderStateContext = { md, state, history };
+  const mainParts = await mainContentParts(context);
+  parts.push(...mainParts);
+  const qa = await qaParts(context);
+  parts.push(...qa);
+  const sidebar = tourSidebarParts(state, history);
+  parts.push(...sidebar);
   return parts.join('');
 }
 
-export { diagramPageHtml, guidePageHtml } from './guidePage';
 export type { PageOptions } from './guidePage';
+export { diagramPageHtml, guidePageHtml } from './guidePage';
 export { escapeHtml } from './html';

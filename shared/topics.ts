@@ -53,15 +53,72 @@ export type Profile = {
 
 const isLevel = (value: unknown): value is Level => LEVELS.some((level) => level.id === value);
 
-const isQuizQuestions = (value: unknown): value is QuizQuestions =>
-  QUIZ_QUESTIONS.some((count) => count === value);
+const isQuizQuestions = (value: unknown): value is QuizQuestions => QUIZ_QUESTIONS.some((count) => count === value);
+
+function isRecord(raw: unknown): raw is Record<string, unknown> {
+  if (!raw || typeof raw !== 'object') {
+    return false;
+  }
+  return true;
+}
+
+function recordOf(raw: unknown): Record<string, unknown> {
+  if (raw && typeof raw === 'object') {
+    return raw as Record<string, unknown>;
+  }
+  return {};
+}
+
+function goalId(goal: unknown): string | undefined {
+  if (typeof goal === 'string') {
+    return goal;
+  }
+  if (goal && typeof goal === 'object') {
+    return (goal as Partial<Goal>).id;
+  }
+  return undefined;
+}
+
+function goalIdsOf(raw: unknown): Array<string | undefined> {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw.map(goalId);
+}
+
+function focusOf(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') {
+    return undefined;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  return trimmed.slice(0, MAX_FOCUS_LENGTH);
+}
+
+function updatedAtOf(raw: unknown): number {
+  if (typeof raw === 'number') {
+    return raw;
+  }
+  return Date.now();
+}
+
+function hasGoalOrFocus(goals: Goal[], focus: string | undefined): boolean {
+  return goals.length > 0 || Boolean(focus);
+}
 
 export function toQuizSettings(raw: unknown): QuizSettings {
-  const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  return {
-    enabled: typeof value.enabled === 'boolean' ? value.enabled : DEFAULT_QUIZ_SETTINGS.enabled,
-    questions: isQuizQuestions(value.questions) ? value.questions : DEFAULT_QUIZ_SETTINGS.questions,
-  };
+  const value = recordOf(raw);
+  let enabled = DEFAULT_QUIZ_SETTINGS.enabled;
+  if (typeof value.enabled === 'boolean') {
+    enabled = value.enabled;
+  }
+  let questions = DEFAULT_QUIZ_SETTINGS.questions;
+  if (isQuizQuestions(value.questions)) {
+    questions = value.questions;
+  }
+  return { enabled, questions };
 }
 
 export function quizSettingsOf(profile: Profile | undefined): QuizSettings {
@@ -69,23 +126,20 @@ export function quizSettingsOf(profile: Profile | undefined): QuizSettings {
 }
 
 export function toProfile(raw: unknown): Profile | undefined {
-  if (!raw || typeof raw !== 'object') {
+  if (!isRecord(raw)) {
     return undefined;
   }
-  const value = raw as Record<string, unknown>;
+  const value = raw;
   if (!isLevel(value.level)) {
     return undefined;
   }
-  const ids = Array.isArray(value.goals)
-    ? value.goals.map((goal) => (typeof goal === 'string' ? goal : (goal as Goal | null)?.id))
-    : [];
+  const ids = goalIdsOf(value.goals);
   const goals: Goal[] = TOPICS.filter((topic) => ids.includes(topic.id)).map((topic) => ({
     id: topic.id,
     label: topic.label,
   }));
-  const focus =
-    typeof value.focus === 'string' && value.focus.trim() ? value.focus.trim().slice(0, MAX_FOCUS_LENGTH) : undefined;
-  if (goals.length === 0 && !focus) {
+  const focus = focusOf(value.focus);
+  if (!hasGoalOrFocus(goals, focus)) {
     return undefined;
   }
   return {
@@ -94,7 +148,7 @@ export function toProfile(raw: unknown): Profile | undefined {
     goals,
     focus,
     quiz: toQuizSettings(value.quiz),
-    updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : Date.now(),
+    updatedAt: updatedAtOf(value.updatedAt),
   };
 }
 

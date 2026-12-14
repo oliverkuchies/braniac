@@ -33,3 +33,5 @@ scripts/**
 storybook-static/**
 tsconfig.stories.json
 debug-storybook.log
+eslint.config.mjs
+.prettierrc.json

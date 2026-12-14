@@ -1,11 +1,12 @@
 import * as fs from 'fs/promises';
 import * as vscode from 'vscode';
-import { readJson, writeJson } from './bridge';
-import { PROFILE_FILE } from './braniacPaths';
-import { Profile, toProfile } from '../shared/topics';
 
-export { LEVELS, MAX_FOCUS_LENGTH, TOPICS, levelLabel, toProfile } from '../shared/topics';
+import { Profile, toProfile } from '../shared/topics';
+import { PROFILE_FILE } from './braniacPaths';
+import { readJson, writeJson } from './bridge';
+
 export type { Goal, Level, Profile, TopicId } from '../shared/topics';
+export { levelLabel, LEVELS, MAX_FOCUS_LENGTH, TOPICS, toProfile } from '../shared/topics';
 
 const POLL_MS = 2000;
 
@@ -61,8 +62,16 @@ export class ProfileStore implements vscode.Disposable {
       return;
     }
     this.mtime = mtime;
-    this.current = mtime === undefined ? undefined : toProfile(await readJson<unknown>(PROFILE_FILE));
+    this.current = await this.loadProfile(mtime);
     this.isLoaded = true;
     this.emitter.fire();
+  }
+
+  private async loadProfile(mtime: number | undefined): Promise<Profile | undefined> {
+    if (mtime === undefined) {
+      return undefined;
+    }
+    const raw = await readJson<unknown>(PROFILE_FILE);
+    return toProfile(raw);
   }
 }

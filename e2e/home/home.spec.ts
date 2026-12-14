@@ -1,5 +1,9 @@
 import { expect, test } from '../support/harness';
 
+const HISTORY_SESSION = '.history-session';
+const SESSION_NEW = 'session-new';
+const A_NEW_SESSION = 'A new session';
+
 test('shows the brain cells card and an empty history', async ({ files, launch }) => {
   files.writeProfile();
   const session = await launch();
@@ -11,18 +15,18 @@ test('shows the brain cells card and an empty history', async ({ files, launch }
   await expect(frame.locator('.interests')).toHaveCount(0);
   await expect(frame.locator('.brand-settings')).toBeVisible();
   await expect(frame.locator('.history-empty')).toContainText('No past tours for this project yet');
-  await expect(frame.locator('.history-session')).toHaveCount(0);
+  await expect(frame.locator(HISTORY_SESSION)).toHaveCount(0);
 });
 
 test('refreshes the past sessions from the refresh button', async ({ files, launch }) => {
   files.writeProfile();
   const session = await launch();
   const frame = await session.openGuide('.empty');
-  await expect(frame.locator('.history-session')).toHaveCount(0);
+  await expect(frame.locator(HISTORY_SESSION)).toHaveCount(0);
 
-  files.writeHistoryTour('session-new', {
+  files.writeHistoryTour(SESSION_NEW, {
     id: 'tour-new',
-    sessionId: 'session-new',
+    sessionId: SESSION_NEW,
     title: 'A new past tour',
     cwd: files.paths.workspace,
     createdAt: Date.now(),
@@ -35,15 +39,15 @@ test('refreshes the past sessions from the refresh button', async ({ files, laun
       },
     ],
   });
-  files.writeSession('session-new', {
-    sessionId: 'session-new',
+  files.writeSession(SESSION_NEW, {
+    sessionId: SESSION_NEW,
     cwd: files.paths.workspace,
-    title: 'A new session',
+    title: A_NEW_SESSION,
     startedAt: Date.now(),
     updatedAt: Date.now(),
   });
 
   await frame.locator('[data-action="refreshHistory"]').click();
-  await expect(frame.locator('.history-session')).toHaveCount(1);
-  await expect(frame.locator('.history-session')).toContainText('A new session');
+  await expect(frame.locator(HISTORY_SESSION)).toHaveCount(1);
+  await expect(frame.locator(HISTORY_SESSION)).toContainText(A_NEW_SESSION);
 });

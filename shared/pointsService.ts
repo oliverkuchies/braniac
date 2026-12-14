@@ -1,5 +1,8 @@
 import type { AnswerReward, RecallRating, SectionKind } from './protocol';
 
+const QUIZ_COMPLETE_KIND = 'quiz-complete';
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
 export const REWARD_POINTS = {
   gotIt: 3,
   shaky: 1,
@@ -9,7 +12,7 @@ export const REWARD_POINTS = {
   skip: 0,
 } as const;
 
-export const REWARD_KINDS = ['answer', 'miss', 'quiz-complete', 'skip', 'badge'] as const;
+export const REWARD_KINDS = ['answer', 'miss', QUIZ_COMPLETE_KIND, 'skip', 'badge'] as const;
 
 export type RewardKind = (typeof REWARD_KINDS)[number];
 
@@ -132,6 +135,69 @@ export type PointsView = {
   topic?: TopicStrength;
 };
 
+type TopicBucket = {
+  kept: number;
+  reviewed: number;
+};
+
+type TopicBest = {
+  kind: SectionKind;
+  kept: number;
+  reviewed: number;
+};
+
+type EventTally = {
+  total: number;
+  quizzes: number;
+  week: number;
+  earned: Set<BadgeId>;
+  weekStart: number;
+};
+
+function topicKind(item: RewardItem): SectionKind | undefined {
+  if (item.attemptedAt === undefined) {
+    return undefined;
+  }
+  const kind = item.sectionKind;
+  if (!kind) {
+    return undefined;
+  }
+  if (kind === 'other') {
+    return undefined;
+  }
+  return kind;
+}
+
+function isBetterTopic(best: TopicBest | undefined, kind: SectionKind, bucket: TopicBucket): boolean {
+  if (!best) {
+    return true;
+  }
+  const ratio = bucket.kept / bucket.reviewed;
+  const bestRatio = best.kept / best.reviewed;
+  if (ratio > bestRatio) {
+    return true;
+  }
+  return ratio === bestRatio && bucket.reviewed > best.reviewed;
+}
+
+function isAnsweredSince(item: RewardItem, since: number): boolean {
+  if (item.attemptedAt === undefined) {
+    return false;
+  }
+  return item.attemptedAt >= since;
+}
+
+function isSkipEvent(event: RewardEvent): boolean {
+  return event.kind === 'skip';
+}
+
+function resolveSince(since: number | undefined): number {
+  if (since === undefined) {
+    return 0;
+  }
+  return since;
+}
+
 export class PointsService {
   floor(value: number): number {
     return Math.max(0, value);
@@ -152,7 +218,8 @@ export class PointsService {
   }
 
   answerReward(rating: RecallRating): AnswerReward {
-    const points = this.floor(this.pointsForRating(rating));
+    const rawPoints = this.pointsForRating(rating);
+    const points = this.floor(rawPoints);
     if (rating === 'got-it') {
       return { points, mood: 'happy', text: 'Locked in.' };
     }
@@ -179,7 +246,11 @@ export class PointsService {
   }
 
   badgeKey(badge: BadgeId, suffix = ''): string {
-    return `badge:${badge}${suffix ? `:${suffix}` : ''}`;
+    let suffixPart = '';
+    if (suffix) {
+      suffixPart = `:${suffix}`;
+    }
+    return `badge:${badge}${suffixPart}`;
   }
 
   tierFor(total: number): TierView {
@@ -191,23 +262,14 @@ export class PointsService {
       }
     }
     const tier = TIERS[index];
-    const nextTier = TIERS[index + 1];
+    const tierNext = TIERS[index + 1];
+    const next = this.nextTierView(tier, tierNext, score);
     return {
       id: tier.id,
       label: tier.label,
       description: tier.description,
       at: tier.at,
-      next: nextTier
-        ? {
-            label: nextTier.label,
-            at: nextTier.at,
-            remaining: nextTier.at - score,
-            progress:
-              nextTier.at > tier.at
-                ? Math.min(1, Math.max(0, (score - tier.at) / (nextTier.at - tier.at)))
-                : 0,
-          }
-        : undefined,
+      next,
     };
   }
 
@@ -216,64 +278,27 @@ export class PointsService {
     if (reviewed.length === 0) {
       return undefined;
     }
-    const kept = reviewed.filter((item) => item.lastRating && this.isCorrectRating(item.lastRating)).length;
+    const kept = reviewed.filter((item) => this.isKept(item)).length;
     return { kept, reviewed: reviewed.length, ratio: kept / reviewed.length };
   }
 
   topicStrength(items: RewardItem[]): TopicStrength | undefined {
-    const totals = new Map<SectionKind, { kept: number; reviewed: number }>();
+    const totals = new Map<SectionKind, TopicBucket>();
     for (const item of items) {
-      if (item.attemptedAt === undefined || !item.sectionKind || item.sectionKind === 'other') {
-        continue;
-      }
-      const bucket = totals.get(item.sectionKind) ?? { kept: 0, reviewed: 0 };
-      bucket.reviewed += 1;
-      if (item.lastRating && this.isCorrectRating(item.lastRating)) {
-        bucket.kept += 1;
-      }
-      totals.set(item.sectionKind, bucket);
+      this.addTopicItem(totals, item);
     }
-    let best: { kind: SectionKind; kept: number; reviewed: number } | undefined;
-    for (const [kind, bucket] of totals) {
-      if (bucket.reviewed < 2) {
-        continue;
-      }
-      const ratio = bucket.kept / bucket.reviewed;
-      const bestRatio = best ? best.kept / best.reviewed : -1;
-      if (!best || ratio > bestRatio || (ratio === bestRatio && bucket.reviewed > best.reviewed)) {
-        best = { kind, ...bucket };
-      }
-    }
-    return best
-      ? { label: SECTION_LABELS[best.kind], kept: best.kept, reviewed: best.reviewed }
-      : undefined;
+    return this.bestTopic(totals);
   }
 
   summary(events: RewardEvent[], now = Date.now(), items: RewardItem[] = []): PointsView {
-    const weekStart = now - 7 * 24 * 60 * 60 * 1000;
-    const earned = new Set<BadgeId>();
-    let total = 0;
-    let quizzes = 0;
-    let week = 0;
-    for (const event of events) {
-      const points = this.eventPoints(event);
-      total += points;
-      if (event.kind === 'quiz-complete') {
-        quizzes += 1;
-      }
-      if (event.badge) {
-        earned.add(event.badge);
-      }
-      if (event.at >= weekStart) {
-        week += points;
-      }
-    }
-    const score = this.floor(total);
+    const tally = this.tallyEvents(events, now);
+    const score = this.floor(tally.total);
+    const badges = BADGE_IDS.filter((badge) => tally.earned.has(badge));
     return {
       total: score,
-      quizzes,
-      badges: BADGE_IDS.filter((badge) => earned.has(badge)),
-      week: this.floor(week),
+      quizzes: tally.quizzes,
+      badges,
+      week: this.floor(tally.week),
       tier: this.tierFor(score),
       retention: this.retentionOf(items),
       topic: this.topicStrength(items),
@@ -283,35 +308,141 @@ export class PointsService {
   quizSummary(
     items: RewardItem[],
     tourEvents: RewardEvent[],
-    allEvents: RewardEvent[],
-    since = 0,
+    ...rest: [allEvents: RewardEvent[], since?: number]
   ): QuizRewardView {
+    const allEvents = rest[0];
+    const since = resolveSince(rest[1]);
     const current = tourEvents.filter((event) => event.at >= since);
-    const answered = items.filter(
-      (item) => item.attemptedAt !== undefined && item.attemptedAt >= since,
-    ).length;
-    const correct = items.filter(
-      (item) => item.lastRating === 'got-it' || item.lastRating === 'shaky',
-    ).length;
-    const completed = current.some((event) => event.kind === 'quiz-complete');
-    const skipped = current.some((event) => event.kind === 'skip') && !completed;
+    const answered = items.filter((item) => isAnsweredSince(item, since)).length;
+    const correct = items.filter((item) => this.isCorrectItem(item)).length;
+    const completed = current.some((event) => event.kind === QUIZ_COMPLETE_KIND);
+    let skipped = false;
+    if (!completed) {
+      skipped = current.some(isSkipEvent);
+    }
     const badges = new Set<BadgeId>();
     for (const event of current) {
       if (event.badge) {
         badges.add(event.badge);
       }
     }
+    const allPoints = this.sumEventPoints(allEvents);
+    const earnedPoints = this.sumEventPoints(current);
+    const quizzes = allEvents.filter((event) => event.kind === QUIZ_COMPLETE_KIND).length;
     return {
-      total: this.floor(allEvents.reduce((sum, event) => sum + this.eventPoints(event), 0)),
-      quizzes: allEvents.filter((event) => event.kind === 'quiz-complete').length,
-      badges: [...badges],
-      earned: this.floor(current.reduce((sum, event) => sum + this.eventPoints(event), 0)),
+      total: this.floor(allPoints),
+      quizzes,
+      badges: Array.from(badges),
+      earned: this.floor(earnedPoints),
       correct,
       answered,
       totalItems: items.length,
       completed,
       skipped,
     };
+  }
+
+  private nextTierView(tier: Tier, nextTier: Tier | undefined, score: number): TierView['next'] {
+    if (!nextTier) {
+      return undefined;
+    }
+    let progress = 0;
+    if (nextTier.at > tier.at) {
+      const span = nextTier.at - tier.at;
+      const ratio = (score - tier.at) / span;
+      const low = Math.max(0, ratio);
+      progress = Math.min(1, low);
+    }
+    return {
+      label: nextTier.label,
+      at: nextTier.at,
+      remaining: nextTier.at - score,
+      progress,
+    };
+  }
+
+  private isKept(item: RewardItem): boolean {
+    const rating = item.lastRating;
+    if (!rating) {
+      return false;
+    }
+    return this.isCorrectRating(rating);
+  }
+
+  private isCorrectItem(item: RewardItem): boolean {
+    const rating = item.lastRating;
+    if (!rating) {
+      return false;
+    }
+    return rating === 'got-it' || rating === 'shaky';
+  }
+
+  private addTopicItem(totals: Map<SectionKind, TopicBucket>, item: RewardItem): void {
+    const kind = topicKind(item);
+    if (!kind) {
+      return;
+    }
+    let bucket = totals.get(kind);
+    if (!bucket) {
+      bucket = { kept: 0, reviewed: 0 };
+    }
+    bucket.reviewed += 1;
+    if (this.isKept(item)) {
+      bucket.kept += 1;
+    }
+    totals.set(kind, bucket);
+  }
+
+  private bestTopic(totals: Map<SectionKind, TopicBucket>): TopicStrength | undefined {
+    let best: TopicBest | undefined;
+    for (const [kind, bucket] of totals) {
+      if (bucket.reviewed < 2) {
+        continue;
+      }
+      if (isBetterTopic(best, kind, bucket)) {
+        best = { kind, ...bucket };
+      }
+    }
+    if (!best) {
+      return undefined;
+    }
+    return { label: SECTION_LABELS[best.kind], kept: best.kept, reviewed: best.reviewed };
+  }
+
+  private tallyEvents(events: RewardEvent[], now: number): EventTally {
+    const tally: EventTally = {
+      total: 0,
+      quizzes: 0,
+      week: 0,
+      earned: new Set<BadgeId>(),
+      weekStart: now - WEEK_MS,
+    };
+    for (const event of events) {
+      this.addEvent(tally, event);
+    }
+    return tally;
+  }
+
+  private addEvent(tally: EventTally, event: RewardEvent): void {
+    const points = this.eventPoints(event);
+    tally.total += points;
+    if (event.kind === QUIZ_COMPLETE_KIND) {
+      tally.quizzes += 1;
+    }
+    if (event.badge) {
+      tally.earned.add(event.badge);
+    }
+    if (event.at >= tally.weekStart) {
+      tally.week += points;
+    }
+  }
+
+  private sumEventPoints(events: RewardEvent[]): number {
+    let sum = 0;
+    for (const event of events) {
+      sum += this.eventPoints(event);
+    }
+    return sum;
   }
 }
 

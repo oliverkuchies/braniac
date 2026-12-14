@@ -1,23 +1,55 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
+
+import { pointsService, type PointsView, type QuizRewardView, REWARD_POINTS, type RewardEvent } from './pointsService';
 import type { RecallRating, StepCheckState, Tour } from './protocol';
 import {
-  normalizeLearning,
-  recallItemsFor,
-  stepCheckKey,
   type LearningFile,
+  normalizeLearning,
   type RecallItem,
+  recallItemsFor,
   type StepCheck,
+  stepCheckKey,
 } from './recall';
-import {
-  REWARD_POINTS,
-  pointsService,
-  type PointsView,
-  type QuizRewardView,
-  type RewardEvent,
-} from './pointsService';
 
 const POLL_MS = 2000;
+const CLEAN_SWEEP_BADGE = 'clean-sweep';
+const FIRST_LIGHT_BADGE = 'first-light';
+const RECOVERY_BADGE = 'recovery';
+
+type QuizScope = {
+  sessionId: string;
+  tourId: string;
+};
+
+type CleanSweepInput = QuizScope & {
+  items: RecallItem[];
+  now: number;
+};
+
+function resolveTimestamp(value: number | undefined): number {
+  if (value === undefined) {
+    return Date.now();
+  }
+  return value;
+}
+
+function isSkippedEvent(event: RewardEvent, sessionId: string, tourId: string): boolean {
+  if (event.kind !== 'skip') {
+    return false;
+  }
+  if (event.sessionId !== sessionId) {
+    return false;
+  }
+  return event.tourId === tourId;
+}
+
+function isAttemptedSince(item: RecallItem, since: number): boolean {
+  if (item.attemptedAt === undefined) {
+    return false;
+  }
+  return item.attemptedAt >= since;
+}
 
 export class LearningStore {
   private items = new Map<string, RecallItem>();
@@ -42,7 +74,8 @@ export class LearningStore {
   }
 
   all(): RecallItem[] {
-    return [...this.items.values()];
+    const values = this.items.values();
+    return Array.from(values);
   }
 
   get(id: string): RecallItem | undefined {
@@ -54,7 +87,8 @@ export class LearningStore {
   }
 
   stepCheck(sessionId: string, tourId: string, step: number): StepCheckState | undefined {
-    return this.checks.get(stepCheckKey(sessionId, tourId, step))?.state;
+    const key = stepCheckKey(sessionId, tourId, step);
+    return this.checks.get(key)?.state;
   }
 
   checksForTour(sessionId: string, tourId: string): Map<number, StepCheckState> {
@@ -69,14 +103,17 @@ export class LearningStore {
 
   quizReward(sessionId: string, tourId: string, since = 0): QuizRewardView {
     const items = this.forTour(sessionId, tourId);
-    const tourEvents = [...this.rewards.values()].filter(
-      (event) => event.sessionId === sessionId && event.tourId === tourId,
-    );
-    return pointsService.quizSummary(items, tourEvents, [...this.rewards.values()], since);
+    const rewardValues = this.rewards.values();
+    const allRewards = Array.from(rewardValues);
+    const tourEvents = allRewards.filter((event) => event.sessionId === sessionId && event.tourId === tourId);
+    return pointsService.quizSummary(items, tourEvents, allRewards, since);
   }
 
   points(now = Date.now()): PointsView {
-    return pointsService.summary([...this.rewards.values()], now, this.all());
+    const rewardValues = this.rewards.values();
+    const allRewards = Array.from(rewardValues);
+    const allItems = this.all();
+    return pointsService.summary(allRewards, now, allItems);
   }
 
   async markAttempted(id: string, now = Date.now()): Promise<void> {
@@ -89,83 +126,40 @@ export class LearningStore {
     await this.save();
   }
 
-  async completeQuiz(
-    sessionId: string,
-    tourId: string,
-    ids?: string[],
-    now = Date.now(),
-  ): Promise<boolean> {
+  async completeQuiz(sessionId: string, tourId: string, ...rest: [ids?: string[], now?: number]): Promise<boolean> {
+    const ids = rest[0];
+    const now = resolveTimestamp(rest[1]);
     await this.load();
-    const scope = ids ? new Set(ids) : undefined;
-    const items = this.forTour(sessionId, tourId).filter(
-      (item) => scope === undefined || scope.has(item.id),
-    );
-    if (items.length === 0 || items.some((item) => item.attemptedAt === undefined)) {
+    const items = this.quizItems(sessionId, tourId, ids);
+    if (this.hasUnattempted(items)) {
       return false;
     }
-    let changed = false;
-    for (const [id, event] of this.rewards) {
-      if (
-        event.kind === 'skip' &&
-        event.sessionId === sessionId &&
-        event.tourId === tourId &&
-        this.rewards.delete(id)
-      ) {
-        changed = true;
-      }
-    }
-    const completed = pointsService.quizCompleteKey(sessionId, tourId);
-    if (!this.rewards.has(completed)) {
-      this.rewards.set(completed, {
-        id: completed,
-        kind: 'quiz-complete',
-        value: REWARD_POINTS.quizComplete,
-        at: now,
-        sessionId,
-        tourId,
-      });
-      changed = true;
-    }
-    if (items.every((item) => item.lastRating === 'got-it')) {
-      const clean = pointsService.badgeKey('clean-sweep', `${sessionId}:${tourId}`);
-      if (!this.rewards.has(clean)) {
-        this.rewards.set(clean, {
-          id: clean,
-          kind: 'badge',
-          value: REWARD_POINTS.cleanSweep,
-          at: now,
-          sessionId,
-          tourId,
-          badge: 'clean-sweep',
-        });
-        changed = true;
-      }
-    }
+    const removed = this.removeSkipped(sessionId, tourId);
+    const completed = this.recordQuizComplete(sessionId, tourId, now);
+    const clean = this.recordCleanSweep({ items, sessionId, tourId, now });
+    const outcomes = [removed, completed, clean];
+    const changed = outcomes.some(Boolean);
     if (changed) {
       await this.save();
     }
     return changed;
   }
 
-  async skipQuiz(
-    sessionId: string,
-    tourId: string,
-    since: number,
-    now = Date.now(),
-  ): Promise<boolean> {
+  async skipQuiz(sessionId: string, tourId: string, ...rest: [since: number, now?: number]): Promise<boolean> {
+    const since = rest[0];
+    const now = resolveTimestamp(rest[1]);
     await this.load();
     const items = this.forTour(sessionId, tourId);
-    if (
-      items.length === 0 ||
-      this.rewards.has(pointsService.quizCompleteKey(sessionId, tourId)) ||
-      items.some((item) => item.attemptedAt !== undefined && item.attemptedAt >= since)
-    ) {
+    if (items.length === 0) {
+      return false;
+    }
+    if (this.hasAttemptedSince(items, since)) {
+      return false;
+    }
+    if (this.alreadySkipped(sessionId, tourId, since)) {
       return false;
     }
     const key = pointsService.skipKey(sessionId, tourId, since);
-    if (this.rewards.has(key)) {
-      return false;
-    }
     this.rewards.set(key, {
       id: key,
       kind: 'skip',
@@ -181,37 +175,27 @@ export class LearningStore {
   async setStepCheck(
     sessionId: string,
     tourId: string,
-    step: number,
-    state: StepCheckState,
-    now = Date.now(),
+    ...rest: [step: number, state: StepCheckState, now?: number]
   ): Promise<void> {
+    const [step, state, now = Date.now()] = rest;
     await this.load();
-    this.checks.set(stepCheckKey(sessionId, tourId, step), { sessionId, tourId, step, state, at: now });
+    const key = stepCheckKey(sessionId, tourId, step);
+    this.checks.set(key, { sessionId, tourId, step, state, at: now });
     await this.save();
   }
 
   async seedTour(tour: Tour, now = Date.now(), limit?: number): Promise<RecallItem[]> {
-    return this.seedItems(recallItemsFor(tour, now).slice(0, limit), now);
+    const items = recallItemsFor(tour, now).slice(0, limit);
+    return this.seedItems(items, now);
   }
 
-  async seedItems(items: RecallItem[], now = Date.now()): Promise<RecallItem[]> {
+  async seedItems(items: RecallItem[], _now = Date.now()): Promise<RecallItem[]> {
     await this.load();
     let changed = false;
     for (const item of items) {
       const existing = this.items.get(item.id);
       if (existing) {
-        existing.tourTitle = item.tourTitle;
-        existing.kind = item.kind;
-        existing.question = item.question;
-        existing.answer = item.answer;
-        existing.hint = item.hint;
-        existing.concept = item.concept;
-        existing.why = item.why;
-        existing.step = item.step;
-        existing.file = item.file;
-        existing.line = item.line;
-        existing.endLine = item.endLine;
-        existing.code = item.code;
+        this.updateSeedItem(existing, item);
         changed = true;
       } else {
         this.items.set(item.id, { ...item });
@@ -226,10 +210,11 @@ export class LearningStore {
 
   async record(
     id: string,
-    answer: string,
-    rating: RecallRating,
-    now = Date.now(),
+    ...rest: [answer: string, rating: RecallRating, now?: number]
   ): Promise<RecallItem | undefined> {
+    const answer = rest[0];
+    const rating = rest[1];
+    const now = resolveTimestamp(rest[2]);
     await this.load();
     const item = this.items.get(id);
     if (!item) {
@@ -243,6 +228,100 @@ export class LearningStore {
     this.awardAnswer(item, rating, now);
     await this.save();
     return item;
+  }
+
+  private updateSeedItem(existing: RecallItem, item: RecallItem): void {
+    existing.tourTitle = item.tourTitle;
+    existing.kind = item.kind;
+    existing.question = item.question;
+    existing.answer = item.answer;
+    existing.hint = item.hint;
+    existing.concept = item.concept;
+    existing.why = item.why;
+    existing.step = item.step;
+    existing.file = item.file;
+    existing.line = item.line;
+    existing.endLine = item.endLine;
+    existing.code = item.code;
+  }
+
+  private quizItems(sessionId: string, tourId: string, ids: string[] | undefined): RecallItem[] {
+    const items = this.forTour(sessionId, tourId);
+    if (ids === undefined) {
+      return items;
+    }
+    const scope = new Set(ids);
+    return items.filter((item) => scope.has(item.id));
+  }
+
+  private hasUnattempted(items: RecallItem[]): boolean {
+    if (items.length === 0) {
+      return true;
+    }
+    return items.some((item) => item.attemptedAt === undefined);
+  }
+
+  private removeSkipped(sessionId: string, tourId: string): boolean {
+    let changed = false;
+    for (const [id, event] of this.rewards) {
+      if (!isSkippedEvent(event, sessionId, tourId)) {
+        continue;
+      }
+      if (this.rewards.delete(id)) {
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  private recordQuizComplete(sessionId: string, tourId: string, now: number): boolean {
+    const completed = pointsService.quizCompleteKey(sessionId, tourId);
+    if (this.rewards.has(completed)) {
+      return false;
+    }
+    this.rewards.set(completed, {
+      id: completed,
+      kind: 'quiz-complete',
+      value: REWARD_POINTS.quizComplete,
+      at: now,
+      sessionId,
+      tourId,
+    });
+    return true;
+  }
+
+  private recordCleanSweep({ items, sessionId, tourId, now }: CleanSweepInput): boolean {
+    if (!items.every((item) => item.lastRating === 'got-it')) {
+      return false;
+    }
+    const suffix = `${sessionId}:${tourId}`;
+    const clean = pointsService.badgeKey(CLEAN_SWEEP_BADGE, suffix);
+    if (this.rewards.has(clean)) {
+      return false;
+    }
+    this.rewards.set(clean, {
+      id: clean,
+      kind: 'badge',
+      value: REWARD_POINTS.cleanSweep,
+      at: now,
+      sessionId,
+      tourId,
+      badge: CLEAN_SWEEP_BADGE,
+    });
+    return true;
+  }
+
+  private hasAttemptedSince(items: RecallItem[], since: number): boolean {
+    return items.some((item) => isAttemptedSince(item, since));
+  }
+
+  private alreadySkipped(sessionId: string, tourId: string, since: number): boolean {
+    const completedKey = pointsService.quizCompleteKey(sessionId, tourId);
+    if (this.rewards.has(completedKey)) {
+      return true;
+    }
+    const key = pointsService.skipKey(sessionId, tourId, since);
+    return this.rewards.has(key);
   }
 
   private awardAnswer(item: RecallItem, rating: RecallRating, now: number): void {
@@ -274,23 +353,25 @@ export class LearningStore {
   }
 
   private awardRecovery(item: RecallItem, now: number): void {
-    const recovery = pointsService.badgeKey('recovery', `${item.sessionId}:${item.tourId}:${item.id}`);
-    if (!this.rewards.has(recovery)) {
-      this.rewards.set(recovery, {
-        id: recovery,
-        kind: 'badge',
-        value: 0,
-        at: now,
-        sessionId: item.sessionId,
-        tourId: item.tourId,
-        itemId: item.id,
-        badge: 'recovery',
-      });
+    const suffix = `${item.sessionId}:${item.tourId}:${item.id}`;
+    const recovery = pointsService.badgeKey(RECOVERY_BADGE, suffix);
+    if (this.rewards.has(recovery)) {
+      return;
     }
+    this.rewards.set(recovery, {
+      id: recovery,
+      kind: 'badge',
+      value: 0,
+      at: now,
+      sessionId: item.sessionId,
+      tourId: item.tourId,
+      itemId: item.id,
+      badge: RECOVERY_BADGE,
+    });
   }
 
   private awardFirstLight(item: RecallItem, now: number): void {
-    const key = pointsService.badgeKey('first-light');
+    const key = pointsService.badgeKey(FIRST_LIGHT_BADGE);
     if (this.rewards.has(key)) {
       return;
     }
@@ -302,7 +383,7 @@ export class LearningStore {
       sessionId: item.sessionId,
       tourId: item.tourId,
       itemId: item.id,
-      badge: 'first-light',
+      badge: FIRST_LIGHT_BADGE,
     });
   }
 
@@ -319,7 +400,8 @@ export class LearningStore {
   private async read(): Promise<void> {
     let mtime: number | undefined;
     try {
-      mtime = (await fs.stat(this.file)).mtimeMs;
+      const stats = await fs.stat(this.file);
+      mtime = stats.mtimeMs;
     } catch {
       mtime = undefined;
     }
@@ -337,9 +419,12 @@ export class LearningStore {
         () => undefined,
       );
       const learning: LearningFile = normalizeLearning(raw);
-      this.items = new Map(Object.entries(learning.items));
-      this.checks = new Map(Object.entries(learning.checks));
-      this.rewards = new Map(Object.entries(learning.rewards));
+      const itemEntries = Object.entries(learning.items);
+      const checkEntries = Object.entries(learning.checks);
+      const rewardEntries = Object.entries(learning.rewards);
+      this.items = new Map(itemEntries);
+      this.checks = new Map(checkEntries);
+      this.rewards = new Map(rewardEntries);
     }
     this.isLoaded = true;
     this.onChange();
@@ -357,12 +442,15 @@ export class LearningStore {
       checks: Object.fromEntries(this.checks),
       rewards: Object.fromEntries(this.rewards),
     };
-    await fs.mkdir(path.dirname(this.file), { recursive: true });
+    const dir = path.dirname(this.file);
+    await fs.mkdir(dir, { recursive: true });
     const temp = `${this.file}.${process.pid}.tmp`;
-    await fs.writeFile(temp, JSON.stringify(learning));
+    const serialized = JSON.stringify(learning);
+    await fs.writeFile(temp, serialized);
     await fs.rename(temp, this.file);
     try {
-      this.mtime = (await fs.stat(this.file)).mtimeMs;
+      const stats = await fs.stat(this.file);
+      this.mtime = stats.mtimeMs;
     } catch {
       this.mtime = undefined;
     }

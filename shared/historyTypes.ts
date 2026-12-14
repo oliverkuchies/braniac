@@ -30,5 +30,8 @@ export function cleanTitle(text: string): string {
 
 export function shortTitle(text: string): string {
   const line = cleanTitle(text);
-  return line.length > MAX_TITLE_LENGTH ? `${line.slice(0, MAX_TITLE_LENGTH - 1)}…` : line;
+  if (line.length > MAX_TITLE_LENGTH) {
+    return `${line.slice(0, MAX_TITLE_LENGTH - 1)}…`;
+  }
+  return line;
 }

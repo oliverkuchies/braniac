@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/html-vite';
+
 import { demoProfile, idleState, onboardingController, scene } from './support/demo';
-import { frameDocument, guideFrame } from './support/frame';
 import type { GuideScene } from './support/frame';
-import { frameArgs, themeOf } from './support/meta';
+import { frameDocument, guideFrame } from './support/frame';
 import type { FrameArgs } from './support/meta';
+import { frameArgs, themeOf } from './support/meta';
 
 type Args = FrameArgs & { scene: GuideScene };
 
@@ -20,6 +21,7 @@ export default meta;
 type Story = StoryObj<Args>;
 
 const firstRun = scene(idleState, { profile: undefined, isOnboarding: true, isEditing: false }, []);
+const ONBOARDING = '.onboarding';
 
 const click = (document: Document, selector: string) => (document.querySelector(selector) as HTMLElement).click();
 
@@ -42,7 +44,7 @@ export const Welcome: Story = {
   name: '1 · Experience level',
   args: { scene: firstRun },
   play: async ({ canvasElement }) => {
-    const document = await frameDocument(canvasElement, '.onboarding');
+    const document = await frameDocument(canvasElement, ONBOARDING);
     click(document, '[data-ob-step="0"] [data-ob-nav="1"]');
   },
 };
@@ -51,7 +53,7 @@ export const PickTopics: Story = {
   name: '2 · Topics of interest',
   args: { scene: firstRun },
   play: async ({ canvasElement }) => {
-    const document = await frameDocument(canvasElement, '.onboarding');
+    const document = await frameDocument(canvasElement, ONBOARDING);
     click(document, '[data-ob-level="mid"]');
     click(document, '[data-ob-nav="2"]');
     for (const topic of ['types', 'async', 'testing', 'errors']) {
@@ -65,7 +67,7 @@ export const Quiz: Story = {
   args: { scene: firstRun },
   play: async (context) => {
     await PickTopics.play?.(context);
-    const document = await frameDocument(context.canvasElement, '.onboarding');
+    const document = await frameDocument(context.canvasElement, ONBOARDING);
     click(document, '[data-ob-step="2"] [data-ob-nav="3"]');
     click(document, '[data-ob-quiz-count="5"]');
   },
@@ -76,7 +78,7 @@ export const AnythingSpecific: Story = {
   args: { scene: firstRun },
   play: async (context) => {
     await Quiz.play?.(context);
-    const document = await frameDocument(context.canvasElement, '.onboarding');
+    const document = await frameDocument(context.canvasElement, ONBOARDING);
     click(document, '[data-ob-step="3"] [data-ob-nav="4"]');
     const focus = document.querySelector('.ob-focus') as HTMLTextAreaElement;
     focus.value = 'Getting fluent in NestJS';

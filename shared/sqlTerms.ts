@@ -135,4 +135,3 @@ const TERMS: SqlTerm[] = [
 ];
 
 export const SQL_TERMS: SqlTerm[] = [...TERMS].sort((a, b) => b.term.length - a.term.length);
-

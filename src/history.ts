@@ -1,23 +1,33 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as vscode from 'vscode';
+
+import type { HistorySession, HistoryTour } from '../shared/historyTypes';
+import { shortTitle } from '../shared/historyTypes';
+import { SESSIONS_ROOT } from './braniacPaths';
 import {
-  SavedExchange,
-  SessionMeta,
-  Tour,
   historyFile,
   isInWorkspace,
   isSafeId,
   readJson,
+  SavedExchange,
   sessionFile,
+  SessionMeta,
+  Tour,
 } from './bridge';
-import { SESSIONS_ROOT } from './braniacPaths';
-import { shortTitle } from '../shared/historyTypes';
-import type { HistorySession, HistoryTour } from '../shared/historyTypes';
 
 export type { HistorySession, HistoryTour };
 
 type CachedTour = { mtime: number; tour: Tour | undefined };
+type OpenedTour = { tour: Tour; exchanges: SavedExchange[] };
+type HistorySessionInput = {
+  sessionId: string;
+  cwd: string;
+  group: Tour[];
+  entries: HistoryTour[];
+  meta: SessionMeta | undefined;
+  isOnlyCwd: boolean;
+};
 
 const REFRESH_DEBOUNCE_MS = 250;
 
@@ -35,24 +45,119 @@ function hasFilesInProject(tour: Tour): boolean {
   return tour.steps.some((step) => typeof step?.file === 'string' && isInWorkspace(step.file));
 }
 
+function folderRelativeLabel(folder: vscode.WorkspaceFolder, cwd: string, multiple: boolean): string | undefined {
+  const relative = path.relative(folder.uri.fsPath, cwd);
+  if (relative === '') {
+    return folder.name;
+  }
+  if (!isInsideFolder(relative)) {
+    return undefined;
+  }
+  const parts = relative.split(path.sep);
+  const label = parts.join('/');
+  if (multiple) {
+    return `${folder.name}/${label}`;
+  }
+  return label;
+}
+
+function isInsideFolder(relative: string): boolean {
+  return !relative.startsWith('..') && !path.isAbsolute(relative);
+}
+
 function folderLabel(cwd: string): string {
   const folders = vscode.workspace.workspaceFolders ?? [];
   for (const folder of folders) {
-    const relative = path.relative(folder.uri.fsPath, cwd);
-    if (relative === '') {
-      return folder.name;
-    }
-    if (!relative.startsWith('..') && !path.isAbsolute(relative)) {
-      const label = relative.split(path.sep).join('/');
-      return folders.length > 1 ? `${folder.name}/${label}` : label;
+    const label = folderRelativeLabel(folder, cwd, folders.length > 1);
+    if (label !== undefined) {
+      return label;
     }
   }
-  return cwd.split(/[\\/]/).filter(Boolean).slice(-2).join('/');
+  const parts = cwd.split(/[\\/]/).filter(Boolean);
+  return parts.slice(-2).join('/');
+}
+
+function tourCwd(tour: Tour): string | undefined {
+  if (typeof tour.cwd !== 'string') {
+    return undefined;
+  }
+  return nonEmptyCwd(tour.cwd);
+}
+
+function nonEmptyCwd(value: string | undefined): string | undefined {
+  if (!value) {
+    return undefined;
+  }
+  if (value.trim() === '') {
+    return undefined;
+  }
+  return value;
 }
 
 function cwdOf(tour: Tour, meta: SessionMeta | undefined): string | undefined {
-  const cwd = typeof tour.cwd === 'string' && tour.cwd.trim() !== '' ? tour.cwd : meta?.cwd;
-  return cwd && cwd.trim() !== '' ? cwd : undefined;
+  const candidate = tourCwd(tour) ?? meta?.cwd;
+  return nonEmptyCwd(candidate);
+}
+
+function tourTitle(tour: Tour): string {
+  if (typeof tour.title === 'string' && tour.title.trim() !== '') {
+    return tour.title;
+  }
+  return 'Code tour';
+}
+
+function sectionTitles(tour: Tour): string[] {
+  if (!Array.isArray(tour.sections)) {
+    return [];
+  }
+  const titles = tour.sections.map((section) => section?.title);
+  return titles.filter((title): title is string => typeof title === 'string');
+}
+
+function sessionKey(sessionId: string, cwd: string): string {
+  if (!cwd) {
+    return sessionId;
+  }
+  return `${sessionId}:${cwd}`;
+}
+
+function emptyToUndefined(value: string): string | undefined {
+  if (!value) {
+    return undefined;
+  }
+  return value;
+}
+
+function folderForCwd(cwd: string): string | undefined {
+  if (!cwd) {
+    return undefined;
+  }
+  return folderLabel(cwd);
+}
+
+function isProjectSession(cwd: string, group: Tour[]): boolean {
+  if (cwd) {
+    return isInWorkspace(cwd, true);
+  }
+  return group.some(hasFilesInProject);
+}
+
+function sessionTitle(meta: SessionMeta | undefined, last: HistoryTour): string {
+  if (meta?.title) {
+    const short = shortTitle(meta.title);
+    if (short) {
+      return short;
+    }
+  }
+  return last.title;
+}
+
+function sessionStartedAt(isOnlyCwd: boolean, meta: SessionMeta | undefined, oldest: number): number {
+  if (!isOnlyCwd) {
+    return oldest;
+  }
+  const started = meta?.startedAt ?? oldest;
+  return Math.min(started, oldest);
 }
 
 export class TourHistory implements vscode.Disposable {
@@ -109,10 +214,7 @@ export class TourHistory implements vscode.Disposable {
     return this.running;
   }
 
-  async open(
-    sessionId: string,
-    tourId: string,
-  ): Promise<{ tour: Tour; exchanges: SavedExchange[] } | undefined> {
+  async open(sessionId: string, tourId: string): Promise<OpenedTour | undefined> {
     const known = this.list.some(
       (session) => session.sessionId === sessionId && session.tours.some((tour) => tour.id === tourId),
     );
@@ -124,42 +226,57 @@ export class TourHistory implements vscode.Disposable {
     if (!tour) {
       return undefined;
     }
-    return { tour: { ...tour, sessionId }, exchanges: await this.exchangesOf(sessionId, tourId) };
+    const exchanges = await this.exchangesOf(sessionId, tourId);
+    return { tour: { ...tour, sessionId }, exchanges };
   }
 
   private async load(): Promise<HistorySession[]> {
-    let sessionIds: string[];
-    try {
-      sessionIds = await fs.readdir(SESSIONS_ROOT);
-    } catch {
-      return [];
-    }
-
+    const sessionIds = await this.readSessionIds();
     const sessions: HistorySession[] = [];
     for (const sessionId of sessionIds) {
       if (!isSafeId(sessionId)) {
         continue;
       }
-      const tours = await this.toursOf(sessionId);
-      if (tours.length === 0) {
-        continue;
-      }
-      const meta = await readJson<SessionMeta>(sessionFile(sessionId, 'session.json'));
-      const byCwd = this.groupByCwd(tours, meta);
-      for (const [cwd, group] of byCwd) {
-        const entries = await Promise.all(group.map((tour) => this.toHistoryTour(sessionId, tour)));
-        entries.sort((a, b) => b.createdAt - a.createdAt);
-        sessions.push(this.toHistorySession(sessionId, cwd, group, entries, meta, byCwd.size === 1));
-      }
+      const loaded = await this.loadSession(sessionId);
+      sessions.push(...loaded);
     }
     return sessions.sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  private async readSessionIds(): Promise<string[]> {
+    try {
+      return await fs.readdir(SESSIONS_ROOT);
+    } catch {
+      return [];
+    }
+  }
+
+  private async loadSession(sessionId: string): Promise<HistorySession[]> {
+    const tours = await this.toursOf(sessionId);
+    if (tours.length === 0) {
+      return [];
+    }
+    const metaFile = sessionFile(sessionId, 'session.json');
+    const meta = await readJson<SessionMeta>(metaFile);
+    const byCwd = this.groupByCwd(tours, meta);
+    const sessions: HistorySession[] = [];
+    for (const [cwd, group] of byCwd) {
+      const pendingEntries = group.map((tour) => this.toHistoryTour(sessionId, tour));
+      const entries = await Promise.all(pendingEntries);
+      entries.sort((a, b) => b.createdAt - a.createdAt);
+      const isOnlyCwd = byCwd.size === 1;
+      const historySession = this.toHistorySession({ sessionId, cwd, group, entries, meta, isOnlyCwd });
+      sessions.push(historySession);
+    }
+    return sessions;
   }
 
   private groupByCwd(tours: Tour[], meta: SessionMeta | undefined): Map<string, Tour[]> {
     const byCwd = new Map<string, Tour[]>();
     for (const tour of tours) {
       const cwd = cwdOf(tour, meta) ?? '';
-      byCwd.set(cwd, [...(byCwd.get(cwd) ?? []), tour]);
+      const existing = byCwd.get(cwd) ?? [];
+      byCwd.set(cwd, [...existing, tour]);
     }
     return byCwd;
   }
@@ -169,49 +286,45 @@ export class TourHistory implements vscode.Disposable {
     return {
       sessionId,
       id: tour.id,
-      title: typeof tour.title === 'string' && tour.title.trim() !== '' ? tour.title : 'Code tour',
+      title: tourTitle(tour),
       createdAt: tour.createdAt,
       stepCount: tour.steps.length,
-      sections: Array.isArray(tour.sections)
-        ? tour.sections.map((section) => section?.title).filter((title): title is string => typeof title === 'string')
-        : [],
+      sections: sectionTitles(tour),
       questionCount: exchanges.filter((exchange) => exchange.question).length,
     };
   }
 
-  private toHistorySession(
-    sessionId: string,
-    cwd: string,
-    group: Tour[],
-    entries: HistoryTour[],
-    meta: SessionMeta | undefined,
-    isOnlyCwd: boolean,
-  ): HistorySession {
-    const oldest = entries[entries.length - 1].createdAt;
+  private toHistorySession(input: HistorySessionInput): HistorySession {
+    const { sessionId, cwd, entries, meta } = input;
+    const newest = entries[0];
+    const oldestTour = entries[entries.length - 1];
+    const oldest = oldestTour.createdAt;
     return {
-      key: cwd ? `${sessionId}:${cwd}` : sessionId,
+      key: sessionKey(sessionId, cwd),
       sessionId,
-      cwd: cwd || undefined,
-      folder: cwd ? folderLabel(cwd) : undefined,
-      isInProject: cwd ? isInWorkspace(cwd, true) : group.some(hasFilesInProject),
-      title: (meta?.title && shortTitle(meta.title)) || entries[entries.length - 1].title,
-      startedAt: isOnlyCwd ? Math.min(meta?.startedAt ?? oldest, oldest) : oldest,
-      updatedAt: entries[0].createdAt,
+      cwd: emptyToUndefined(cwd),
+      folder: folderForCwd(cwd),
+      isInProject: isProjectSession(cwd, input.group),
+      title: sessionTitle(meta, oldestTour),
+      startedAt: sessionStartedAt(input.isOnlyCwd, meta, oldest),
+      updatedAt: newest.createdAt,
       tours: entries,
     };
   }
 
   private async toursOf(sessionId: string): Promise<Tour[]> {
     const files = [sessionFile(sessionId, 'tour.json')];
+    const historyDir = path.join(SESSIONS_ROOT, sessionId, 'history');
     let names: string[] = [];
     try {
-      names = await fs.readdir(path.join(SESSIONS_ROOT, sessionId, 'history'));
+      names = await fs.readdir(historyDir);
     } catch {
       names = [];
     }
     for (const name of names) {
       if (name.endsWith('.json') && !name.endsWith('.qa.json')) {
-        files.push(historyFile(sessionId, name));
+        const file = historyFile(sessionId, name);
+        files.push(file);
       }
     }
     return this.uniqueTours(files);
@@ -225,7 +338,8 @@ export class TourHistory implements vscode.Disposable {
         byId.set(tour.id, tour);
       }
     }
-    return [...byId.values()];
+    const unique = byId.values();
+    return [...unique];
   }
 
   private async readTour(file: string): Promise<Tour | undefined> {
@@ -249,9 +363,11 @@ export class TourHistory implements vscode.Disposable {
     if (!isSafeId(tourId)) {
       return [];
     }
-    const saved = await readJson<SavedExchange[]>(historyFile(sessionId, `${tourId}.qa.json`));
-    return Array.isArray(saved)
-      ? saved.filter((x) => x && typeof x.id === 'string' && (x.question || x.answer))
-      : [];
+    const file = historyFile(sessionId, `${tourId}.qa.json`);
+    const saved = await readJson<SavedExchange[]>(file);
+    if (!Array.isArray(saved)) {
+      return [];
+    }
+    return saved.filter((x) => x && typeof x.id === 'string' && (x.question || x.answer));
   }
 }

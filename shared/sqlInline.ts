@@ -2,7 +2,10 @@ const SQL_INLINE = /^sql:\s*([\s\S]*)$/;
 
 export function sqlInlineText(content: string): string | undefined {
   const match = SQL_INLINE.exec(content);
-  return match ? match[1] : undefined;
+  if (!match) {
+    return undefined;
+  }
+  return match[1];
 }
 
 export function markInlineSqlHtml(html: string): string {

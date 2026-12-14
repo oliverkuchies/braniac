@@ -7,7 +7,7 @@ import { WINDOWS_ROOT } from './braniacPaths';
 const HEARTBEAT_MS = 30_000;
 
 export class WindowPresence implements vscode.Disposable {
-  private readonly file = path.join(WINDOWS_ROOT, `${vscode.env.sessionId.replace(/[^\w-]/g, '_')}.json`);
+  private readonly file = presenceFile();
   private readonly timer: ReturnType<typeof setInterval>;
   private readonly subscription: vscode.Disposable;
 
@@ -30,10 +30,17 @@ export class WindowPresence implements vscode.Disposable {
     try {
       await fs.mkdir(WINDOWS_ROOT, { recursive: true });
       const temp = `${this.file}.${process.pid}.tmp`;
-      await fs.writeFile(temp, JSON.stringify({ folders, at: Date.now() }));
+      const payload = JSON.stringify({ folders, at: Date.now() });
+      await fs.writeFile(temp, payload);
       await fs.rename(temp, this.file);
     } catch {
       return;
     }
   }
+}
+
+function presenceFile(): string {
+  const sessionId = vscode.env.sessionId;
+  const safeSessionId = sessionId.replace(/[^\w-]/g, '_');
+  return path.join(WINDOWS_ROOT, `${safeSessionId}.json`);
 }

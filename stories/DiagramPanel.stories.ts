@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/html-vite';
+
 import { demoDiagram } from './support/demo';
 import { diagramFrame } from './support/frame';
 import { themeOf } from './support/meta';

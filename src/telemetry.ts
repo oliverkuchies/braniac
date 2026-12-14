@@ -1,5 +1,5 @@
-import * as vscode from 'vscode';
 import { TelemetryReporter } from '@vscode/extension-telemetry';
+import * as vscode from 'vscode';
 
 const CONNECTION_STRING = '';
 const SETTING = 'braniac.telemetry';
@@ -33,12 +33,24 @@ export class Telemetry implements vscode.Disposable {
   }
 
   private reconcile(): void {
-    const enabled = CONNECTION_STRING.length > 0 && vscode.env.isTelemetryEnabled && this.enabledByUser();
-    if (!enabled) {
-      void this.reporter?.dispose();
-      this.reporter = undefined;
+    if (!this.shouldReport()) {
+      this.stopReporter();
       return;
     }
+    this.startReporter();
+  }
+
+  private shouldReport(): boolean {
+    const canReport = CONNECTION_STRING.length > 0 && vscode.env.isTelemetryEnabled;
+    return canReport && this.enabledByUser();
+  }
+
+  private stopReporter(): void {
+    void this.reporter?.dispose();
+    this.reporter = undefined;
+  }
+
+  private startReporter(): void {
     this.reporter ??= new TelemetryReporter(CONNECTION_STRING);
   }
 

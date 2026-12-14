@@ -1,36 +1,149 @@
 import * as fs from 'fs/promises';
-import { isSafeId, readJson, writeJson } from './bridge';
-import { readCliState, writeCliState } from './cliState';
-import { resolveStep, whereLabel } from './files';
-import { HistoryStore, isInWorkspace } from './history';
-import { historyFile, LEARNING_FILE, SESSIONS_ROOT, sessionFile } from './paths';
-import { ProfileStore } from './profileStore';
-import type { GuidePayload } from '../shared/host';
-import { LearningStore } from '../shared/learningStore';
-import { isStepCheckState } from '../shared/recall';
-import { QuizSession } from '../shared/quizSession';
-import { quizSettingsOf } from '../shared/topics';
+
 import type { CliTheme } from '../shared/cli/theme';
 import type { HistoryScope } from '../shared/guideHtml';
+import type { GuidePayload } from '../shared/host';
 import { basename, lineLabel, stepTitle } from '../shared/labels';
-import { sectionAt, sectionsOf } from '../shared/model';
+import { LearningStore } from '../shared/learningStore';
 import type { CurrentStep, Exchange } from '../shared/model';
-import type { Answer, PluginStatus, Position, Question, SavedExchange, Tour } from '../shared/protocol';
+import { sectionAt, sectionsOf } from '../shared/model';
+import type { Answer, PluginStatus, Position, Question, StepCheckState, Tour } from '../shared/protocol';
+import { type CoachAnchor, QuizSession } from '../shared/quizSession';
+import { isStepCheckState } from '../shared/recall';
+import { quizSettingsOf } from '../shared/topics';
 import { TourExchanges } from '../shared/tourExchanges';
 import { freshTours, isFreshTour, takeFreshTour } from '../shared/tourQueue';
 import { refreshTourSteps, sameFile } from '../shared/tourRefresh';
+import { isSafeId, readJson, writeJson } from './bridge';
+import type { CliState } from './cliState';
+import { readCliState, writeCliState } from './cliState';
+import { resolveStep, whereLabel } from './files';
+import { HistoryStore, isInWorkspace } from './history';
+import { historyFile, LEARNING_FILE, sessionFile, SESSIONS_ROOT } from './paths';
+import { ProfileStore } from './profileStore';
 
 const POLL_MS = 750;
 const REFRESH_DEBOUNCE_MS = 450;
 const REFRESH_MIN_MS = 650;
+const QUESTION_FILE = 'question.json';
+const POSITION_FILE = 'position.json';
+const TOUR_FILE = 'tour.json';
+const ANSWER_FILE = 'answer.json';
+const QA_SUFFIX = '.qa.json';
 
 type Focus = { file: string; line: number; endLine: number };
+
+type StartTourOptions = {
+  tour: Tour;
+  exchanges: Exchange[];
+  isReplay: boolean;
+  force: boolean;
+};
+
+type QuestionLocation = {
+  step: number | undefined;
+  total: number | undefined;
+  stepTitle: string | undefined;
+  section: string | undefined;
+};
+
+type QuestionTourInfo = QuestionLocation & {
+  tourId: string | undefined;
+};
+
+export type SaveProfileInput = {
+  level: unknown;
+  goals: unknown;
+  focus: unknown;
+  quiz: unknown;
+};
 
 export type PlayerOptions = {
   folders: string[];
   onChange: () => void;
   onLog?: (line: string) => void;
 };
+
+function historyScopeOf(value: unknown): HistoryScope {
+  if (value === 'all') {
+    return 'all';
+  }
+  return 'project';
+}
+
+function isValidHistoryPage(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+function historyPageOf(value: unknown): number {
+  if (isValidHistoryPage(value)) {
+    return Math.floor(value);
+  }
+  return 0;
+}
+
+function themeOf(value: unknown): CliTheme | undefined {
+  if (value === 'light' || value === 'dark') {
+    return value;
+  }
+  return undefined;
+}
+
+function clampIndex(index: number, stepCount: number): number {
+  const last = stepCount - 1;
+  const bounded = Math.min(index, last);
+  return Math.max(0, bounded);
+}
+
+function isValidStep(step: number, stepCount: number): boolean {
+  if (!Number.isInteger(step)) {
+    return false;
+  }
+  if (step < 0) {
+    return false;
+  }
+  return step < stepCount;
+}
+
+function pageOf(id: unknown): number | undefined {
+  let page: number;
+  if (typeof id === 'number') {
+    page = id;
+  } else {
+    page = Number(id);
+  }
+  if (!Number.isInteger(page) || page < 0) {
+    return undefined;
+  }
+  return page;
+}
+
+function areSafeTourIds(sessionId: string, tourId: string): boolean {
+  return isSafeId(sessionId) && isSafeId(tourId);
+}
+
+function isUnchanged(known: number | undefined, mtime: number): boolean {
+  return known === undefined || known === mtime;
+}
+
+function isContinuingTour(tour: Tour, currentSessionId: string): boolean {
+  if (tour.continues === true) {
+    return true;
+  }
+  if (tour.continues === undefined) {
+    return tour.sessionId === currentSessionId;
+  }
+  return false;
+}
+
+function writeQuestion(sessionId: string, question: Question): Promise<void> {
+  const file = sessionFile(sessionId, QUESTION_FILE);
+  return writeJson(file, question);
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export class Player {
   private tour: Tour | undefined;
@@ -74,7 +187,7 @@ export class Player {
     });
     this.quiz = new QuizSession({
       learning: this.learning,
-      writeQuestion: (sessionId, question) => writeJson(sessionFile(sessionId, 'question.json'), question),
+      writeQuestion,
       onChange: () => this.changed(),
       exchanges: () => this.exchanges.all,
       graderSession: () => this.tour?.sessionId ?? this.sessionId,
@@ -85,12 +198,9 @@ export class Player {
   async start(): Promise<void> {
     const state = await readCliState();
     this.onboardingDismissed = state.onboardingDismissed === true;
-    this.historyScope = state.historyScope === 'all' ? 'all' : 'project';
-    this.historyPage =
-      typeof state.historyPage === 'number' && Number.isFinite(state.historyPage) && state.historyPage > 0
-        ? Math.floor(state.historyPage)
-        : 0;
-    this.savedTheme = state.theme === 'light' || state.theme === 'dark' ? state.theme : undefined;
+    this.historyScope = historyScopeOf(state.historyScope);
+    this.historyPage = historyPageOf(state.historyPage);
+    this.savedTheme = themeOf(state.theme);
     await this.profiles.load();
     await this.history.refresh();
     this.timer = setInterval(() => void this.poll(), POLL_MS);
@@ -116,30 +226,69 @@ export class Player {
     }
   }
 
-  async state(): Promise<GuidePayload> {
-    await this.profiles.load();
-    this.pruneQueue();
+  private syncQuestionsTour(): void {
     if (this.tour?.id !== this.questionsTourId) {
       this.questionsTourId = this.tour?.id;
       this.questionsPage = 0;
     }
-    const quiz = quizSettingsOf(this.profiles.profile);
-    const recall = quiz.enabled ? this.quiz.state(this.profiles.profile?.focus) : undefined;
+  }
+
+  private askContext(): string {
+    const focus = this.focus;
+    if (focus) {
+      const label = lineLabel(focus.line, focus.endLine);
+      return `Asking about ${basename(focus.file)}, ${label}`;
+    }
+    return 'Start a tour or open a file to ask about code';
+  }
+
+  private currentPayload(): CurrentStep | undefined {
+    const current = this.current;
+    if (!current) {
+      return undefined;
+    }
+    const profile = this.profiles.profile;
+    const quiz = quizSettingsOf(profile);
+    let quickCheck: ReturnType<QuizSession['quickCheck']>;
+    if (quiz.enabled) {
+      quickCheck = this.quiz.quickCheck(this.index);
+    }
+    return { ...current, quickCheck };
+  }
+
+  private checksForCurrentTour(): GuidePayload['checks'] {
+    const tour = this.tour;
+    if (!tour) {
+      return undefined;
+    }
+    const checks = this.learning.checksForTour(tour.sessionId, tour.id);
+    const entries = [...checks].map(([step, state]) => [String(step), state] as const);
+    return Object.fromEntries(entries);
+  }
+
+  async state(): Promise<GuidePayload> {
+    await this.profiles.load();
+    this.pruneQueue();
+    this.syncQuestionsTour();
+    const profile = this.profiles.profile;
+    const quiz = quizSettingsOf(profile);
+    let recall: GuidePayload['recall'];
+    if (quiz.enabled) {
+      recall = this.quiz.state(profile?.focus);
+    }
+    const current = this.currentPayload();
+    const askContext = this.askContext();
+    const checks = this.checksForCurrentTour();
     return {
       tour: this.tour,
       index: this.index,
-      current: this.current && {
-        ...this.current,
-        quickCheck: quiz.enabled ? this.quiz.quickCheck(this.index) : undefined,
-      },
+      current,
       isReplay: this.isReplay,
       exchanges: this.exchanges.all,
       questionsPage: this.questionsPage,
       canAsk: this.canAsk(),
-      askContext: this.focus
-        ? `Asking about ${basename(this.focus.file)}, ${lineLabel(this.focus.line, this.focus.endLine)}`
-        : 'Start a tour or open a file to ask about code',
-      profile: this.profiles.profile,
+      askContext,
+      profile,
       onboardingDismissed: this.onboardingDismissed,
       isEditingProfile: this.isEditingProfile,
       history: this.history.sessions,
@@ -148,14 +297,7 @@ export class Player {
       plugin: this.plugin,
       queued: this.queue.map((queued) => ({ id: queued.id, sessionId: queued.sessionId, title: queued.title })),
       recall,
-      checks: this.tour
-        ? Object.fromEntries(
-            [...this.learning.checksForTour(this.tour.sessionId, this.tour.id)].map(([step, state]) => [
-              String(step),
-              state,
-            ]),
-          )
-        : undefined,
+      checks,
       points: this.learning.points(),
       refreshing: this.refreshing,
     };
@@ -167,14 +309,15 @@ export class Player {
       return;
     }
     this.quiz.hide();
-    this.index = Math.max(0, Math.min(index, tour.steps.length - 1));
+    this.index = clampIndex(index, tour.steps.length);
     const step = tour.steps[this.index];
     const resolved = await resolveStep(step);
     if (!step.source) {
       step.source = resolved.code;
     }
-    const section = sectionAt(sectionsOf(tour), this.index);
-    this.current = {
+    const sections = sectionsOf(tour);
+    const section = sectionAt(sections, this.index);
+    const current: CurrentStep = {
       title: stepTitle(step),
       where: whereLabel(resolved.file, resolved.line, resolved.endLine),
       what: step.what,
@@ -191,31 +334,35 @@ export class Player {
       check: this.learning.stepCheck(tour.sessionId, tour.id, this.index),
       language: resolved.language,
     };
+    this.current = current;
     this.focus = { file: resolved.file, line: resolved.line, endLine: resolved.endLine };
-    this.log(
-      `Step ${this.index + 1}/${tour.steps.length} · ${stepTitle(step)} · ${resolved.file}:${resolved.line + 1}`,
-    );
-    await this.writePosition({
+    const title = stepTitle(step);
+    this.log(`Step ${this.index + 1}/${tour.steps.length} · ${title} · ${resolved.file}:${resolved.line + 1}`);
+    const position: Position = {
       tourId: tour.id,
       step: this.index + 1,
       total: tour.steps.length,
       file: resolved.file,
       line: resolved.line + 1,
       endLine: resolved.endLine + 1,
-      code: this.current.code,
+      code: current.code,
       title: step.title,
       section: section?.title,
       updatedAt: Date.now(),
-    });
+    };
+    await this.writePosition(position);
     this.changed();
   }
 
   async next(): Promise<void> {
-    if (!this.tour) {
+    const tour = this.tour;
+    if (!tour) {
       return;
     }
-    if (this.index >= this.tour.steps.length - 1) {
-      if (await this.quiz.startQuiz(quizSettingsOf(this.profiles.profile))) {
+    if (this.index >= tour.steps.length - 1) {
+      const settings = quizSettingsOf(this.profiles.profile);
+      const started = await this.quiz.startQuiz(settings);
+      if (started) {
         return;
       }
       await this.end();
@@ -236,18 +383,25 @@ export class Player {
     this.quiz.showResult();
   }
 
+  private applyCurrentCheck(step: number, state: StepCheckState): void {
+    if (this.current && this.index === step) {
+      this.current.check = state;
+    }
+  }
+
   async checkStep(step: number, state: unknown): Promise<void> {
     if (!isStepCheckState(state)) {
       return;
     }
     const tour = this.tour;
-    if (!tour || !Number.isInteger(step) || step < 0 || step >= tour.steps.length) {
+    if (!tour) {
+      return;
+    }
+    if (!isValidStep(step, tour.steps.length)) {
       return;
     }
     await this.learning.setStepCheck(tour.sessionId, tour.id, step, state);
-    if (this.current && this.index === step) {
-      this.current.check = state;
-    }
+    this.applyCurrentCheck(step, state);
     this.changed();
   }
 
@@ -259,24 +413,39 @@ export class Player {
     await this.quiz.check(id, answer);
   }
 
-  async requestRecallFeedback(items: unknown): Promise<void> {
+  private coachAnchor(): CoachAnchor | undefined {
     const focus = this.focus;
+    if (!focus) {
+      return undefined;
+    }
     const tour = this.tour;
-    const step = tour?.steps[this.index];
-    await this.quiz.requestCoach(
-      items,
-      focus
-        ? {
-            file: focus.file,
-            line: focus.line + 1,
-            endLine: focus.endLine + 1,
-            step: tour ? this.index + 1 : undefined,
-            total: tour?.steps.length,
-            stepTitle: step?.title,
-            section: tour ? sectionAt(sectionsOf(tour), this.index)?.title : undefined,
-          }
-        : undefined,
-    );
+    let stepNumber: number | undefined;
+    let total: number | undefined;
+    let stepTitleValue: string | undefined;
+    let sectionTitle: string | undefined;
+    if (tour) {
+      stepNumber = this.index + 1;
+      total = tour.steps.length;
+      const step = tour.steps[this.index];
+      stepTitleValue = step?.title;
+      const sections = sectionsOf(tour);
+      const section = sectionAt(sections, this.index);
+      sectionTitle = section?.title;
+    }
+    return {
+      file: focus.file,
+      line: focus.line + 1,
+      endLine: focus.endLine + 1,
+      step: stepNumber,
+      total,
+      stepTitle: stepTitleValue,
+      section: sectionTitle,
+    };
+  }
+
+  async requestRecallFeedback(items: unknown): Promise<void> {
+    const anchor = this.coachAnchor();
+    await this.quiz.requestCoach(items, anchor);
   }
 
   async prev(): Promise<void> {
@@ -285,15 +454,14 @@ export class Player {
     }
   }
 
-  async end(): Promise<void> {
-    const tour = this.tour;
-    if (this.quiz.isActive && (await this.quiz.confirmLeave())) {
-      return;
+  private async shouldLeaveQuiz(): Promise<boolean> {
+    if (!this.quiz.isActive) {
+      return false;
     }
-    if (tour) {
-      this.endedTours.add(tour.id);
-    }
-    await this.quiz.seedOnEnd(quizSettingsOf(this.profiles.profile), this.quiz.isActive);
+    return this.quiz.confirmLeave();
+  }
+
+  private resetTourState(): void {
     this.exchanges.clearTimers();
     this.tour = undefined;
     this.current = undefined;
@@ -307,19 +475,103 @@ export class Player {
     }
     this.refreshing = false;
     this.quiz.reset();
-    if (tour) {
-      await this.writePosition({ tourId: tour.id, ended: true, updatedAt: Date.now() });
-      this.log(`Tour ended · ${tour.title}`);
+  }
+
+  private async finishEndedTour(tour: Tour | undefined): Promise<void> {
+    if (!tour) {
+      return;
     }
+    await this.writePosition({ tourId: tour.id, ended: true, updatedAt: Date.now() });
+    this.log(`Tour ended · ${tour.title}`);
+  }
+
+  async end(): Promise<void> {
+    const tour = this.tour;
+    if (await this.shouldLeaveQuiz()) {
+      return;
+    }
+    if (tour) {
+      this.endedTours.add(tour.id);
+    }
+    const settings = quizSettingsOf(this.profiles.profile);
+    await this.quiz.seedOnEnd(settings, this.quiz.isActive);
+    this.resetTourState();
+    await this.finishEndedTour(tour);
     const next = takeFreshTour(this.queue);
     if (next) {
-      await this.startTour(next, [], false, true);
+      await this.startTour({ tour: next, exchanges: [], isReplay: false, force: true });
     }
     this.changed();
   }
 
+  private askSessionId(): string | undefined {
+    const tour = this.tour;
+    if (tour) {
+      return tour.sessionId;
+    }
+    return this.sessionId;
+  }
+
+  private questionLocation(tour: Tour): QuestionLocation {
+    const steps = tour.steps;
+    const step = steps[this.index];
+    const sections = sectionsOf(tour);
+    const section = sectionAt(sections, this.index);
+    return {
+      step: this.index + 1,
+      total: steps.length,
+      stepTitle: step?.title,
+      section: section?.title,
+    };
+  }
+
+  private questionTourInfo(): QuestionTourInfo {
+    const tour = this.tour;
+    if (!tour) {
+      return { tourId: undefined, step: undefined, total: undefined, stepTitle: undefined, section: undefined };
+    }
+    const location = this.questionLocation(tour);
+    return { tourId: tour.id, ...location };
+  }
+
+  private questionFor(question: string, focus: Focus): Question {
+    const info = this.questionTourInfo();
+    const code = this.current?.code;
+    return {
+      id: `question-${Date.now()}`,
+      tourId: info.tourId,
+      question,
+      file: focus.file,
+      line: focus.line + 1,
+      endLine: focus.endLine + 1,
+      step: info.step,
+      total: info.total,
+      code,
+      stepTitle: info.stepTitle,
+      section: info.section,
+      askedAt: Date.now(),
+    };
+  }
+
+  private recordAskedExchange(asked: Question): void {
+    let stepNumber: number | undefined;
+    if (this.tour) {
+      stepNumber = this.index;
+    }
+    this.exchanges.add({
+      id: asked.id,
+      question: asked.question,
+      file: asked.file,
+      line: asked.line,
+      endLine: asked.endLine,
+      step: stepNumber,
+      isPending: true,
+      isStale: false,
+    });
+  }
+
   async ask(text: string): Promise<void> {
-    const sessionId = this.tour?.sessionId ?? this.sessionId;
+    const sessionId = this.askSessionId();
     if (!sessionId) {
       this.log('No Claude Code session to ask yet. Start a tour with /braniac:tour first.');
       return;
@@ -333,34 +585,10 @@ export class Player {
     if (!question) {
       return;
     }
-    const step = this.tour?.steps[this.index];
-    const section = this.tour ? sectionAt(sectionsOf(this.tour), this.index) : undefined;
-    const asked: Question = {
-      id: `question-${Date.now()}`,
-      tourId: this.tour?.id,
-      question,
-      file: focus.file,
-      line: focus.line + 1,
-      endLine: focus.endLine + 1,
-      step: this.tour ? this.index + 1 : undefined,
-      total: this.tour?.steps.length,
-      code: this.current?.code,
-      stepTitle: step?.title,
-      section: section?.title,
-      askedAt: Date.now(),
-    };
-    await writeJson(sessionFile(sessionId, 'question.json'), asked);
-
-    this.exchanges.add({
-      id: asked.id,
-      question,
-      file: asked.file,
-      line: asked.line,
-      endLine: asked.endLine,
-      step: this.tour ? this.index : undefined,
-      isPending: true,
-      isStale: false,
-    });
+    const asked = this.questionFor(question, focus);
+    const questionFile = sessionFile(sessionId, QUESTION_FILE);
+    await writeJson(questionFile, asked);
+    this.recordAskedExchange(asked);
     void this.saveExchanges();
     this.log('Question sent to Claude');
     this.changed();
@@ -374,31 +602,31 @@ export class Player {
       this.changed();
       return;
     }
-    const exchanges = found.exchanges.map(
-      (saved): Exchange => ({
-        id: saved.id,
-        question: saved.question,
-        answer: saved.answer,
-        file: saved.file,
-        line: saved.line,
-        endLine: saved.endLine,
-        glossary: saved.glossary,
-        isPending: false,
-        isStale: saved.answer === undefined,
-      }),
-    );
-    await this.startTour(found.tour, exchanges, true, true);
+    const exchanges = found.exchanges.map((saved): Exchange => ({
+      id: saved.id,
+      question: saved.question,
+      answer: saved.answer,
+      file: saved.file,
+      line: saved.line,
+      endLine: saved.endLine,
+      glossary: saved.glossary,
+      isPending: false,
+      isStale: saved.answer === undefined,
+    }));
+    await this.startTour({ tour: found.tour, exchanges, isReplay: true, force: true });
   }
 
   async reveal(): Promise<void> {
-    if (!this.focus) {
+    const focus = this.focus;
+    if (!focus) {
       return;
     }
-    this.revealPath(this.focus.file, this.focus.line + 1, this.focus.endLine + 1);
+    this.revealPath(focus.file, focus.line + 1, focus.endLine + 1);
   }
 
   async revealExchange(id: string): Promise<void> {
-    const exchange = this.exchanges.all.find((candidate) => candidate.id === id);
+    const exchanges = this.exchanges.all;
+    const exchange = exchanges.find((candidate) => candidate.id === id);
     if (exchange?.file && exchange.line !== undefined) {
       this.revealPath(exchange.file, exchange.line, exchange.endLine);
     }
@@ -406,7 +634,10 @@ export class Player {
 
   async revealStep(step: number): Promise<void> {
     const tour = this.tour;
-    if (!tour || !Number.isInteger(step) || step < 0 || step >= tour.steps.length) {
+    if (!tour) {
+      return;
+    }
+    if (!isValidStep(step, tour.steps.length)) {
       return;
     }
     const resolved = await resolveStep(tour.steps[step]);
@@ -435,8 +666,8 @@ export class Player {
   }
 
   async setHistoryPage(id: unknown): Promise<void> {
-    const page = typeof id === 'number' ? id : Number(id);
-    if (!Number.isInteger(page) || page < 0) {
+    const page = pageOf(id);
+    if (page === undefined) {
       return;
     }
     this.historyPage = page;
@@ -445,16 +676,16 @@ export class Player {
   }
 
   async setQuestionsPage(id: unknown): Promise<void> {
-    const page = typeof id === 'number' ? id : Number(id);
-    if (!Number.isInteger(page) || page < 0) {
+    const page = pageOf(id);
+    if (page === undefined) {
       return;
     }
     this.questionsPage = page;
     this.changed();
   }
 
-  async saveProfile(level: unknown, goals: unknown, focus: unknown, quiz: unknown): Promise<void> {
-    const saved = await this.profiles.save({ level, goals, focus, quiz }).catch(() => undefined);
+  async saveProfile(input: SaveProfileInput): Promise<void> {
+    const saved = await this.profiles.save(input).catch(() => undefined);
     if (!saved) {
       this.log('Could not save your topics of interest to ~/.braniac/profile.json.');
       return;
@@ -481,52 +712,75 @@ export class Player {
   }
 
   installPlugin(): void {
-    this.log('Install the Claude Code plugin: claude plugin marketplace add oliverkuchies/braniac, then claude plugin install braniac@braniac --scope user.');
+    this.log(
+      'Install the Claude Code plugin: claude plugin marketplace add oliverkuchies/braniac, then claude plugin install braniac@braniac --scope user.',
+    );
   }
 
   private canAsk(): boolean {
-    return this.tour !== undefined && this.focus !== undefined && this.sessionId !== undefined && this.plugin !== 'disabled';
+    return (
+      this.tour !== undefined && this.focus !== undefined && this.sessionId !== undefined && this.plugin !== 'disabled'
+    );
   }
 
-  private async startTour(
-    tour: Tour,
-    exchanges: Exchange[] = [],
-    isReplay = false,
-    force = false,
-  ): Promise<void> {
-    if (tour.steps.length === 0 || (!force && this.endedTours.has(tour.id))) {
+  private shouldIgnoreTour(tour: Tour, force: boolean): boolean {
+    if (tour.steps.length === 0) {
+      return true;
+    }
+    if (!force && this.endedTours.has(tour.id)) {
+      return true;
+    }
+    return false;
+  }
+
+  private isCurrentOrQueued(tour: Tour, current: Tour): boolean {
+    if (tour.id === current.id) {
+      return true;
+    }
+    return this.queue.some((queued) => queued.id === tour.id);
+  }
+
+  private queueTour(tour: Tour): void {
+    const fresh = freshTours(this.queue);
+    const kept = fresh.filter((queued) => !this.supersedes(queued, tour));
+    this.queue.splice(0, this.queue.length, ...kept, tour);
+    this.queue.sort((a, b) => a.createdAt - b.createdAt);
+    this.exchanges.remember(tour.sessionId, tour.id);
+    this.changed();
+  }
+
+  private handleExistingTour(tour: Tour, force: boolean): boolean {
+    const current = this.tour;
+    if (force) {
+      return false;
+    }
+    if (!current) {
+      return false;
+    }
+    if (this.isCurrentOrQueued(tour, current)) {
+      return true;
+    }
+    if (isContinuingTour(tour, current.sessionId)) {
+      return false;
+    }
+    this.queueTour(tour);
+    return true;
+  }
+
+  private async endPreviousTourSession(previous: Tour, tour: Tour): Promise<void> {
+    if (previous.sessionId === tour.sessionId) {
       return;
     }
-    if (force) {
-      this.endedTours.delete(tour.id);
-    }
-    if (this.tour && !force) {
-      if (tour.id === this.tour.id || this.queue.some((queued) => queued.id === tour.id)) {
-        return;
-      }
-      const continues =
-        tour.continues === true || (tour.continues === undefined && tour.sessionId === this.tour.sessionId);
-      if (!continues) {
-        this.queue.splice(
-          0,
-          this.queue.length,
-          ...freshTours(this.queue).filter((queued) => !this.supersedes(queued, tour)),
-          tour,
-        );
-        this.queue.sort((a, b) => a.createdAt - b.createdAt);
-        this.exchanges.remember(tour.sessionId, tour.id);
-        this.changed();
-        return;
-      }
-    }
-    const previous = this.tour;
-    if (previous && previous.sessionId !== tour.sessionId) {
-      await writeJson(sessionFile(previous.sessionId, 'position.json'), {
-        tourId: previous.id,
-        ended: true,
-        updatedAt: Date.now(),
-      }).catch(() => undefined);
-    }
+    const file = sessionFile(previous.sessionId, POSITION_FILE);
+    const payload = {
+      tourId: previous.id,
+      ended: true,
+      updatedAt: Date.now(),
+    };
+    await writeJson(file, payload).catch(() => undefined);
+  }
+
+  private async activateTour(tour: Tour, exchanges: Exchange[], isReplay: boolean): Promise<void> {
     this.tour = tour;
     this.sessionId = tour.sessionId;
     this.isReplay = isReplay;
@@ -540,12 +794,43 @@ export class Player {
     await this.goTo(0);
   }
 
+  private async startTour(options: StartTourOptions): Promise<void> {
+    const { tour, exchanges, isReplay, force } = options;
+    if (this.shouldIgnoreTour(tour, force)) {
+      return;
+    }
+    if (force) {
+      this.endedTours.delete(tour.id);
+    }
+    if (this.handleExistingTour(tour, force)) {
+      return;
+    }
+    const previous = this.tour;
+    if (previous) {
+      await this.endPreviousTourSession(previous, tour);
+    }
+    await this.activateTour(tour, exchanges, isReplay);
+  }
+
   private supersedes(queued: Tour, tour: Tour): boolean {
     return tour.continues !== false && queued.sessionId === tour.sessionId;
   }
 
   private pruneQueue(): void {
-    this.queue.splice(0, this.queue.length, ...freshTours(this.queue));
+    const fresh = freshTours(this.queue);
+    this.queue.splice(0, this.queue.length, ...fresh);
+  }
+
+  private async handleActiveAnswer(sessionId: string, answer: Answer): Promise<void> {
+    this.exchanges.answer(answer, { file: this.focus?.file });
+    this.sessionId = sessionId;
+    void this.saveExchanges();
+    this.log('Claude answered');
+  }
+
+  private async handleBackgroundAnswer(sessionId: string, answer: Answer): Promise<void> {
+    const attached = this.exchanges.answer(answer, { file: this.focus?.file }, sessionId);
+    await this.saveExchangesFor(attached.sessionId, attached.tourId);
   }
 
   private async showAnswer(sessionId: string, answer: Answer): Promise<void> {
@@ -553,83 +838,207 @@ export class Player {
       return;
     }
     const active = this.tour?.sessionId === sessionId;
-    const attached = active
-      ? this.exchanges.answer(answer, { file: this.focus?.file })
-      : this.exchanges.answer(answer, { file: this.focus?.file }, sessionId);
     if (active) {
-      this.sessionId = sessionId;
-      void this.saveExchanges();
-      this.log('Claude answered');
+      await this.handleActiveAnswer(sessionId, answer);
     } else {
-      await this.saveExchangesFor(attached.sessionId, attached.tourId);
+      await this.handleBackgroundAnswer(sessionId, answer);
     }
     this.changed();
   }
 
+  private refreshHistorySoon(): void {
+    void this.history.refresh().then(() => this.changed());
+  }
+
+  private isTourSavable(tour: Tour): boolean {
+    if (!isSafeId(tour.id)) {
+      return false;
+    }
+    if (!isSafeId(tour.sessionId)) {
+      return false;
+    }
+    const all = this.exchanges.all;
+    return all.length > 0;
+  }
+
   private async saveExchanges(): Promise<void> {
     const tour = this.tour;
-    if (!tour || !isSafeId(tour.id) || !isSafeId(tour.sessionId) || this.exchanges.all.length === 0) {
+    if (!tour) {
       return;
     }
+    if (!this.isTourSavable(tour)) {
+      return;
+    }
+    const saved = this.exchanges.saved();
+    const file = historyFile(tour.sessionId, `${tour.id}${QA_SUFFIX}`);
     try {
-      await writeJson(historyFile(tour.sessionId, `${tour.id}.qa.json`), this.exchanges.saved());
-      void this.history.refresh().then(() => this.changed());
+      await writeJson(file, saved);
+      this.refreshHistorySoon();
     } catch {
       return;
     }
   }
 
   private async saveExchangesFor(sessionId: string, tourId: string): Promise<void> {
-    if (!isSafeId(sessionId) || !isSafeId(tourId)) {
+    if (!areSafeTourIds(sessionId, tourId)) {
       return;
     }
     const saved = this.exchanges.savedFor(sessionId, tourId);
     if (saved.length === 0) {
       return;
     }
+    const file = historyFile(sessionId, `${tourId}${QA_SUFFIX}`);
     try {
-      await writeJson(historyFile(sessionId, `${tourId}.qa.json`), saved);
-      void this.history.refresh().then(() => this.changed());
+      await writeJson(file, saved);
+      this.refreshHistorySoon();
     } catch {
       return;
     }
+  }
+
+  private positionSessionId(): string | undefined {
+    const tour = this.tour;
+    if (tour) {
+      return tour.sessionId;
+    }
+    return this.sessionId;
   }
 
   private async writePosition(position: Position): Promise<void> {
-    const sessionId = this.tour?.sessionId ?? this.sessionId;
-    if (!sessionId || !isSafeId(sessionId)) {
+    const sessionId = this.positionSessionId();
+    if (!sessionId) {
       return;
     }
+    if (!isSafeId(sessionId)) {
+      return;
+    }
+    const file = sessionFile(sessionId, POSITION_FILE);
     try {
-      await writeJson(sessionFile(sessionId, 'position.json'), position);
+      await writeJson(file, position);
     } catch {
       return;
     }
+  }
+
+  private cliStateSnapshot(): CliState {
+    const state: CliState = {
+      onboardingDismissed: this.onboardingDismissed,
+      historyScope: this.historyScope,
+      historyPage: this.historyPage,
+    };
+    if (this.savedTheme) {
+      state.theme = this.savedTheme;
+    }
+    return state;
   }
 
   private async persistCliState(): Promise<void> {
+    const state = this.cliStateSnapshot();
     try {
-      await writeCliState({
-        onboardingDismissed: this.onboardingDismissed,
-        historyScope: this.historyScope,
-        historyPage: this.historyPage,
-        ...(this.savedTheme ? { theme: this.savedTheme } : {}),
-      });
+      await writeCliState(state);
     } catch {
       return;
     }
   }
 
+  private revealRange(line: number, endLine: number | undefined): string {
+    if (endLine !== undefined && endLine > line) {
+      return `:${line}-${endLine}`;
+    }
+    return `:${line}`;
+  }
+
   private revealPath(file: string, line: number, endLine: number | undefined): void {
-    const range = endLine !== undefined && endLine > line ? `:${line}-${endLine}` : `:${line}`;
+    const range = this.revealRange(line, endLine);
     this.log(`${file}${range}`);
   }
 
   private isForThisWindow(tour: Tour): boolean {
-    if (this.options.folders.length === 0) {
+    const folders = this.options.folders;
+    if (folders.length === 0) {
       return true;
     }
-    return tour.steps.some((step) => typeof step?.file === 'string' && isInWorkspace(step.file, this.options.folders));
+    return tour.steps.some((step) => typeof step?.file === 'string' && isInWorkspace(step.file, folders));
+  }
+
+  private async readSessionIds(): Promise<string[] | undefined> {
+    try {
+      return await fs.readdir(SESSIONS_ROOT);
+    } catch {
+      return undefined;
+    }
+  }
+
+  private async pollProfiles(): Promise<void> {
+    const loaded = await this.profiles.load();
+    if (loaded) {
+      this.changed();
+    }
+  }
+
+  private isEligibleTour(tour: Tour): boolean {
+    if (!Array.isArray(tour.steps)) {
+      return false;
+    }
+    if (tour.steps.length === 0) {
+      return false;
+    }
+    if (!isFreshTour(tour)) {
+      return false;
+    }
+    return this.isForThisWindow(tour);
+  }
+
+  private shouldStartTour(tour: Tour): boolean {
+    return this.isEligibleTour(tour) && tour.id !== this.tour?.id;
+  }
+
+  private async handleTourFile(sessionId: string, tour: Tour): Promise<void> {
+    this.refreshHistorySoon();
+    if (!this.shouldStartTour(tour)) {
+      return;
+    }
+    const next = { ...tour, sessionId };
+    await this.startTour({ tour: next, exchanges: [], isReplay: false, force: false });
+  }
+
+  private async checkTourFile(sessionId: string): Promise<void> {
+    const file = sessionFile(sessionId, TOUR_FILE);
+    await this.check<Tour>(file, async (tour) => {
+      await this.handleTourFile(sessionId, tour);
+    });
+  }
+
+  private async handleAnswerFile(sessionId: string, answer: Answer): Promise<void> {
+    if (typeof answer.text === 'string' && answer.at >= this.startedAt) {
+      await this.showAnswer(sessionId, answer);
+    }
+  }
+
+  private async checkAnswerFile(sessionId: string): Promise<void> {
+    const file = sessionFile(sessionId, ANSWER_FILE);
+    await this.check<Answer>(file, async (answer) => {
+      await this.handleAnswerFile(sessionId, answer);
+    });
+  }
+
+  private async pollSession(sessionId: string): Promise<void> {
+    await this.checkTourFile(sessionId);
+    await this.checkAnswerFile(sessionId);
+  }
+
+  private async pollCycle(): Promise<void> {
+    await this.pollProfiles();
+    const sessions = await this.readSessionIds();
+    if (!sessions) {
+      return;
+    }
+    for (const sessionId of sessions) {
+      if (isSafeId(sessionId)) {
+        await this.pollSession(sessionId);
+      }
+    }
+    await this.checkStepFiles();
   }
 
   private async poll(): Promise<void> {
@@ -638,51 +1047,62 @@ export class Player {
     }
     this.isPolling = true;
     try {
-      if (await this.profiles.load()) {
-        this.changed();
-      }
-      let sessions: string[];
-      try {
-        sessions = await fs.readdir(SESSIONS_ROOT);
-      } catch {
-        return;
-      }
-      for (const sessionId of sessions) {
-        if (!isSafeId(sessionId)) {
-          continue;
-        }
-        await this.check<Tour>(sessionFile(sessionId, 'tour.json'), async (tour) => {
-          void this.history.refresh().then(() => this.changed());
-          if (
-            Array.isArray(tour.steps) &&
-            tour.steps.length > 0 &&
-            isFreshTour(tour) &&
-            this.isForThisWindow(tour) &&
-            tour.id !== this.tour?.id
-          ) {
-            await this.startTour({ ...tour, sessionId });
-          }
-        });
-        await this.check<Answer>(sessionFile(sessionId, 'answer.json'), async (answer) => {
-          if (typeof answer.text === 'string' && answer.at >= this.startedAt) {
-            await this.showAnswer(sessionId, answer);
-          }
-        });
-      }
-      await this.checkStepFiles();
+      await this.pollCycle();
     } finally {
       this.isPolling = false;
+    }
+  }
+
+  private async fileMtime(file: string): Promise<number | undefined> {
+    try {
+      const stats = await fs.stat(file);
+      return stats.mtimeMs;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private async fileText(file: string): Promise<string | undefined> {
+    try {
+      return await fs.readFile(file, 'utf8');
+    } catch {
+      return undefined;
     }
   }
 
   private async rememberStepMtimes(tour: Tour): Promise<void> {
     this.stepMtimes.clear();
     for (const step of tour.steps) {
-      try {
-        this.stepMtimes.set(step.file, (await fs.stat(step.file)).mtimeMs);
-      } catch {
-        continue;
+      const mtime = await this.fileMtime(step.file);
+      if (mtime !== undefined) {
+        this.stepMtimes.set(step.file, mtime);
       }
+    }
+  }
+
+  private async checkStepFile(file: string): Promise<void> {
+    const mtime = await this.fileMtime(file);
+    if (mtime === undefined) {
+      return;
+    }
+    const known = this.stepMtimes.get(file);
+    this.stepMtimes.set(file, mtime);
+    if (isUnchanged(known, mtime)) {
+      return;
+    }
+    const text = await this.fileText(file);
+    if (text === undefined) {
+      return;
+    }
+    this.pendingEdits.set(file, text);
+    this.markRefreshing();
+    this.scheduleRefresh();
+  }
+
+  private markRefreshing(): void {
+    if (!this.refreshing) {
+      this.refreshing = true;
+      this.changed();
     }
   }
 
@@ -691,28 +1111,9 @@ export class Player {
     if (!tour || this.isReplay || this.quiz.isActive) {
       return;
     }
-    for (const file of new Set(tour.steps.map((step) => step.file))) {
-      let mtime: number;
-      try {
-        mtime = (await fs.stat(file)).mtimeMs;
-      } catch {
-        continue;
-      }
-      const known = this.stepMtimes.get(file);
-      this.stepMtimes.set(file, mtime);
-      if (known === undefined || known === mtime) {
-        continue;
-      }
-      try {
-        this.pendingEdits.set(file, await fs.readFile(file, 'utf8'));
-      } catch {
-        continue;
-      }
-      if (!this.refreshing) {
-        this.refreshing = true;
-        this.changed();
-      }
-      this.scheduleRefresh();
+    const mapped = tour.steps.map((step) => step.file);
+    for (const file of new Set(mapped)) {
+      await this.checkStepFile(file);
     }
   }
 
@@ -726,32 +1127,31 @@ export class Player {
     }, REFRESH_DEBOUNCE_MS);
   }
 
-  private async flushRefresh(): Promise<void> {
-    if (this.refreshRunning) {
-      return;
-    }
-    this.refreshRunning = true;
-    const startedAt = Date.now();
-    try {
-      while (this.pendingEdits.size > 0) {
-        const batch = [...this.pendingEdits.entries()];
-        this.pendingEdits.clear();
-        for (const [file, text] of batch) {
-          await this.refreshFromFile(file, text);
-        }
+  private async drainPendingEdits(): Promise<void> {
+    while (this.pendingEdits.size > 0) {
+      const entries = this.pendingEdits.entries();
+      const batch = [...entries];
+      this.pendingEdits.clear();
+      for (const [file, text] of batch) {
+        await this.refreshFromFile(file, text);
       }
-    } finally {
-      this.refreshRunning = false;
     }
-    if (this.pendingEdits.size > 0) {
+  }
+
+  private hasPendingEdits(): boolean {
+    return this.pendingEdits.size > 0;
+  }
+
+  private async finishRefresh(startedAt: number): Promise<void> {
+    if (this.hasPendingEdits()) {
       this.scheduleRefresh();
       return;
     }
     const wait = REFRESH_MIN_MS - (Date.now() - startedAt);
     if (wait > 0) {
-      await new Promise((resolve) => setTimeout(resolve, wait));
+      await delay(wait);
     }
-    if (this.pendingEdits.size > 0) {
+    if (this.hasPendingEdits()) {
       this.scheduleRefresh();
       return;
     }
@@ -759,6 +1159,29 @@ export class Player {
       this.refreshing = false;
       this.changed();
     }
+  }
+
+  private async flushRefresh(): Promise<void> {
+    if (this.refreshRunning) {
+      return;
+    }
+    this.refreshRunning = true;
+    const startedAt = Date.now();
+    try {
+      await this.drainPendingEdits();
+    } finally {
+      this.refreshRunning = false;
+    }
+    await this.finishRefresh(startedAt);
+  }
+
+  private async refreshCurrentStep(tour: Tour, file: string): Promise<void> {
+    const current = tour.steps[this.index];
+    if (current && sameFile(current.file, file)) {
+      await this.goTo(this.index);
+      return;
+    }
+    this.changed();
   }
 
   private async refreshFromFile(file: string, text: string): Promise<void> {
@@ -773,26 +1196,24 @@ export class Player {
     const updated = { ...tour, steps };
     this.tour = updated;
     await this.persistTour(updated);
-    const current = updated.steps[this.index];
-    if (current && sameFile(current.file, file)) {
-      await this.goTo(this.index);
-    } else {
-      this.changed();
-    }
+    await this.refreshCurrentStep(updated, file);
   }
 
   private async persistTour(tour: Tour): Promise<void> {
     if (!isSafeId(tour.sessionId) || !isSafeId(tour.id)) {
       return;
     }
-    await writeJson(sessionFile(tour.sessionId, 'tour.json'), tour).catch(() => undefined);
-    await writeJson(historyFile(tour.sessionId, `${tour.id}.json`), tour).catch(() => undefined);
+    const sessionTour = sessionFile(tour.sessionId, TOUR_FILE);
+    await writeJson(sessionTour, tour).catch(() => undefined);
+    const historyTour = historyFile(tour.sessionId, `${tour.id}.json`);
+    await writeJson(historyTour, tour).catch(() => undefined);
   }
 
   private async check<T>(file: string, handle: (value: T) => void | Promise<void>): Promise<void> {
     let mtime: number;
     try {
-      mtime = (await fs.stat(file)).mtimeMs;
+      const stats = await fs.stat(file);
+      mtime = stats.mtimeMs;
     } catch {
       return;
     }

@@ -1,8 +1,9 @@
 import * as vscode from 'vscode';
+
+import { COMMANDS, TOUR_ACTIVE_CONTEXT } from '../shared/model';
 import { BridgeWatcher } from './bridgeWatcher';
 import { ClaudePluginStatus } from './claudePlugin';
 import { TourHistory } from './history';
-import { COMMANDS, TOUR_ACTIVE_CONTEXT } from '../shared/model';
 import { offerOnboarding } from './onboarding';
 import { WindowPresence } from './presence';
 import { ProfileStore } from './profile';
@@ -24,38 +25,51 @@ export function activate(context: vscode.ExtensionContext): void {
     (sessionId, answer) => void tour.showAnswer(sessionId, answer),
     () => history.refreshSoon(),
   );
+  const presence = new WindowPresence();
+  const viewProvider = vscode.window.registerWebviewViewProvider(GuideView.viewId, guide, {
+    webviewOptions: { retainContextWhenHidden: true },
+  });
+  const editSubscriptions = tour.followEdits();
+  const commands = tour.registerCommands();
+  const historyCommand = vscode.commands.registerCommand(COMMANDS.history, () => pickPastTour(tour, history));
+  const editProfileCommand = vscode.commands.registerCommand(COMMANDS.editProfile, () => guide.editProfile());
+  const workspaceSubscription = vscode.workspace.onDidChangeWorkspaceFolders(() => history.refreshSoon());
+  const codeLensProvider = vscode.languages.registerCodeLensProvider({ scheme: 'file' }, tour);
+  const hoverProvider = vscode.languages.registerHoverProvider({ scheme: 'file' }, tour);
+  const configSubscription = vscode.workspace.onDidChangeConfiguration((e) => {
+    if (e.affectsConfiguration('editor') || e.affectsConfiguration('braniac')) {
+      tour.render();
+    }
+  });
+  const visibleEditorsSubscription = vscode.window.onDidChangeVisibleTextEditors(() => {
+    tour.render();
+    spotlight.refresh();
+  });
+  const activeEditorSubscription = vscode.window.onDidChangeActiveTextEditor(() => tour.notifySelectionChanged());
+  const selectionSubscription = vscode.window.onDidChangeTextEditorSelection(() => tour.notifySelectionChanged());
 
   context.subscriptions.push(
     telemetry,
-    new WindowPresence(),
+    presence,
     profiles,
     plugin,
     spotlight,
     history,
     tour,
     guide,
-    vscode.window.registerWebviewViewProvider(GuideView.viewId, guide, {
-      webviewOptions: { retainContextWhenHidden: true },
-    }),
+    viewProvider,
     watcher,
-    tour.followEdits(),
-    ...tour.registerCommands(),
-    vscode.commands.registerCommand(COMMANDS.history, () => pickPastTour(tour, history)),
-    vscode.commands.registerCommand(COMMANDS.editProfile, () => guide.editProfile()),
-    vscode.workspace.onDidChangeWorkspaceFolders(() => history.refreshSoon()),
-    vscode.languages.registerCodeLensProvider({ scheme: 'file' }, tour),
-    vscode.languages.registerHoverProvider({ scheme: 'file' }, tour),
-    vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration('editor') || e.affectsConfiguration('braniac')) {
-        tour.render();
-      }
-    }),
-    vscode.window.onDidChangeVisibleTextEditors(() => {
-      tour.render();
-      spotlight.refresh();
-    }),
-    vscode.window.onDidChangeActiveTextEditor(() => tour.notifySelectionChanged()),
-    vscode.window.onDidChangeTextEditorSelection(() => tour.notifySelectionChanged()),
+    editSubscriptions,
+    ...commands,
+    historyCommand,
+    editProfileCommand,
+    workspaceSubscription,
+    codeLensProvider,
+    hoverProvider,
+    configSubscription,
+    visibleEditorsSubscription,
+    activeEditorSubscription,
+    selectionSubscription,
   );
 
   void vscode.commands.executeCommand('setContext', TOUR_ACTIVE_CONTEXT, false);
