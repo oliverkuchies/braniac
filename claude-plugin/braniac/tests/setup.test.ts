@@ -56,7 +56,7 @@ describe('setup', () => {
 
     const saved = await $.tool.call({ tool: 'mcp__braniac__setup', editor: 'vscode' });
     expect(String(saved.result)).toContain(SAVED_VSCODE);
-    expect(String(saved.result)).toContain('code --install-extension oliverkuchies.braniac');
+    expect(String(saved.result)).toContain('code --install-extension OliverKucharzewski.braniac');
 
     const read = await $.tool.call({ tool: 'mcp__braniac__setup' });
     expect(String(read.result)).toContain(SAVED_VSCODE);

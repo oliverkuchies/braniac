@@ -159,7 +159,7 @@ const INSTALL_CLI = 'curl -fsSL https://raw.githubusercontent.com/oliverkuchies/
 
 const SETUP_INSTRUCTIONS: Record<Editor, string> = {
   vscode: [
-    '1. Install the Braniac extension from the VS Code Marketplace (search for "Braniac", or run `code --install-extension oliverkuchies.braniac`).',
+    '1. Install the Braniac extension from the VS Code Marketplace (search for "Braniac", or run `code --install-extension OliverKucharzewski.braniac`).',
     '2. Open this project in VS Code. If you just installed the extension, run "Developer: Reload Window".',
     '3. Open Braniac in the activity bar. The Tours view shows each tour; run `/braniac:tour` after the next code change.',
   ].join('\n'),
