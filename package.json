@@ -200,6 +200,7 @@
     "screenshots:vscode": "npm run compile && node scripts/screenshots/vscode.mjs site/assets/store/vscode",
     "screenshots:cli": "npm run cli:build && node scripts/screenshots/cli.mjs site/assets/store/cli",
     "screenshots:claude": "node scripts/screenshots/claude.mjs site/assets/store/vscode site/assets/store/claude",
+    "site:assets": "node scripts/site-assets.mjs",
     "screenshots": "npm run screenshots:stories && npm run screenshots:vscode && npm run screenshots:cli && npm run screenshots:claude",
     "lint": "eslint src shared cli test stories e2e .storybook claude-plugin playwright.config.ts"
   },

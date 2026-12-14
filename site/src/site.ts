@@ -7,7 +7,9 @@ export const site = {
   name: 'Braniac',
   title: 'Braniac: learn to code while Claude writes',
   description:
-    'Braniac turns Claude Code file changes into short lessons in VS Code or a browser sidebar beside your terminal, with plain-English explanations, diagrams, Big-O notes, per-step diffs, puzzles and recall, and an Ask Braniac bar for follow-up questions.',
+    "Braniac turns Claude Code's changes into short lessons in VS Code or beside your terminal: plain-English steps, diagrams, diffs and quizzes. Free and open source.",
+  ogImageAlt:
+    'Braniac: Claude writes the code, you learn to code. A guided lesson on a retry change, shown in the Braniac sidebar beside the code.',
   repo: 'https://github.com/oliverkuchies/braniac',
   releases: 'https://github.com/oliverkuchies/braniac/releases',
   install: 'https://github.com/oliverkuchies/braniac#install',

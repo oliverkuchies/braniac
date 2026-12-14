@@ -55,13 +55,19 @@ were pushed together.
 - **Theme:** light and dark both ship. An inline script in the layout applies the saved choice (or the
   system preference) before the first paint, and the sun/moon button in the nav stores the choice in
   `localStorage['braniac-theme']` and updates `meta[name="theme-color"]`.
-- **Retina icons:** `public/favicon-16x16.png` / `favicon-32x32.png` and
-  `public/apple-touch-icon.png` (180) / `apple-touch-icon@2x.png` (360) are PNG variants generated
-  from `assets/store/claude/icon-1024.png`; `public/favicon.svg` is the scalable source. The nav and
+- **Icons:** `npm run site:assets` (from the repo root) renders every icon from `media/icon.svg`
+  (the same file as `public/favicon.svg`): `favicon.ico` (16/32/48), `favicon-16x16.png`,
+  `favicon-32x32.png`, a full-bleed `apple-touch-icon.png` (180, iOS rounds the corners itself), and
+  `icon-192.png`, `icon-512.png` and `icon-maskable-512.png` for `public/site.webmanifest`. The nav and
   footer brand icon renders through Astro's `<Image>` with `densities={[1, 2]}`, so it serves a 2× asset on
   retina displays instead of the full-size 256 px PNG.
-- **Social image:** `public/og.png` is 1200×630 and referenced from the layout metadata with its
-  dimensions (`og:image:width` / `og:image:height`).
+- **Social image:** the same command renders `public/og.png` (1200×630) from the hero copy and
+  `src/assets/screenshots/tour-overview.png`; the template lives in `scripts/site-assets.mjs`, so change
+  the headline there when the hero changes. The layout sets Open Graph and Twitter tags with the
+  image's size, type and alt text (`site.ogImageAlt`), plus SoftwareApplication JSON-LD.
+  `src/pages/robots.txt.ts` and `src/pages/sitemap.xml.ts` build from `site` in `astro.config.mjs`.
+  Social networks cache previews: after changing `og.png`, re-scrape the URL in LinkedIn's Post
+  Inspector and Facebook's Sharing Debugger.
 
 ## Structure
 
@@ -79,5 +85,6 @@ site/
 └── astro.config.mjs
 ```
 
-The page scripts handle the sticky header, the mobile menu, scroll reveals, the clipboard buttons
-and the screenshot carousel, all in vanilla TypeScript guarded for reduced motion.
+The page scripts handle the sticky header, the mobile menu, scroll reveals, the clipboard buttons,
+the screenshot carousel and the interactive quiz demo, all in vanilla TypeScript guarded for
+reduced motion.
