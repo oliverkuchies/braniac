@@ -5,7 +5,6 @@
 # Braniac
 
 [![Checks](https://github.com/oliverkuchies/braniac/actions/workflows/checks.yml/badge.svg)](https://github.com/oliverkuchies/braniac/actions/workflows/checks.yml)
-[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/OliverKucharzewski.braniac?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=OliverKucharzewski.braniac)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js 26+](https://img.shields.io/badge/node-26%2B-5FA04E.svg)](https://nodejs.org)
 
