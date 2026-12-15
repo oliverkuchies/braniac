@@ -25,8 +25,11 @@ node_modules/braniac
 node_modules/braniac/**
 claude-plugin/**
 .claude-plugin/**
-out/cli/**
+out/**
+!out/extension.js
+node_modules/**
 media/icon.svg
+media/screenshots/**
 stories/**
 .storybook/**
 fixtures/**

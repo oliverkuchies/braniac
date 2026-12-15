@@ -40,7 +40,7 @@
   "activationEvents": [
     "onStartupFinished"
   ],
-  "main": "./out/src/extension.js",
+  "main": "./out/extension.js",
   "contributes": {
     "configuration": {
       "title": "Braniac",
@@ -183,14 +183,14 @@
     }
   },
   "scripts": {
-    "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./",
+    "compile": "tsc -p ./ && npm run extension:build",
+    "watch": "npm run extension:watch",
     "cli": "npm run cli:build && node cli/bin/braniac.cjs",
     "cli:build": "npm run compile && node scripts/build-cli.mjs",
     "cli:package": "node scripts/build-cli-package.mjs",
     "copy-mermaid": "node -e \"require('fs').copyFileSync('node_modules/mermaid/dist/mermaid.min.js','media/mermaid.min.js')\"",
     "notices": "node scripts/third-party-notices.mjs",
-    "vscode:prepublish": "npm run copy-mermaid && npm run notices && npm run compile",
+    "vscode:prepublish": "npm run copy-mermaid && npm run notices && npm run extension:build",
     "storybook": "npm run copy-mermaid && storybook dev -p 6006",
     "build-storybook": "npm run copy-mermaid && storybook build -o storybook-static",
     "typecheck:stories": "tsc -p tsconfig.stories.json",
@@ -202,7 +202,9 @@
     "screenshots:claude": "node scripts/screenshots/claude.mjs site/assets/store/vscode site/assets/store/claude",
     "site:assets": "node scripts/site-assets.mjs",
     "screenshots": "npm run screenshots:stories && npm run screenshots:vscode && npm run screenshots:cli && npm run screenshots:claude",
-    "lint": "eslint src shared cli test stories e2e .storybook claude-plugin playwright.config.ts"
+    "lint": "eslint src shared cli test stories e2e .storybook claude-plugin playwright.config.ts",
+    "extension:build": "node scripts/build-extension.mjs",
+    "extension:watch": "node scripts/build-extension.mjs --watch"
   },
   "devDependencies": {
     "@storybook/html-vite": "10.6.9",
