@@ -124,7 +124,7 @@ npm run build
 
 ## Pull requests
 
-- Branch from `dev`, open pull requests against `dev`, and keep one topic per pull request. Releases are cut from `dev`.
+- Branch from `dev`, open pull requests against `dev`, and keep one topic per pull request. Releases are cut from `dev` and then promoted to `main`, which mirrors the latest release.
 - Write a commit message that says what changed, in the imperative mood.
 - Fill in the pull request template. Link the issue it closes.
 - Add or update tests for behaviour changes, and a screenshot for visible UI changes.
