@@ -18,7 +18,7 @@ AI is writing more of the code you ship. That is a fast way to deliver, and an e
   <img src="media/screenshots/tour-overview.png" alt="A Braniac tour in VS Code: the changed code is highlighted in the editor while the Tours sidebar explains the step, shows a diagram and adds an Under the hood lesson." width="900">
 </p>
 
-Braniac runs after Claude finishes a turn that edits files. When a change is worth learning from, it builds a block-by-block tour and plays it in your editor or in a browser window beside your terminal. Each block is highlighted, and a friendly senior-engineer voice explains it, with sections, diagrams, glossary tooltips, complexity notes, and an Ask Braniac bar that sends your questions back to Claude.
+Braniac runs after Claude finishes a turn that edits files. When a change is worth learning from, it builds a block-by-block tour in a background Claude subagent, so your active session keeps going, and plays it in your editor or in a browser window beside your terminal. Each block is highlighted, and a friendly senior-engineer voice explains it, with sections, diagrams, glossary tooltips, complexity notes, and an Ask Braniac bar that answers your questions in the background too.
 
 Docs-only, formatting, generated-file and trivial changes are skipped with a one-line note, so the tours stay worth your time.
 
@@ -31,7 +31,7 @@ Everything is local, free and MIT licensed. Anonymous usage telemetry is opt-in 
 - **Under the hood.** Short lessons on the techniques a block uses, plus the simpler path it did not take.
 - **Complexity in plain English.** Algorithmic steps get Big-O time and extra space, what `n` is, what dominates, and a cheaper alternative when one exists.
 - **A built-in glossary.** Terms are defined where they appear, and SQL keywords, functions and types get hover definitions too.
-- **Ask Braniac.** Questions are anchored to the code you are reading, and the answer lands right in the tour.
+- **Ask Braniac.** Questions are answered in a background Claude subagent, anchored to the code you are reading, and the answer lands right in the tour.
 - **What to remember.** Each step ends with one to three short points worth keeping: the behaviour, the reason, or the failure mode.
 - **An end-of-tour quiz.** Puzzles built from the tour along with a recall checked by Claude, and optional quick checks along the way.
 - **Brain cells.** A private, local score for what you remember, with tiers, kept ratio, strongest topic and one-time badges.
