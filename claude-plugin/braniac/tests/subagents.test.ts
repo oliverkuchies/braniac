@@ -7,7 +7,11 @@ const HOME = '/tmp/braniac-subagent-test';
 const SESSION_DIR = `${HOME}/.braniac/sessions/test-session`;
 const QUESTION_FILE = `${SESSION_DIR}/question.json`;
 const WINDOW_FILE = `${HOME}/.braniac/windows/window.json`;
-const QUESTION = { id: 'question-1', question: 'What does retry do?', file: WORK_FILE, line: 1 };
+const QUESTION_TEXT = 'What does retry do?';
+const QUESTION = { id: 'question-1', question: QUESTION_TEXT, file: WORK_FILE, line: 1 };
+const TEST_MODEL = 'test-model';
+const PROMPT_SUGGEST = 'prompt.suggest' as const;
+const AGENT_SPAWN = 'agent.spawn' as const;
 
 const engine = (on: On) => {
   on('session.start', ($, e) => ({ cwd: e.cwd }));
@@ -22,14 +26,14 @@ describe('background subagents', () => {
     mock.store(on);
     mock.env(on, { HOME });
     engine(on);
-    on('prompt.suggest', () => ({ isShown: true }));
+    on(PROMPT_SUGGEST, () => ({ isShown: true }));
     on('ui.toast', () => ({ value: undefined }));
 
     const spawns: Record<string, unknown>[] = [];
     let submitted = 0;
-    on('agent.spawn', ($, e) => {
+    on(AGENT_SPAWN, ($, e) => {
       spawns.push(e as unknown as Record<string, unknown>);
-      return { model: 'test-model', agentId: 'question-agent' };
+      return { model: TEST_MODEL, agentId: 'question-agent' };
     });
     on('prompt.submit', ($, e) => {
       submitted += 1;
@@ -63,7 +67,7 @@ describe('background subagents', () => {
     expect(spawns).toHaveLength(1);
     expect(spawns[0]?.description).toBe('Braniac question');
     expect(spawns[0]?.subagent_type).toBe('general-purpose');
-    expect(String(spawns[0]?.prompt)).toContain('What does retry do?');
+    expect(String(spawns[0]?.prompt)).toContain(QUESTION_TEXT);
     expect(String(spawns[0]?.prompt)).toContain('mcp__braniac__say');
   });
 
@@ -71,14 +75,14 @@ describe('background subagents', () => {
     mock.store(on);
     mock.env(on, { HOME });
     engine(on);
-    on('prompt.suggest', () => ({ isShown: true }));
+    on(PROMPT_SUGGEST, () => ({ isShown: true }));
     mock.clock(on);
     on('ui.toast', () => ({ value: undefined }));
 
     const spawns: Record<string, unknown>[] = [];
-    on('agent.spawn', ($, e) => {
+    on(AGENT_SPAWN, ($, e) => {
       spawns.push(e as unknown as Record<string, unknown>);
-      return { model: 'test-model', agentId: 'tour-agent' };
+      return { model: TEST_MODEL, agentId: 'tour-agent' };
     });
     on('tool.run', () => ({ result: 'ok', text: 'ok' }));
     on('turn.complete', ($, e) => ({ text: e.answer ?? '' }));
