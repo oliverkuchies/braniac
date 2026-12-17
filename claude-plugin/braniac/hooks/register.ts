@@ -2226,7 +2226,40 @@ async function attachSources($: EngineInterface, steps: Step[]): Promise<void> {
   await Promise.all(tasks);
 }
 
-async function watchedRepos($: EngineInterface): Promise<string[]> {
+function parseWorktreeBlock(block: string): string | undefined {
+  const lines = block.split('\n').map((line) => line.trim());
+  const header = lines[0];
+  if (!header || !header.startsWith('worktree ')) {
+    return undefined;
+  }
+  if (lines.some((line) => line === 'bare' || line.startsWith('prunable'))) {
+    return undefined;
+  }
+  return header.slice('worktree '.length).trim();
+}
+
+function parseWorktreeList(output: string | undefined): string[] {
+  if (!output) {
+    return [];
+  }
+  const blocks = output.split(/\n\s*\n/);
+  const paths = blocks.map((block) => parseWorktreeBlock(block));
+  return paths.filter((path): path is string => Boolean(path));
+}
+
+async function worktreeRoots($: EngineInterface, root: string): Promise<string[]> {
+  const output = await git($, ['-C', root, 'worktree', 'list', '--porcelain']);
+  const paths = parseWorktreeList(output);
+  if (paths.length === 0) {
+    return [root];
+  }
+  return paths;
+}
+
+/**
+ * @description Collect the repos, worktrees and roots that will trigger Braniac evaluation.
+ */
+async function watchedRoots($: EngineInterface): Promise<string[]> {
   const cwd = await $.session.cwd();
   const windowFolders = await freshWindowFolders($);
   const folderList = [cwd, ...windowFolders];
@@ -2236,7 +2269,12 @@ async function watchedRepos($: EngineInterface): Promise<string[]> {
   const roots = await Promise.all(rootPromises);
   const trimmedRoots = roots.map((root) => root?.trim());
   const present = trimmedRoots.filter((root): root is string => Boolean(root));
-  return [...new Set(present)];
+  const uniqueRoots = [...new Set(present)];
+  const worktreePromises = uniqueRoots.map((root) => worktreeRoots($, root));
+  const worktreeLists = await Promise.all(worktreePromises);
+  const flattened = worktreeLists.flat();
+  const all = new Set(flattened);
+  return [...all];
 }
 
 function isRenamedOrCopied(index: string | undefined): boolean {
@@ -2322,7 +2360,7 @@ async function snapshotRepo($: EngineInterface, root: string): Promise<FileHash[
 }
 
 async function snapshotWorkingTrees($: EngineInterface): Promise<Snapshot> {
-  const repos = await watchedRepos($);
+  const repos = await watchedRoots($);
   const tasks = repos.map((root) => snapshotRepo($, root).catch(() => [] as FileHash[]));
   const entries = await Promise.all(tasks);
   const flat = entries.flat();
