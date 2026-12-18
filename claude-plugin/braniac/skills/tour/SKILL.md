@@ -15,7 +15,7 @@ Build a guided tour of the changed code and play it in the Braniac player (VS Co
 - **File paths or globs**: tour only these files.
 - **A git range** (contains `..`, or names a branch, tag or commit): diff against it. Without one, use the uncommitted changes.
 - **Detail**: `--lines`, or words like "line by line", "every line", "detailed". This switches to line-level steps (section 4). Also switch when the user asks for that detail at any point in the conversation.
-- **`--auto`**: the Braniac plugin started this tour by itself, right after a turn in which you edited the listed files. Then:
+- **`--auto`**: the Braniac plugin started this tour by itself in a background subagent (forked from the main session), right after a turn in which you edited the listed files. Then:
   - **Decide first whether the change is worth a tour.** Read the uncommitted diff and the latest request in this conversation. Tour when the change gives the developer something to learn: non-obvious code, a structural change (a new module, data model, API or dependency), or a change to behaviour or flow. Skip the tour when the change is only:
     - docs, prose or comments;
     - formatting, lint fixes or renames;
@@ -23,11 +23,11 @@ Build a guided tour of the changed code and play it in the Braniac player (VS Co
     - config or environment values;
     - tests with no production code;
     - a handful of lines that teach nothing on their own.
-    For a mixed change, judge the code part: if that part is worth a tour, tour it and leave the rest out. On a skip, reply with one short line in the terminal saying why (for example "No tour: documentation-only change.") and stop; do not call `start_tour`.
+    For a mixed change, judge the code part: if that part is worth a tour, tour it and leave the rest out. On a skip, make your final reply one short line saying why (for example "No tour: documentation-only change.") and stop; do not call `start_tour`. The plugin shows that line as a notice, so do not write anything longer.
   - Skip step 3: tour exactly the listed files, nothing else.
   - Tour only what changed in those files during this conversation's latest work. You know why you made the changes, so explain them in that light. Use the uncommitted diff to find the lines.
-  - If those files have no uncommitted changes left, reply with one short line saying there is nothing to tour, and stop.
-  - Keep the terminal reply to one line (for example "Braniac tour of 3 changes is open in your editor."). Do not repeat the explanations there.
+  - If those files have no uncommitted changes left, make your final reply one short line saying there is nothing to tour, and stop.
+  - Keep your final reply to one line (for example "Braniac tour of 3 changes is open in your editor."). The plugin shows it as a notice; do not repeat the explanations there.
 
 ## 2. Find the changed files
 
@@ -150,9 +150,9 @@ If the tool says no player window picked the tour up, pass on its instructions. 
 
 Questions reach you two ways:
 
-- A prompt that starts with `[Braniac question from VS Code]`. It carries the file, the line range, the code, and the step the user is on.
-- A question typed in this terminal about "this function", "this block" or "this line". Call `mcp__braniac__tour_position` to find out where they are.
+- A prompt from the Braniac plugin that starts with `[Braniac question from VS Code]`. The plugin sends it to a background Braniac subagent, not the active Claude session, and it carries the file, the line range, the code, and the step the user is on. In that subagent, only `mcp__braniac__say` reaches the user.
+- A question typed in the main terminal about "this function", "this block" or "this line". Call `mcp__braniac__tour_position` to find out where they are.
 
-Load the `braniac:voice` skill first if it is not loaded yet. Answer in one line in the terminal, then call `mcp__braniac__say` (with a `glossary` for any new terms it uses) with a Markdown answer of at most 40 words, anchored at the most relevant file and line range, so it shows in the sidebar and the code is highlighted. Answer the question and stop. Keep answers grounded in the actual code: read it when unsure.
+Load the `braniac:voice` skill first if it is not loaded yet. Answer in one line in the terminal when you are in the main session; in a background subagent, skip that line. Then call `mcp__braniac__say` (with a `glossary` for any new terms it uses) with a Markdown answer of at most 40 words, anchored at the most relevant file and line range, so it shows in the sidebar and the code is highlighted. Answer the question and stop. Keep answers grounded in the actual code: read it when unsure.
 
 If the user asks to go deeper on a step, build a line-level tour of just that block and play it with `mcp__braniac__start_tour`.

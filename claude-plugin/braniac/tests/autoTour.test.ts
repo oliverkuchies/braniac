@@ -94,10 +94,10 @@ describe('auto tour', () => {
     on('fs.exists', ($, e) => ({ value: e.path === LINKED_FILE }));
     on('ui.log', () => ({ value: undefined }));
     on('ui.toast', () => ({ value: undefined }));
-    const commands: { command: string; args?: string }[] = [];
-    on('command.run', ($, e) => {
-      commands.push({ command: e.command, args: e.args });
-      return { value: undefined };
+    const spawns: Record<string, unknown>[] = [];
+    on('agent.spawn', ($, e) => {
+      spawns.push(e as unknown as Record<string, unknown>);
+      return { model: 'test-model', agentId: 'tour-agent' };
     });
 
     await $.session.start(SESSION);
@@ -109,6 +109,10 @@ describe('auto tour', () => {
     clock.advance(400);
     await new Promise((resolve) => setTimeout(resolve, 5));
 
-    expect(commands).toEqual([{ command: 'braniac:tour', args: '--auto repos/.worktrees/launcher/src/ticket.ts' }]);
+    expect(spawns).toHaveLength(1);
+    expect(spawns[0]?.description).toBe('Braniac tour');
+    expect(spawns[0]?.subagent_type).toBe('fork');
+    expect(String(spawns[0]?.prompt)).toContain('braniac:tour');
+    expect(String(spawns[0]?.prompt)).toContain('--auto repos/.worktrees/launcher/src/ticket.ts');
   });
 });
