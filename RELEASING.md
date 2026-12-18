@@ -16,6 +16,16 @@ They share one version. Bump it in all four places before tagging:
 Add the same version to `CHANGELOG.md`, with a `## <version> - YYYY-MM-DD` heading. The extension
 release workflow refuses to publish without it.
 
+## Dev builds
+
+Every push to `dev` runs `.github/workflows/dev-build.yml`, which stamps the version with `-dev.<run number>` and updates the rolling `dev-latest` GitHub prerelease with three download assets:
+
+- `braniac-dev.vsix` for trying the extension with `code --install-extension braniac-dev.vsix --force`
+- `braniac-cli-dev.tar.gz` for trying the CLI bundle
+- `braniac-plugin-dev.tar.gz` for trying the Claude Code plugin
+
+Dev builds are marked prerelease and are never published to the VS Code Marketplace, never attached to a versioned release and never pushed to `main`. The installer ignores the `dev-latest` tag, so the live install commands keep using the latest release. Run the workflow with `workflow_dispatch` to rebuild the prerelease from a branch.
+
 ## Checks
 
 Run the full set before tagging. CI runs the same checks on every pull request.
