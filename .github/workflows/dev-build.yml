@@ -1,0 +1,90 @@
+name: Dev build
+
+on:
+  push:
+    branches:
+      - dev
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  NODE_VERSION: 26.13.1
+  VSCE_VERSION: 4.1.1
+
+jobs:
+  build:
+    name: Build and publish the dev prerelease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Stamp the dev version
+        id: version
+        run: |
+          version="$(node -p "require('./package.json').version")-dev.${GITHUB_RUN_NUMBER}"
+          npm version "$version" --no-git-tag-version
+          DEV_VERSION="$version" node <<'NODE'
+          const fs = require('node:fs');
+          const version = process.env.DEV_VERSION;
+          for (const file of ['cli/package.json', 'claude-plugin/braniac/.claude-plugin/plugin.json']) {
+            const json = JSON.parse(fs.readFileSync(file, 'utf8'));
+            json.version = version;
+            fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`);
+          }
+          NODE
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Package the extension
+        run: npx --yes @vscode/vsce@${VSCE_VERSION} package -o braniac-dev.vsix
+
+      - name: Package the CLI
+        run: npm run cli:package
+
+      - name: Prepare the dev artifacts
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          mv "braniac-${version}.tar.gz" braniac-cli-dev.tar.gz
+          mkdir -p braniac-plugin-dev/.claude-plugin braniac-plugin-dev/claude-plugin
+          cp .claude-plugin/marketplace.json braniac-plugin-dev/.claude-plugin/
+          cp -R claude-plugin/braniac braniac-plugin-dev/claude-plugin/braniac
+          rm -rf braniac-plugin-dev/claude-plugin/braniac/tests
+          tar -czf braniac-plugin-dev.tar.gz braniac-plugin-dev
+
+      - name: Update the dev prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="dev-latest"
+          version="${{ steps.version.outputs.version }}"
+          title="Braniac dev build"
+          notes="Dev build from \`${GITHUB_SHA::7}\` on \`${GITHUB_REF_NAME}\` (run ${GITHUB_RUN_NUMBER}, version ${version}). This is not a live release: it is not on the VS Code Marketplace and does not update \`main\`."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" \
+              braniac-dev.vsix \
+              braniac-cli-dev.tar.gz \
+              braniac-plugin-dev.tar.gz \
+              --clobber
+            gh release edit "$tag" --title "$title" --notes "$notes" --prerelease
+          else
+            gh release create "$tag" \
+              braniac-dev.vsix \
+              braniac-cli-dev.tar.gz \
+              braniac-plugin-dev.tar.gz \
+              --title "$title" \
+              --notes "$notes" \
+              --prerelease \
+              --target "$GITHUB_SHA"
+          fi
