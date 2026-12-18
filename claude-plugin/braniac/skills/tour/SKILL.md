@@ -2,6 +2,9 @@
 name: tour
 description: Give the user a guided tour of changed code in the Braniac player (VS Code or the CLI browser sidebar), block by block, with each function or block highlighted in the editor and explained in the Braniac sidebar. The user picks which files to tour. Use when the user asks for a code tour, a walkthrough of their changes, or an explanation of the diff in their editor.
 argument-hint: "[files...] [git range, e.g. main...HEAD] [--lines for line-by-line detail]"
+context: fork
+agent: fork
+background: true
 ---
 
 # Code tour
