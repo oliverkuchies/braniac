@@ -311,6 +311,11 @@ let isPolling = false;
 const changedFiles = new Set<string>();
 type AgentTask = 'tour' | 'question';
 const braniacAgents = new Map<string, AgentTask>();
+const TOUR_AGENT = `${PLUGIN}:tour-writer`;
+const ANSWER_AGENT = `${PLUGIN}:answerer`;
+const BRANIAC_AGENT_TYPES = new Set([TOUR_AGENT, ANSWER_AGENT]);
+const MAX_TURN_TEXT_LENGTH = 4000;
+let turnRequest = '';
 
 const str = (value: unknown): string | undefined => {
   if (typeof value !== 'string') {
@@ -1412,7 +1417,7 @@ function recallFeedbackPrompt(q: Question, profile: LearnerProfile | undefined):
     profileText,
     '',
     `Reply with one short, specific message of encouragement, at most 50 words. Name what they recalled correctly and, for anything shaky or missed, the one idea to revisit. When they gave a goal in their own words, say in a few words how this tour moves them towards it. Do not re-answer the questions or list them again. Address the user directly; no generic praise.`,
-    `If the ${PLUGIN}:voice skill is not loaded in this conversation yet, load it with the Skill tool first. Then call ${toolName('say')} with the message and stop. This runs in a background Braniac subagent, so only the ${toolName('say')} call reaches the user.`,
+    `Call ${toolName('say')} with the message and stop. This runs in a background Braniac subagent, so only the ${toolName('say')} call reaches the user.`,
   );
   return lines.join('\n');
 }
@@ -1486,7 +1491,6 @@ function activityCheckPrompt(q: Question, profile: LearnerProfile | undefined): 
   lines.push(
     PROFILE_LABEL,
     profileText,
-    `If the ${PLUGIN}:voice skill is not loaded in this conversation yet, load it with the Skill tool first.`,
     `Judge whether their answer captures the model answer and the behaviour the code establishes. Call ${toolName('say')} with:`,
   );
   const allowModel = activity.attempt >= 3;
@@ -1557,7 +1561,6 @@ function questionPrompt(q: Question, profile: LearnerProfile | undefined): strin
     `The developer's level and topics of interest (adapt the answer to them as the ${PLUGIN}:voice skill's "Topics of interest" section says):`,
     interestsText(profile),
     '',
-    `If the ${PLUGIN}:voice skill is not loaded in this conversation yet, load it with the Skill tool first, and answer in that voice.`,
     `This runs in a background Braniac subagent, so only the ${toolName('say')} call reaches the user. Call ${toolName('say')} with a Markdown answer of at most 40 words, anchored at the most relevant line or range of lines, so it shows in their editor. Answer the question and finish.`,
   ].join('\n');
 }
@@ -1711,7 +1714,7 @@ async function handleQuestion($: EngineInterface): Promise<void> {
   await spawnBraniacAgent($, 'question', {
     prompt: text,
     description: questionDescription(q),
-    subagentType: 'general-purpose',
+    subagentType: ANSWER_AGENT,
   });
 }
 
@@ -2458,18 +2461,35 @@ function skippedTourMessage(existing: string[], editor: Editor | undefined): str
   return `Braniac skipped the tour: no ${player} window has ${names} open. ${hint} Run ${SETUP_COMMAND} for the steps, or /braniac:tour to try again.`;
 }
 
-function autoTourPrompt(commandArgs: string): string {
+function turnText(value: string | undefined): string {
+  const text = str(value)?.trim();
+  if (!text) {
+    return '(none)';
+  }
+  if (text.length > MAX_TURN_TEXT_LENGTH) {
+    return `${text.slice(0, MAX_TURN_TEXT_LENGTH - 1)}…`;
+  }
+  return text;
+}
+
+function autoTourPrompt(commandArgs: string, request: string, reply: string | undefined): string {
   return [
     'The Braniac plugin started this tour automatically after a turn that edited files.',
-    'Load the `braniac:tour` skill with the Skill tool and follow it with these arguments:',
+    'Follow the `braniac:tour` skill with these arguments:',
     '',
     commandArgs,
     '',
-    'This runs in a background subagent, so keep your final reply to one line.',
+    '<developer-request>',
+    turnText(request),
+    '</developer-request>',
+    '',
+    '<claude-reply>',
+    turnText(reply),
+    '</claude-reply>',
   ].join('\n');
 }
 
-async function startAutoTour($: EngineInterface): Promise<void> {
+async function startAutoTour($: EngineInterface, reply: string | undefined): Promise<void> {
   const files = [...changedFiles];
   changedFiles.clear();
   const cwd = await $.session.cwd();
@@ -2487,9 +2507,9 @@ async function startAutoTour($: EngineInterface): Promise<void> {
   const args = visible.map((file) => autoTourArg(file, cwd));
   const commandArgs = `--auto ${args.join(' ')}`;
   await spawnBraniacAgent($, 'tour', {
-    prompt: autoTourPrompt(commandArgs),
+    prompt: autoTourPrompt(commandArgs, turnRequest, reply),
     description: 'Braniac tour',
-    subagentType: 'fork',
+    subagentType: TOUR_AGENT,
   });
 }
 
@@ -3028,14 +3048,14 @@ function shouldStartTour(reason: string | undefined): boolean {
   return changedFiles.size > 0;
 }
 
-async function completeTurn($: EngineInterface, reason: string | undefined): Promise<void> {
+async function completeTurn($: EngineInterface, reason: string | undefined, reply: string | undefined): Promise<void> {
   const pending = turnSnapshot;
   turnSnapshot = undefined;
   if (pending) {
     await recordChangesSince($, pending).catch(() => undefined);
   }
   if (shouldStartTour(reason)) {
-    await startAutoTour($).catch(() => undefined);
+    await startAutoTour($, reply).catch(() => undefined);
   }
 }
 
@@ -3044,6 +3064,7 @@ export const register: Register = (on, options) => {
 
   on('turn.start', ($, e, next) => {
     if (isAutoTourOn && e.agentId === undefined) {
+      turnRequest = e.text;
       turnSnapshot = snapshotWorkingTrees($).catch(() => new Map());
     }
     return next(e);
@@ -3063,8 +3084,15 @@ export const register: Register = (on, options) => {
     if (!isAutoTourOn) {
       return result;
     }
-    await completeTurn($, e.reason);
+    await completeTurn($, e.reason, e.answer);
     return result;
+  }).catch(($, e, next) => next(e));
+
+  on('agent.offer', ($, e, next) => {
+    if (BRANIAC_AGENT_TYPES.has(e.agent)) {
+      return { isOffered: false };
+    }
+    return next(e);
   }).catch(($, e, next) => next(e));
 
   on('agent.report', ($, e, next) => {

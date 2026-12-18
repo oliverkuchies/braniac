@@ -12,6 +12,10 @@ const QUESTION = { id: 'question-1', question: QUESTION_TEXT, file: WORK_FILE, l
 const TEST_MODEL = 'test-model';
 const PROMPT_SUGGEST = 'prompt.suggest' as const;
 const AGENT_SPAWN = 'agent.spawn' as const;
+const TURN_REQUEST = 'Make retry give up sooner';
+const PLUGIN_PROVIDER = { plugin: 'braniac', tier: 'user' } as const;
+const TOUR_AGENT = 'braniac:tour-writer';
+const ANSWER_AGENT = 'braniac:answerer';
 
 const engine = (on: On) => {
   on('session.start', ($, e) => ({ cwd: e.cwd }));
@@ -66,7 +70,7 @@ describe('background subagents', () => {
     expect(submitted).toBe(0);
     expect(spawns).toHaveLength(1);
     expect(spawns[0]?.description).toBe('Braniac question');
-    expect(spawns[0]?.subagent_type).toBe('general-purpose');
+    expect(spawns[0]?.subagent_type).toBe(ANSWER_AGENT);
     expect(String(spawns[0]?.prompt)).toContain(QUESTION_TEXT);
     expect(String(spawns[0]?.prompt)).toContain('mcp__braniac__say');
   });
@@ -107,7 +111,10 @@ describe('background subagents', () => {
       return { deny: 'ENOENT' };
     });
 
+    on('turn.start', ($, e) => ({ turnId: e.turnId }));
+
     await $.session.start(SESSION);
+    await $.turn.start({ text: TURN_REQUEST, turnId: 'turn-1' } as never);
     await $.tool.run({ tool: 'Edit', file_path: WORK_FILE } as never);
     await $.turn.complete({
       answer: 'Done.',
@@ -120,8 +127,30 @@ describe('background subagents', () => {
     expect(commands).toBe(0);
     expect(spawns).toHaveLength(1);
     expect(spawns[0]?.description).toBe('Braniac tour');
-    expect(spawns[0]?.subagent_type).toBe('fork');
-    expect(String(spawns[0]?.prompt)).toContain('braniac:tour');
-    expect(String(spawns[0]?.prompt)).toContain('--auto retry.ts');
+    expect(spawns[0]?.subagent_type).toBe(TOUR_AGENT);
+    const prompt = String(spawns[0]?.prompt);
+    expect(prompt).toContain('braniac:tour');
+    expect(prompt).toContain('--auto retry.ts');
+    expect(prompt).toContain(`<developer-request>\n${TURN_REQUEST}\n</developer-request>`);
+    expect(prompt).toContain('<claude-reply>\nDone.\n</claude-reply>');
+  });
+
+  test('keeps the Braniac agents out of the agent types offered to the model', async ($, on) => {
+    mock.store(on);
+    mock.env(on, { HOME });
+    engine(on);
+    on(PROMPT_SUGGEST, () => ({ isShown: true }));
+    mock.clock(on);
+    on('agent.offer', () => ({ isOffered: true }));
+
+    await $.session.start(SESSION);
+    const offered = async (agent: string) => {
+      const result = await $.agent.offer({ agent, description: '', source: 'plugin', provider: PLUGIN_PROVIDER });
+      return result.isOffered;
+    };
+
+    expect(await offered(TOUR_AGENT)).toBe(false);
+    expect(await offered(ANSWER_AGENT)).toBe(false);
+    expect(await offered('Explore')).toBe(true);
   });
 });

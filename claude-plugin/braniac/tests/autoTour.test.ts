@@ -111,8 +111,10 @@ describe('auto tour', () => {
 
     expect(spawns).toHaveLength(1);
     expect(spawns[0]?.description).toBe('Braniac tour');
-    expect(spawns[0]?.subagent_type).toBe('fork');
-    expect(String(spawns[0]?.prompt)).toContain('braniac:tour');
-    expect(String(spawns[0]?.prompt)).toContain('--auto repos/.worktrees/launcher/src/ticket.ts');
+    expect(spawns[0]?.subagent_type).toBe('braniac:tour-writer');
+    const prompt = String(spawns[0]?.prompt);
+    expect(prompt).toContain('braniac:tour');
+    expect(prompt).toContain('--auto repos/.worktrees/launcher/src/ticket.ts');
+    expect(prompt).toContain('<developer-request>\nchange the launcher\n</developer-request>');
   });
 });

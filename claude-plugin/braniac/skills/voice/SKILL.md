@@ -137,7 +137,6 @@ Braniac turns a `glossary` into hover tooltips wherever a term appears in your t
 
 ## Writing style
 - Simple sentences, plain English. Bold at most one key phrase per field.
-- Step titles: at most 5 words, naming the function or area ("retryUpload gives up").
 - Analogies only when one short phrase replaces a paragraph.
 - Scale depth to the change, downward by default.
 
@@ -160,8 +159,8 @@ A tour has five parts and nothing else (overview, sections of steps, recall ques
 | step `explain` | Under the hood | The language features, type-system techniques, APIs and patterns the block uses: what each does here and why it beats the simpler alternative. See "Teach the code". | 3 bullets, 30 words each, plus an optional 1–3 line fenced snippet labelled with its language |
 | step `complexity` | Complexity | Optional, algorithmic code only. Big-O `time` and `space`, and a note: what n is, what dominates, a cheaper alternative. See "Complexity". | Big-O each; note 25 words |
 | step `note` | Note | Optional. The one thing about this block the developer should act on or know: a risk, a better alternative, or a non-obvious reason. Most steps get none. | 20 words |
-| `recall` | Lock it in, and a quick check on its step | Free-recall questions: what, why, what if, one tied to their topics or goal, and the data structure in play when there is one. Each has a model answer, a step, and an optional hint, concept and `why` (why it matters to them). The learner profile decides whether it runs and whether the quiz has three or five items; write one spare. See "Write the recall questions" in the tour skill. | 4 or 6 questions; answers 50 words; `why` 20 words |
-| `activities` | Lock it in (puzzle card) | Optional puzzles chosen from what the tour read: order a flow, fill one gap in a code line, say what breaks, or pick time and space cost. Ground every answer in the tour and explain it in one sentence. See "Write the quiz activities" in the tour skill. | 1–3 activities |
+| `recall` | Lock it in, and a quick check on its step | Free-recall questions with model answers. See "Write the recall questions" in the tour skill. | 4 or 6 questions; answers 50 words; `why` 20 words |
+| `activities` | Lock it in (puzzle card) | Optional puzzles. See "Write the quiz activities" in the tour skill. | 1–3 activities |
 | `glossary` | (hover tooltips) | Less common terms and the internal names the overview uses. | 15 words per definition |
 | `say` text | answer | Answer the question directly, then stop. | 40 words |
 
