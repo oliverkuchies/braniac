@@ -1,0 +1,149 @@
+name: New change
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump to cut. auto uses the pending changesets on dev.
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+        default: auto
+      promote:
+        description: Fast-forward main to the release commit
+        type: boolean
+        default: true
+
+concurrency:
+  group: new-change
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    name: Version, check and tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      ref: ${{ steps.release.outputs.ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Add a manual changeset
+        if: inputs.bump != 'auto'
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          cat > ".changeset/manual-release-${GITHUB_RUN_ID}.md" <<EOF
+          ---
+          "braniac": ${BUMP}
+          ---
+
+          Release ${BUMP} version.
+          EOF
+
+      - name: Require a pending changeset
+        if: inputs.bump == 'auto'
+        run: |
+          if ! find .changeset -maxdepth 1 -name '*.md' ! -name 'README.md' | grep -q .; then
+            echo "::error::No pending changesets on dev. Add one with npm run changeset, or dispatch this workflow with bump=patch, minor or major."
+            exit 1
+          fi
+
+      - name: Version packages
+        run: npm run changeset:version
+
+      - name: Run release checks
+        run: |
+          npm run lint
+          npm test
+          npm run typecheck:stories
+          npm run build-storybook
+          npm run cli:build
+
+      - name: Run site checks
+        run: |
+          cd site
+          npm ci --no-audit --no-fund
+          npm run check
+          npm run build
+
+      - name: Commit, tag and push the release
+        id: release
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          echo "Releasing Braniac ${version}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json CHANGELOG.md cli/package.json claude-plugin/braniac/.claude-plugin/plugin.json .changeset
+          if git diff --cached --quiet; then
+            echo "::error::No release changes were produced."
+            exit 1
+          fi
+          git commit -m "chore: release v${version}"
+          git tag "v${version}"
+          git tag "cli-v${version}"
+          git push origin HEAD:dev
+          git push origin "v${version}" "cli-v${version}"
+          {
+            echo "version=${version}"
+            echo "ref=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+
+  extension:
+    name: Publish the VS Code extension
+    needs: prepare
+    uses: ./.github/workflows/release-extension.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      ref: ${{ needs.prepare.outputs.ref }}
+    permissions:
+      contents: write
+      id-token: write
+
+  cli:
+    name: Publish the CLI
+    needs: prepare
+    uses: ./.github/workflows/release-cli.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      ref: ${{ needs.prepare.outputs.ref }}
+    permissions:
+      contents: write
+
+  promote:
+    name: Promote dev to main
+    needs: [prepare, extension, cli]
+    if: ${{ inputs.promote }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Fast-forward main to dev
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin dev main
+          git checkout -B main origin/main
+          git merge --ff-only origin/dev
+          git push origin main
