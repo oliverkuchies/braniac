@@ -184,6 +184,9 @@
   },
   "scripts": {
     "compile": "tsc -p ./ && npm run extension:build",
+    "changeset": "changeset",
+    "new-change": "changeset",
+    "changeset:version": "changeset version && node scripts/sync-release-version.mjs",
     "watch": "npm run extension:watch",
     "cli": "npm run cli:build && node cli/bin/braniac.cjs",
     "cli:build": "npm run compile && node scripts/build-cli.mjs",
@@ -207,6 +210,7 @@
     "extension:watch": "node scripts/build-extension.mjs --watch"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.2.0",
     "@storybook/html-vite": "10.6.9",
     "@types/markdown-it": "14.2.0",
     "@types/node": "^26.6.11",

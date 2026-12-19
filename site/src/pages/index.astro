@@ -410,8 +410,9 @@ const tabs = [
           <h2 class="h2">Ask follow-ups.<br />Replay past tours.</h2>
           <p class="lede">
             You can ask follow-up questions as you read, and the answers appear right where you are.
-            Every tour is kept, so the walkthrough you saw three weeks ago is still there when you
-            come back to the code.
+            Tours and answers run in background subagents, so Claude's session keeps moving. Every
+            tour is kept, so the walkthrough you saw three weeks ago is still there when you come
+            back to the code.
           </p>
           <ul class="checklist">
             <li><Icon name="check" size={15} /> Ask a follow-up without rewriting a prompt</li>
@@ -525,7 +526,8 @@ const tabs = [
       </div>
 
       <p class="steps-note">
-        You can also ask for a tour whenever you like, or turn automatic tours off.
+        Tours run in a background subagent, so Claude keeps working. You can also ask for a tour
+        whenever you like, or turn automatic tours off.
       </p>
     </div>
   </section>

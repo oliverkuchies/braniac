@@ -18,10 +18,10 @@ import type { QuizSettings } from './topics';
 export const CHECK_TIMEOUT_MS = 60_000;
 
 export const STALE_CHECK_TEXT =
-  "Braniac didn't reply. Claude picks this up once its session is idle. Check again, or compare your answer with the model answer.";
+  "Braniac didn't reply in time. The background Claude subagent may still be working; check again, or compare your answer with the model answer.";
 
 export const STALE_COACH_TEXT =
-  "Braniac didn't reply. Claude picks this up once its session is idle; check the Claude Code terminal.";
+  "Braniac didn't reply in time. The background Claude subagent may still be working; check again shortly.";
 
 const COACH_TIMER = '\u0000coach';
 const MAX_ASKED = 5;

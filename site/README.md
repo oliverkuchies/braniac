@@ -23,7 +23,7 @@ folder you can deploy anywhere.
 ## Deploy
 
 The site is deployed to Vercel at <https://getbraniac.com>. Vercel's Git integration builds `main` and
-serves production; every pull request gets a preview URL. There is no deploy workflow in
+serves production; every pull request gets a preview URL. `main` is a stable mirror of the latest release, so production updates after a release is promoted from `dev`. There is no deploy workflow in
 `.github/workflows` — CI only type-checks and builds the site so a broken build fails the PR.
 
 Connect the project once in the Vercel dashboard: import the repository, set the production branch to

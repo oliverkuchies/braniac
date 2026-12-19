@@ -10,7 +10,7 @@
     "autoTour": {
       "type": "boolean",
       "title": "Tour after code changes",
-      "description": "After each Claude turn that edits files, automatically start a Braniac tour of those files in VS Code or the CLI browser sidebar (only when an open player window contains them).",
+      "description": "After each Claude turn that edits files, start a Braniac tour of those files in the background (in a Claude subagent, so the active session keeps going) in VS Code or the CLI browser sidebar (only when an open player window contains them).",
       "default": true
     }
   }
