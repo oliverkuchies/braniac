@@ -5,16 +5,6 @@ on:
     tags:
       - 'cli-v*'
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      version:
-        description: Version to release, without the leading cli-v
-        required: true
-        type: string
-      ref:
-        description: Git ref to check out and release
-        required: true
-        type: string
 
 permissions:
   contents: write
@@ -29,8 +19,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event_name == 'workflow_call' && inputs.ref || github.ref }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -40,16 +28,11 @@ jobs:
 
       - name: Check the release version
         id: release
-        env:
-          CALLED_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           expected="cli-v$(node -p "require('./cli/package.json').version")"
           version="${expected#cli-v}"
-          if [ "${GITHUB_EVENT_NAME}" = "workflow_call" ]; then
-            tag="cli-v${CALLED_VERSION}"
-            publish=true
-          elif [[ "${GITHUB_REF}" == refs/tags/cli-v* ]]; then
+          if [[ "${GITHUB_REF}" == refs/tags/cli-v* ]]; then
             tag="${GITHUB_REF_NAME}"
             publish=true
           else
