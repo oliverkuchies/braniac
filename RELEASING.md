@@ -6,21 +6,58 @@ Braniac ships three artifacts from one repository:
 - the CLI browser sidebar, published as a `braniac-<version>.tar.gz` GitHub release
 - the Claude Code plugin, served from `main` through the marketplace in this repository
 
-They share one version. Bump it in all four places before tagging:
+All three share one version.
 
-- `package.json`
-- `package-lock.json` (run `npm version <version> --no-git-tag-version`)
-- `cli/package.json`
-- `claude-plugin/braniac/.claude-plugin/plugin.json`
+## Branches
 
-Add the same version to `CHANGELOG.md`, with a `## <version> - YYYY-MM-DD` heading. The extension
-release workflow refuses to publish without it.
+- `dev` is the integration and release branch. Feature and fix pull requests target `dev`, and unreleased changes build up there.
+- `main` is a stable mirror of the latest release. Do not target it with feature pull requests. Promote `dev` to `main` after cutting a release.
+
+Keeping production on `main` means the promo site and the Claude Code plugin stay on released code while work continues on `dev`.
+
+## Recording a change
+
+Each pull request that changes user-facing behaviour adds a changeset:
+
+```sh
+npm run changeset
+```
+
+`npm run new-change` is an alias. Pick the bump (`patch`, `minor` or `major`) and write a short summary. Commit the generated `.changeset/<name>.md` file with the change. For internal or docs-only changes, run `npx changeset add --empty`.
+
+## Cutting a release
+
+Trigger the **New change** workflow on `dev`:
+
+```sh
+gh workflow run new-change.yml --ref dev
+```
+
+Or open **Actions → New change → Run workflow** and select `dev`.
+
+The workflow bumps the version across the extension, CLI and plugin, updates `CHANGELOG.md`, runs the release checks, publishes the extension and CLI releases, and promotes `dev` to `main` so the promo site and Claude Code plugin update. The plugin needs no tag.
+
+The workflow has two optional inputs:
+
+- **bump**: `auto` (default) uses the pending changesets. Choose `patch`, `minor` or `major` to cut that bump without a changeset file.
+- **promote**: `true` (default) fast-forwards `main`. Set to `false` to leave the promotion for later.
+
+### Manual alternative
+
+Pushing a `v<version>` or `cli-v<version>` tag by hand still runs the matching release workflow. Running either release workflow manually validates and packages the artifact without publishing it.
+
+To bump versions locally:
+
+```sh
+npm run changeset:version
+```
 
 ## Checks
 
-Run the full set before tagging. CI runs the same checks on every pull request.
+The release workflow runs the same checks as CI:
 
 ```sh
+npm run lint
 npm test
 npm run typecheck:stories
 npm run build-storybook
@@ -28,44 +65,15 @@ npm run cli:build
 cd site && npm run check && npm run build
 ```
 
-## Publish
+## Required setup
 
-The repository must be public before the first release, because the plugin and CLI install commands
-read from GitHub. The promo site is hosted on Vercel at <https://getbraniac.com> and deploys from the
-same repository through Vercel's Git integration.
+- The repository must be public, because the plugin and CLI install commands read from GitHub.
+- The promo site is hosted on Vercel at <https://getbraniac.com> and deploys from the same repository through Vercel's Git integration.
+- A GitHub App with **Contents: Read and write** permission is installed on the repository and added to the ruleset bypass list for `dev` and `main`. Repository secrets `APP_ID` and `APP_PRIVATE_KEY` hold its App ID and `.pem` private key.
+- The Marketplace Trusted Publishing policy must allow `release-extension.yml`.
+- Marketplace publishing uses Trusted Publishing, so no Marketplace PAT or long-lived secret is stored. Global Azure DevOps PATs were retired on 1 December 2026.
 
-1. Commit and push the release changes to `main`.
-2. Tag the extension and push the tag:
-
-   ```sh
-   git tag v0.1.0
-   git push origin v0.1.0
-   ```
-
-   `.github/workflows/release-extension.yml` checks the tag against `package.json`, packages the
-   extension, creates the GitHub release with `braniac.vsix` attached, and publishes to the
-   Marketplace with Trusted Publishing.
-
-3. Tag the CLI and push the tag:
-
-   ```sh
-   git tag cli-v0.1.0
-   git push origin cli-v0.1.0
-   ```
-
-   `.github/workflows/release-cli.yml` checks the tag against `cli/package.json` and creates the CLI
-   release with `braniac-0.1.0.tar.gz` attached.
-
-The plugin needs no tag. It is installed from `main`, so the version in `plugin.json` changes as soon
-as the commit is pushed.
-
-## Marketplace publishing
-
-The release workflow uses Marketplace Trusted Publishing: GitHub Actions requests an OIDC token and
-`vsce` exchanges it for a short-lived Marketplace credential. No PAT or long-lived secret is stored.
-Global Azure DevOps PATs were retired on 1 December 2026.
-
-Set this up once, before the first tag:
+To create the Marketplace policy:
 
 1. Create the `OliverKucharzewski` publisher at <https://marketplace.visualstudio.com/manage>.
 2. Open the publisher and choose **Trusted Publishing → Create**.
@@ -75,27 +83,5 @@ Set this up once, before the first tag:
    - **Repository**: `braniac`
    - **Workflow**: `release-extension.yml`
    - **Environment**: leave empty
-4. Publish the tag. The workflow has `id-token: write` and runs `vsce publish --oidc`.
 
-If the policy is missing, the Marketplace step fails while the GitHub release still succeeds. Fix the
-policy and re-run the workflow; `--skip-duplicate` makes the retry safe.
-
-## First launch: one commit
-
-The public repository starts from a single commit so the history reads as a first release. Run this
-once, after the release changes are ready:
-
-```sh
-git checkout --orphan release
-git add -A
-git commit -m "Braniac 0.1.0"
-git branch -M release main
-git push --force-with-lease origin main
-```
-
-This replaces the remote `main` history. Do it before publishing tags, then push the tags from step 2
-and step 3 above.
-
-Old commits can stay reachable through pull request refs and commit URLs even after the force push.
-If the public repository must contain no trace of them, delete and recreate the repository instead,
-then push the single commit to the new `main`.
+If the policy is missing, the Marketplace step fails while the GitHub release still succeeds. Fix the policy and re-run the workflow; the retry is safe.

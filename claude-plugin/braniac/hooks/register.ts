@@ -144,7 +144,23 @@ const POLLER_TOKEN = Math.random().toString(36).slice(2);
 
 const toolName = (name: string) => `mcp__${PLUGIN}__${name}`;
 
-const AUTO_TOUR_DELAY_MS = 300;
+type SpawnTaskInput = {
+  prompt: string;
+  description: string;
+  subagentType: string;
+};
+
+async function spawnBraniacAgent($: EngineInterface, task: AgentTask, input: SpawnTaskInput): Promise<void> {
+  try {
+    const spawned = await $.agent.spawn(input);
+    if (spawned.agentId) {
+      braniacAgents.set(spawned.agentId, task);
+    }
+  } catch {
+    // Leave the task to the player's timeout when the subagent cannot start.
+  }
+}
+
 const WINDOW_FRESH_MS = 90_000;
 const GIT_TIMEOUT_MS = 10_000;
 const MAX_SNAPSHOT_FILES_PER_REPO = 2000;
@@ -293,6 +309,8 @@ const MAX_FOCUS_LENGTH = 300;
 let lastQuestionId: string | undefined;
 let isPolling = false;
 const changedFiles = new Set<string>();
+type AgentTask = 'tour' | 'question';
+const braniacAgents = new Map<string, AgentTask>();
 
 const str = (value: unknown): string | undefined => {
   if (typeof value !== 'string') {
@@ -303,6 +321,18 @@ const str = (value: unknown): string | undefined => {
   }
   return value;
 };
+
+function replyLine(value: unknown): string {
+  const text = str(value);
+  if (!text) {
+    return '';
+  }
+  const line = text.trim().split(/\r?\n/)[0]?.trim() ?? '';
+  if (line.length > 300) {
+    return `${line.slice(0, 299)}…`;
+  }
+  return line;
+}
 
 const trimmed = (value: unknown): string | undefined => {
   const text = str(value);
@@ -1382,7 +1412,7 @@ function recallFeedbackPrompt(q: Question, profile: LearnerProfile | undefined):
     profileText,
     '',
     `Reply with one short, specific message of encouragement, at most 50 words. Name what they recalled correctly and, for anything shaky or missed, the one idea to revisit. When they gave a goal in their own words, say in a few words how this tour moves them towards it. Do not re-answer the questions or list them again. Address the user directly; no generic praise.`,
-    `If the ${PLUGIN}:voice skill is not loaded in this conversation yet, load it with the Skill tool first. Then call ${toolName('say')} with the message, and reply in the terminal with one short line only.`,
+    `If the ${PLUGIN}:voice skill is not loaded in this conversation yet, load it with the Skill tool first. Then call ${toolName('say')} with the message and stop. This runs in a background Braniac subagent, so only the ${toolName('say')} call reaches the user.`,
   );
   return lines.join('\n');
 }
@@ -1464,7 +1494,7 @@ function activityCheckPrompt(q: Question, profile: LearnerProfile | undefined): 
   lines.push(
     `- text: one short, specific message of at most 50 words. If they are right, name what they got and lock it in. If they are on the right track but missing one piece, say what they got and point at the missing piece. If not, name the missing piece and invite another try without giving the full model answer${suffix}.`,
     `- activity: { "id": ${JSON.stringify(activity.id)}, "verdict": "correct", "close" or "retry" }. Use "correct" when the answer captures the idea, even in different words; "close" when it is on the right track but misses one piece; "retry" otherwise.`,
-    `Reply in the terminal with one short line only.`,
+    `This runs in a background Braniac subagent, so only the ${toolName('say')} call reaches the user. Call ${toolName('say')} and stop.`,
   );
   return lines.join('\n');
 }
@@ -1528,7 +1558,7 @@ function questionPrompt(q: Question, profile: LearnerProfile | undefined): strin
     interestsText(profile),
     '',
     `If the ${PLUGIN}:voice skill is not loaded in this conversation yet, load it with the Skill tool first, and answer in that voice.`,
-    `Answer in one line here, then call ${toolName('say')} with a Markdown answer of at most 40 words, anchored at the most relevant line or range of lines, so it shows in their editor. Answer the question and stop.`,
+    `This runs in a background Braniac subagent, so only the ${toolName('say')} call reaches the user. Call ${toolName('say')} with a Markdown answer of at most 40 words, anchored at the most relevant line or range of lines, so it shows in their editor. Answer the question and finish.`,
   ].join('\n');
 }
 
@@ -1644,6 +1674,16 @@ async function writeHandled($: EngineInterface, path: string, state: HandledStat
   await written.catch(() => undefined);
 }
 
+function questionDescription(q: Question): string {
+  if (q.activity) {
+    return 'Braniac activity check';
+  }
+  if (q.recall && q.recall.length > 0) {
+    return 'Braniac recall feedback';
+  }
+  return 'Braniac question';
+}
+
 async function handleQuestion($: EngineInterface): Promise<void> {
   const dir = await sessionDir($);
   const questionPath = `${dir}/question.json`;
@@ -1665,10 +1705,14 @@ async function handleQuestion($: EngineInterface): Promise<void> {
     return;
   }
   await writeHandled($, handledPath, { id: q.id, done: true });
-  $.ui.toast('Braniac: question from VS Code');
+  $.ui.toast('Braniac: answering in the background');
   const profile = await readProfile($).catch(() => undefined);
   const text = questionPrompt(q, profile);
-  void $.prompt.submit({ text }).catch(() => undefined);
+  await spawnBraniacAgent($, 'question', {
+    prompt: text,
+    description: questionDescription(q),
+    subagentType: 'general-purpose',
+  });
 }
 
 async function pollQuestions($: EngineInterface): Promise<void> {
@@ -2226,7 +2270,40 @@ async function attachSources($: EngineInterface, steps: Step[]): Promise<void> {
   await Promise.all(tasks);
 }
 
-async function watchedRepos($: EngineInterface): Promise<string[]> {
+function parseWorktreeBlock(block: string): string | undefined {
+  const lines = block.split('\n').map((line) => line.trim());
+  const header = lines[0];
+  if (!header || !header.startsWith('worktree ')) {
+    return undefined;
+  }
+  if (lines.some((line) => line === 'bare' || line.startsWith('prunable'))) {
+    return undefined;
+  }
+  return header.slice('worktree '.length).trim();
+}
+
+function parseWorktreeList(output: string | undefined): string[] {
+  if (!output) {
+    return [];
+  }
+  const blocks = output.split(/\n\s*\n/);
+  const paths = blocks.map((block) => parseWorktreeBlock(block));
+  return paths.filter((path): path is string => Boolean(path));
+}
+
+async function worktreeRoots($: EngineInterface, root: string): Promise<string[]> {
+  const output = await git($, ['-C', root, 'worktree', 'list', '--porcelain']);
+  const paths = parseWorktreeList(output);
+  if (paths.length === 0) {
+    return [root];
+  }
+  return paths;
+}
+
+/**
+ * @description Collect the repos, worktrees and roots that will trigger Braniac evaluation.
+ */
+async function watchedRoots($: EngineInterface): Promise<string[]> {
   const cwd = await $.session.cwd();
   const windowFolders = await freshWindowFolders($);
   const folderList = [cwd, ...windowFolders];
@@ -2236,7 +2313,12 @@ async function watchedRepos($: EngineInterface): Promise<string[]> {
   const roots = await Promise.all(rootPromises);
   const trimmedRoots = roots.map((root) => root?.trim());
   const present = trimmedRoots.filter((root): root is string => Boolean(root));
-  return [...new Set(present)];
+  const uniqueRoots = [...new Set(present)];
+  const worktreePromises = uniqueRoots.map((root) => worktreeRoots($, root));
+  const worktreeLists = await Promise.all(worktreePromises);
+  const flattened = worktreeLists.flat();
+  const all = new Set(flattened);
+  return [...all];
 }
 
 function isRenamedOrCopied(index: string | undefined): boolean {
@@ -2322,7 +2404,7 @@ async function snapshotRepo($: EngineInterface, root: string): Promise<FileHash[
 }
 
 async function snapshotWorkingTrees($: EngineInterface): Promise<Snapshot> {
-  const repos = await watchedRepos($);
+  const repos = await watchedRoots($);
   const tasks = repos.map((root) => snapshotRepo($, root).catch(() => [] as FileHash[]));
   const entries = await Promise.all(tasks);
   const flat = entries.flat();
@@ -2376,6 +2458,17 @@ function skippedTourMessage(existing: string[], editor: Editor | undefined): str
   return `Braniac skipped the tour: no ${player} window has ${names} open. ${hint} Run ${SETUP_COMMAND} for the steps, or /braniac:tour to try again.`;
 }
 
+function autoTourPrompt(commandArgs: string): string {
+  return [
+    'The Braniac plugin started this tour automatically after a turn that edited files.',
+    'Load the `braniac:tour` skill with the Skill tool and follow it with these arguments:',
+    '',
+    commandArgs,
+    '',
+    'This runs in a background subagent, so keep your final reply to one line.',
+  ].join('\n');
+}
+
 async function startAutoTour($: EngineInterface): Promise<void> {
   const files = [...changedFiles];
   changedFiles.clear();
@@ -2392,9 +2485,11 @@ async function startAutoTour($: EngineInterface): Promise<void> {
     return;
   }
   const args = visible.map((file) => autoTourArg(file, cwd));
-  $.clock.after(AUTO_TOUR_DELAY_MS, () => {
-    const commandArgs = `--auto ${args.join(' ')}`;
-    void $.command.run({ command: `${PLUGIN}:tour`, args: commandArgs }).catch(() => undefined);
+  const commandArgs = `--auto ${args.join(' ')}`;
+  await spawnBraniacAgent($, 'tour', {
+    prompt: autoTourPrompt(commandArgs),
+    description: 'Braniac tour',
+    subagentType: 'fork',
   });
 }
 
@@ -2956,14 +3051,27 @@ export const register: Register = (on, options) => {
 
   on('turn.complete', async ($, e, next) => {
     const result = await next(e);
-    if (!isAutoTourOn) {
+    if (e.agentId !== undefined) {
+      if (braniacAgents.get(e.agentId) === 'tour') {
+        const line = replyLine(e.answer);
+        if (line) {
+          $.ui.toast(line, { timeoutMs: 10_000 });
+        }
+      }
       return result;
     }
-    if (e.agentId !== undefined) {
+    if (!isAutoTourOn) {
       return result;
     }
     await completeTurn($, e.reason);
     return result;
+  }).catch(($, e, next) => next(e));
+
+  on('agent.report', ($, e, next) => {
+    if (braniacAgents.has(e.agentId)) {
+      return { consumed: 'Braniac handles this background subagent in the player.' };
+    }
+    return next(e);
   }).catch(($, e, next) => next(e));
 
   on('tool.run', { tool: 'Edit' }, ($, e, next) => trackEdit(e.file_path, () => next(e))).catch(($, e, next) =>

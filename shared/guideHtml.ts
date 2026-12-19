@@ -632,7 +632,7 @@ async function exchangeAnswer(md: Markdown, exchange: Exchange): Promise<string>
     return `<div class="md">${rendered}</div>`;
   }
   if (exchange.isStale) {
-    return '<p class="muted">Still waiting. Claude picks questions up once its session is idle; check the Claude Code terminal.</p>';
+    return '<p class="muted">Still waiting. Claude is answering in a background subagent; check again shortly.</p>';
   }
   return `<div class="answer-skeleton" role="status" aria-live="polite" aria-busy="true" aria-label="Braniac is thinking">
           <div class="skeleton-line"></div>
