@@ -10,10 +10,11 @@ All three share one version.
 
 ## Branches
 
-- `dev` is the integration and release branch. Feature and fix pull requests target `dev`, and unreleased changes build up there.
-- `main` is a stable mirror of the latest release. Do not target it with feature pull requests. Promote `dev` to `main` after cutting a release.
+- `main` is the integration and release branch. Feature and fix pull requests target `main`.
+- Merging a pull request with pending changesets to `main` cuts and publishes a release automatically.
+- `dev` can still be used for prerelease work. Pushing to `dev` runs `dev-build.yml` and updates the `dev-latest` prerelease only.
 
-Keeping production on `main` means the promo site and the Claude Code plugin stay on released code while work continues on `dev`.
+Keeping production on `main` means the promo site and the Claude Code plugin stay on released code.
 
 ## Recording a change
 
@@ -25,32 +26,20 @@ npm run changeset
 
 `npm run new-change` is an alias. Pick the bump (`patch`, `minor` or `major`) and write a short summary. Commit the generated `.changeset/<name>.md` file with the change. For internal or docs-only changes, run `npx changeset add --empty`.
 
-## Cutting a release
+## Automatic releases
 
-Trigger the **New change** workflow on `dev`:
+Merging a pull request with a changeset to `main` runs the **Release** workflow:
 
-```sh
-gh workflow run new-change.yml --ref dev
-```
+1. It runs `npm run changeset:version` to bump the version across the extension, CLI and Claude Code plugin and update `CHANGELOG.md`.
+2. It runs the release checks and the promo site checks.
+3. It commits `chore: release v<version>`, creates the `v<version>` and `cli-v<version>` tags, and pushes the commit and tags to `main`.
+4. The tag pushes run `release-extension.yml` and `release-cli.yml`, which publish the Marketplace extension and the CLI GitHub release. The plugin needs no tag.
 
-Or open **Actions → New change → Run workflow** and select `dev`.
+The release commit is ignored by the Release workflow, so pushing it does not start another release. Empty changesets do not bump the version, so a merge with only empty changesets exits without releasing. A push with no pending changesets also exits without releasing.
 
-The workflow bumps the version across the extension, CLI and plugin, updates `CHANGELOG.md`, runs the release checks, publishes the extension and CLI releases, and promotes `dev` to `main` so the promo site and Claude Code plugin update. The plugin needs no tag.
+### Re-running a release
 
-The workflow has two optional inputs:
-
-- **bump**: `auto` (default) uses the pending changesets. Choose `patch`, `minor` or `major` to cut that bump without a changeset file.
-- **promote**: `true` (default) fast-forwards `main`. Set to `false` to leave the promotion for later.
-
-### Manual alternative
-
-Pushing a `v<version>` or `cli-v<version>` tag by hand still runs the matching release workflow. Running either release workflow manually validates and packages the artifact without publishing it.
-
-To bump versions locally:
-
-```sh
-npm run changeset:version
-```
+If publishing fails after the release commit and tags have been pushed, re-run the failed `Release extension` or `Release CLI` workflow for that tag. Running either workflow manually validates and packages the artifact without publishing it. Pushing a `v<version>` or `cli-v<version>` tag by hand also runs the matching release workflow.
 
 ## Dev builds
 
