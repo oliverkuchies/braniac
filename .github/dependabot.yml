@@ -23,6 +23,14 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - dependencies
+    # @astrojs/check and the Volar language-server packages still declare
+    # peerDependencies on typescript "<7" (or "^5 || ^6"), so a TypeScript
+    # major bump breaks `npm ci` until that tooling supports it. Re-enable
+    # major updates once @astrojs/check supports TypeScript 7+.
+    ignore:
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
     groups:
       site-minor-patch:
         patterns:
