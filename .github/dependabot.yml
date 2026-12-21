@@ -8,6 +8,9 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - dependencies
+    ignore:
+      # @types/vscode must stay compatible with engines.vscode, otherwise vsce packaging fails.
+      - dependency-name: "@types/vscode"
     groups:
       extension-minor-patch:
         patterns:
