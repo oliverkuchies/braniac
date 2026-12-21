@@ -216,7 +216,7 @@
     "@types/node": "^26.6.11",
     "@types/vscode": "^1.90.0",
     "esbuild": "0.28.2",
-    "eslint": "^9.39.5",
+    "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-simple-import-sort": "^14.0.0",
