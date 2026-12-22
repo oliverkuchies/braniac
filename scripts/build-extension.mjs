@@ -11,6 +11,11 @@ const options = {
   format: 'cjs',
   target: 'node20',
   external: ['vscode'],
+  define: {
+    'process.env.BRANIAC_TELEMETRY_CONNECTION_STRING': JSON.stringify(
+      process.env.BRANIAC_TELEMETRY_CONNECTION_STRING ?? '',
+    ),
+  },
   sourcemap: false,
   logLevel: 'warning',
 };

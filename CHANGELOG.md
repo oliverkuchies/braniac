@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0 - 2026-12-19
+
+### Minor Changes
+
+- c101fb8: Features:
+  - Utilise subagents instead of running in the main Claude thread.
+  
+  Bugs:
+  - Resolve issue where worktrees are missed due to complicated nesting.
+  
+  Improvements:
+  - Pipeline improvements for release, changesets etc.
+
 ## 0.1.0 - 2026-12-02
 
 First public release.

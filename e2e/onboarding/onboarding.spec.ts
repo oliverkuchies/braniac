@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { expect, PROFILE, test } from '../support/harness';
 
 const ONBOARDING = '.onboarding';
@@ -25,6 +28,11 @@ const DATA_OB_LEVEL_JUNIOR = '[data-ob-level="junior"]';
 const DATA_OB_TOPIC_TESTING = '[data-ob-topic="testing"]';
 const NO_TOUR_RUNNING = 'No tour running';
 const DATA_OB_CANCEL = '[data-ob-cancel]';
+const DATA_OB_TELEMETRY = '[data-ob-telemetry]';
+const SETTINGS_JSON = 'settings.json';
+const TELEMETRY_SETTING = 'braniac.telemetry.enabled';
+const ARIA_PRESSED = 'aria-pressed';
+const SAVED_NOTIFICATION = 'saved your topics of interest';
 
 test('walks the first-run wizard and saves a profile the tours can use', async ({ files, launch }) => {
   files.installPlugin({ enabled: true });
@@ -89,7 +97,55 @@ test('walks the first-run wizard and saves a profile the tours can use', async (
   await expect(frame.locator(ONBOARDING)).toHaveCount(0);
   await expect(frame.locator(INTERESTS)).toHaveCount(0);
   await expect(frame.locator(BRAND_SETTINGS)).toBeVisible();
-  await expect.poll(() => session.notificationText()).toContain('saved your topics of interest');
+  await expect.poll(() => session.notificationText()).toContain(SAVED_NOTIFICATION);
+});
+
+test('toggles the onboarding telemetry opt-in and saves it to settings', async ({ files, launch }) => {
+  const session = await launch();
+  const frame = await session.openGuide(ONBOARDING);
+
+  await frame.locator(DATA_OB_STEP_0_DATA_OB_NAV_1).click();
+  await frame.locator(DATA_OB_LEVEL_JUNIOR).click();
+  await frame.locator(DATA_OB_STEP_1_DATA_OB_NAV_2).click();
+  await frame.locator(DATA_OB_TOPIC_TESTING).click();
+  await frame.locator(DATA_OB_STEP_2_DATA_OB_NAV_3).click();
+  await frame.locator(DATA_OB_STEP_3_DATA_OB_NAV_4).click();
+
+  const telemetry = frame.locator(DATA_OB_TELEMETRY);
+  await expect(telemetry).toBeVisible();
+  await expect(telemetry).toHaveAttribute(ARIA_PRESSED, 'false');
+  await telemetry.click();
+  await expect(telemetry).toHaveClass(/selected/);
+  await expect(telemetry).toHaveAttribute(ARIA_PRESSED, 'true');
+  await telemetry.click();
+  await expect(telemetry).not.toHaveClass(/selected/);
+  await expect(telemetry).toHaveAttribute(ARIA_PRESSED, 'false');
+  await telemetry.click();
+  await expect(telemetry).toHaveAttribute(ARIA_PRESSED, 'true');
+  await frame.locator(DATA_OB_SAVE).click();
+
+  await files.waitForJson(PROFILE_JSON, (value) => value.level === 'junior');
+  const settingsFile = join(files.paths.userData, 'User', SETTINGS_JSON);
+  const telemetrySetting = () => {
+    try {
+      return JSON.parse(readFileSync(settingsFile, 'utf8'))[TELEMETRY_SETTING];
+    } catch {
+      return undefined;
+    }
+  };
+  await expect.poll(telemetrySetting).toBe(true);
+
+  await expect(frame.locator(ONBOARDING)).toHaveCount(0);
+  await frame.locator(BRAND_SETTINGS).click();
+  await expect(frame.locator(ONBOARDING)).toHaveAttribute('data-step', '1');
+  await frame.locator(DATA_OB_STEP_1_DATA_OB_NAV_2).click();
+  await frame.locator(DATA_OB_STEP_2_DATA_OB_NAV_3).click();
+  await frame.locator(DATA_OB_STEP_3_DATA_OB_NAV_4).click();
+  await expect(frame.locator(DATA_OB_TELEMETRY)).toHaveCount(0);
+  await session.clearNotifications();
+  await frame.locator(DATA_OB_SAVE).click();
+  await expect.poll(() => session.notificationText()).toContain(SAVED_NOTIFICATION);
+  expect(telemetrySetting()).toBe(true);
 });
 
 test('saves a profile with the quiz turned off', async ({ files, launch }) => {

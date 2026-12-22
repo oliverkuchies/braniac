@@ -1,0 +1,111 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Version, check and tag
+    if: "${{ !startsWith(github.event.head_commit.message, 'chore: release v') }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    steps:
+      - name: Mint a GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      - name: Detect pending changesets
+        id: changesets
+        run: |
+          if find .changeset -maxdepth 1 -name '*.md' ! -name 'README.md' -print -quit | grep -q .; then
+            echo "pending=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pending=false" >> "$GITHUB_OUTPUT"
+            echo "No pending changesets; skipping release."
+          fi
+
+      - name: Install dependencies
+        if: steps.changesets.outputs.pending == 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: Version packages
+        id: version
+        if: steps.changesets.outputs.pending == 'true'
+        run: |
+          set -euo pipefail
+          before="$(node -p "require('./package.json').version")"
+          npm run changeset:version
+          after="$(node -p "require('./package.json').version")"
+          if [ "$before" = "$after" ]; then
+            echo "Pending changesets do not bump the version; skipping release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "version=${after}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run release checks
+        if: steps.version.outputs.release == 'true'
+        run: |
+          npm run lint
+          npm test
+          npm run typecheck:stories
+          npm run build-storybook
+          npm run cli:build
+
+      - name: Run site checks
+        if: steps.version.outputs.release == 'true'
+        run: |
+          cd site
+          npm ci --no-audit --no-fund
+          npm run check
+          npm run build
+
+      - name: Commit, tag and push the release
+        if: steps.version.outputs.release == 'true'
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          echo "Releasing Braniac ${VERSION}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json CHANGELOG.md cli/package.json claude-plugin/braniac/.claude-plugin/plugin.json .changeset
+          if git diff --cached --quiet; then
+            echo "::error::No release changes were produced."
+            exit 1
+          fi
+          git commit -m "chore: release v${VERSION}"
+          git tag "v${VERSION}"
+          git tag "cli-v${VERSION}"
+          git push "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
+          git push "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "v${VERSION}" "cli-v${VERSION}"
