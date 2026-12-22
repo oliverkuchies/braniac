@@ -62,6 +62,9 @@ const NO_TARGET_MESSAGE = 'Open a file or start a tour to ask about code.';
 const QUESTION_PLACEHOLDER = 'e.g. Why does this need to be async?';
 const LINE_BREAK = '\n';
 const TOOLTIP_SUFFIX = '. Click to open Tours.';
+const TOUR_STARTED_EVENT = 'braniac.tour.started';
+const TOUR_ENDED_EVENT = 'braniac.tour.ended';
+const QUESTION_ASKED_EVENT = 'braniac.question.asked';
 
 type EditorFocus = Range & { hint: string; markdown: string };
 type ActionItem = vscode.QuickPickItem & { command: string };
@@ -682,10 +685,20 @@ export class TourController implements vscode.Disposable, vscode.CodeLensProvide
       await this.closePreviousTour(previous);
     }
     this.applyTour(tour, exchanges, isReplay);
+    this.telemetry.send(
+      TOUR_STARTED_EVENT,
+      { replay: String(isReplay) },
+      { steps: tour.steps.length, sections: this.sections.length },
+    );
     await this.activateTour();
   }
 
   private async closePreviousTour(previous: Tour): Promise<void> {
+    this.telemetry.send(
+      TOUR_ENDED_EVENT,
+      { completed: 'false', replay: String(this.isReplay) },
+      { step: this.index + 1, total: previous.steps.length },
+    );
     const positionPath = sessionFile(previous.sessionId, POSITION_FILE);
     const position = {
       tourId: previous.id,
@@ -836,6 +849,7 @@ export class TourController implements vscode.Disposable, vscode.CodeLensProvide
     const asked = this.buildQuestion(tour, target, question);
     const questionPath = sessionFile(sessionId, QUESTION_FILE);
     await writeJson(questionPath, asked);
+    this.telemetry.send(QUESTION_ASKED_EVENT, { duringTour: String(tour !== undefined) });
     const exchange = this.askExchange(asked);
     this.exchanges.add(exchange);
     void this.saveExchanges();
@@ -1295,6 +1309,11 @@ export class TourController implements vscode.Disposable, vscode.CodeLensProvide
     }
     if (tour) {
       this.endedTours.add(tour.id);
+      this.telemetry.send(
+        TOUR_ENDED_EVENT,
+        { completed: String(isComplete), replay: String(this.isReplay) },
+        { step: this.index + 1, total: tour.steps.length },
+      );
     }
     const quiz = quizSettingsOf(this.profiles?.profile);
     const wasActive = this.isQuizActive(isComplete);

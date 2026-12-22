@@ -808,7 +808,7 @@ export const GUIDE_CLIENT_SCRIPT = `
       for (const button of root.querySelectorAll('[data-ob-quiz-count]')) {
         button.classList.toggle('selected', button === target);
       }
-    } else if (target.dataset.obTelemetry) {
+    } else if (target.hasAttribute('data-ob-telemetry')) {
       target.classList.toggle('selected');
     } else if (target.dataset.obNav) {
       root.dataset.step = target.dataset.obNav;
@@ -827,7 +827,7 @@ export const GUIDE_CLIENT_SCRIPT = `
         return;
       }
       const telemetryToggle = root.querySelector('[data-ob-telemetry]');
-      const telemetry = telemetryToggle ? telemetryToggle.classList.contains('selected') : false;
+      const telemetry = telemetryToggle ? telemetryToggle.classList.contains('selected') : undefined;
       vscode.postMessage({ type: 'saveProfile', level: level.dataset.obLevel, goals, focus, quiz, telemetry });
     } else if (target.hasAttribute('data-ob-skip')) {
       vscode.postMessage({ type: 'skipOnboarding' });

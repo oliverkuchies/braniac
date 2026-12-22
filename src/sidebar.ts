@@ -307,10 +307,12 @@ export class GuideView implements vscode.WebviewViewProvider, vscode.Disposable 
     },
     openDiagram: async (message) => {
       if (typeof message.source === 'string') {
+        this.telemetry.send('braniac.diagram.opened');
         this.openDiagram(message.source);
       }
     },
     saveProfile: async (message) => {
+      const firstTime = this.profiles.profile === undefined;
       const profileInput = { level: message.level, goals: message.goals, focus: message.focus, quiz: message.quiz };
       const saved = await this.profiles.save(profileInput).catch(() => undefined);
       if (!saved) {
@@ -319,8 +321,16 @@ export class GuideView implements vscode.WebviewViewProvider, vscode.Disposable 
         );
         return;
       }
-      const telemetryConfig = vscode.workspace.getConfiguration('braniac.telemetry');
-      await telemetryConfig.update('enabled', message.telemetry === true, vscode.ConfigurationTarget.Global);
+      if (typeof message.telemetry === 'boolean') {
+        const telemetryConfig = vscode.workspace.getConfiguration('braniac.telemetry');
+        await telemetryConfig.update('enabled', message.telemetry, vscode.ConfigurationTarget.Global);
+      }
+      const hasFocus = Boolean(saved.focus);
+      this.telemetry.send(
+        'braniac.profile.saved',
+        { firstTime: String(firstTime), level: saved.level, hasFocus: String(hasFocus) },
+        { topics: saved.goals.length },
+      );
       this.isEditingProfile = false;
       await this.update(true);
       void vscode.window.showInformationMessage(
@@ -328,6 +338,7 @@ export class GuideView implements vscode.WebviewViewProvider, vscode.Disposable 
       );
     },
     skipOnboarding: async () => {
+      this.telemetry.send('braniac.onboarding.skipped');
       await this.memento.update(ONBOARDING_DISMISSED_KEY, true);
       await this.update(true);
     },
