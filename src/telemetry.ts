@@ -1,7 +1,7 @@
 import { TelemetryReporter } from '@vscode/extension-telemetry';
 import * as vscode from 'vscode';
 
-const CONNECTION_STRING = '';
+const CONNECTION_STRING = process.env.BRANIAC_TELEMETRY_CONNECTION_STRING ?? '';
 const SETTING = 'braniac.telemetry';
 
 export class Telemetry implements vscode.Disposable {
@@ -21,6 +21,9 @@ export class Telemetry implements vscode.Disposable {
   }
 
   send(event: string, properties?: Record<string, string>, measurements?: Record<string, number>): void {
+    if (!this.reporter && this.shouldReport()) {
+      this.startReporter();
+    }
     this.reporter?.sendTelemetryEvent(event, properties, measurements);
   }
 
