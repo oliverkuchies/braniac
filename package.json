@@ -224,7 +224,7 @@
     "eslint-plugin-unused-imports": "^4.4.1",
     "highlight.js": "11.13.0",
     "markdown-it": "15.1.0",
-    "mermaid": "12.4.0",
+    "mermaid": "13.0.0",
     "playwright": "1.66.1",
     "prettier": "^3.10.3",
     "storybook": "10.6.9",
