@@ -20,8 +20,13 @@ export default meta;
 
 type Story = StoryObj<Args>;
 
-const firstRun = scene(idleState, { profile: undefined, isOnboarding: true, isEditing: false }, []);
+const firstRun = scene(
+  idleState,
+  { profile: undefined, isOnboarding: true, isEditing: false, offerTelemetry: true },
+  [],
+);
 const ONBOARDING = '.onboarding';
+const TELEMETRY = '[data-ob-telemetry]';
 
 const click = (document: Document, selector: string) => (document.querySelector(selector) as HTMLElement).click();
 
@@ -73,6 +78,16 @@ export const Quiz: Story = {
   },
 };
 
+export const QuizOff: Story = {
+  name: '3 · Quiz turned off',
+  args: { scene: firstRun },
+  play: async (context) => {
+    await Quiz.play?.(context);
+    const document = await frameDocument(context.canvasElement, ONBOARDING);
+    click(document, '[data-ob-quiz-toggle="enabled"]');
+  },
+};
+
 export const AnythingSpecific: Story = {
   name: '4 · Anything specific',
   args: { scene: firstRun },
@@ -82,6 +97,16 @@ export const AnythingSpecific: Story = {
     click(document, '[data-ob-step="3"] [data-ob-nav="4"]');
     const focus = document.querySelector('.ob-focus') as HTMLTextAreaElement;
     focus.value = 'Getting fluent in NestJS';
+  },
+};
+
+export const TelemetryOptIn: Story = {
+  name: '4 · Telemetry opt-in',
+  args: { scene: firstRun },
+  play: async (context) => {
+    await AnythingSpecific.play?.(context);
+    const document = await frameDocument(context.canvasElement, TELEMETRY);
+    click(document, TELEMETRY);
   },
 };
 

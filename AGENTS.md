@@ -34,6 +34,7 @@ Do not stop at the source edit. Refresh the two surfaces that run Braniac so the
 - Shared tour UI, rendering and state types live in `shared/`. Both the VS Code extension and the CLI consume them.
 - Wire host-specific behaviour into every consumer: `src/sidebar.ts` for the VS Code sidebar and `cli/player.ts` plus `cli/server.ts` for the CLI.
 - The Claude Code plugin lives in `claude-plugin/braniac/`. Its hooks write to `~/.braniac/` and its skills drive tours, so plugin-facing copy and behaviour must match the players.
+- Storybook is the visual catalogue of the shared tour UI. When `shared/` rendering, state, styling or scripts change, update `stories/` in the same change and follow `stories/AGENTS.md`. Keep `stories/support/frame.ts` aligned with the `render` message fields in `src/sidebar.ts` and `cli/player.ts`.
 - Update the same user-facing wording in the extension, the CLI, the plugin and the promo site under `site/`.
 
 ## Verify before handing back
@@ -44,5 +45,7 @@ Run the checks that cover the change, then report what was refreshed:
 npm test
 npm run typecheck:stories
 ```
+
+Use `npm run build-storybook` (and `npm run lint` when stories or shared files changed) for Storybook and shared UI changes.
 
 Use `npm run test:e2e` for editor behaviour, and `claude plugin validate claude-plugin/braniac` plus `claude plugin test claude-plugin/braniac` for plugin changes.
