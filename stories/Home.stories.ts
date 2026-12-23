@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/html-vite';
 
+import { pointsService } from '../shared/pointsService';
 import { demoHistory, demoProfile, homeView, idleState, onboardingController, scene } from './support/demo';
 import type { GuideScene } from './support/frame';
 import { guideFrame } from './support/frame';
@@ -27,6 +28,27 @@ const scopedHome: GuideScene = { ...idleHome, historyScope: 'all' };
 export const TopicsAndHistory: Story = {
   name: 'Home with past sessions',
   args: { scene: idleHome },
+};
+
+const sharpScene = scene(
+  {
+    ...idleState,
+    points: {
+      total: 72,
+      quizzes: 4,
+      badges: ['first-light', 'clean-sweep'],
+      week: 6,
+      tier: pointsService.tierFor(72),
+      retention: { kept: 9, reviewed: 11, ratio: 9 / 11 },
+      topic: { label: 'API', kept: 4, reviewed: 5 },
+    },
+  },
+  idleView,
+);
+
+export const BrainCellsTier: Story = {
+  name: 'Brain cells at a higher tier',
+  args: { scene: sharpScene, height: 960 },
 };
 
 export const AllProjects: Story = {

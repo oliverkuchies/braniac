@@ -209,7 +209,16 @@ export function guideFrame(scene: GuideScene, options: FrameOptions, controller?
     const html = await renderState(renderMarkdown, state, history, current.view);
     const plugin = pluginOf(current);
     frame.contentWindow?.postMessage(
-      { type: 'render', html, glossary: current.state.glossary, plugin, scrollToTop },
+      {
+        type: 'render',
+        html,
+        glossary: current.state.glossary,
+        plugin,
+        canAsk: current.state.canAsk && plugin !== 'disabled',
+        askContext: current.state.askContext,
+        points: current.state.points,
+        scrollToTop,
+      },
       '*',
     );
   };
