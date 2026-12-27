@@ -136,7 +136,7 @@ npm run build
 - Write a commit message that says what changed, in the imperative mood.
 - Fill in the pull request template. Link the issue it closes.
 - Add or update tests for behaviour changes, and a screenshot for visible UI changes.
-- CI has to pass before review. The extension smoke job runs on macOS; the server suite runs on Linux.
+- CI has to pass before review. The server end-to-end suite runs on Linux; run the extension smoke suite locally on macOS.
 - A maintainer reviews every pull request. Expect questions about the bridge format or the shared tour UI when a change crosses players.
 
 ## Licence

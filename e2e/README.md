@@ -24,7 +24,7 @@ npx playwright install chromium
 
 The extension suite compiles the extension, copies Mermaid into `media/` and needs VS Code at `/Applications/Visual Studio Code.app`; override with `VSCODE_APP=/path/to/Visual Studio Code.app`. It is macOS-only.
 
-In CI, `.github/workflows/checks.yml` runs the server suite on Ubuntu and the extension smoke suite against a pinned VS Code build on macOS.
+In CI, `.github/workflows/checks.yml` runs the server suite on Ubuntu. The extension smoke suite runs locally on macOS; it is not in CI right now.
 
 The extension suite runs serially (`workers: 1`) because each test owns a VS Code window. The server suite runs test files in parallel with isolated homes and ports.
 
