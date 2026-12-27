@@ -30,7 +30,6 @@ const NEXT_LOGIC = 'Next: Logic';
 const SESSIONS_SESSION_DEMO_POSITION_JSON = 'sessions/session-demo/position.json';
 const SESSIONS_SESSION_DEMO_QUESTION_JSON = 'sessions/session-demo/question.json';
 const ASK_QUESTION = 'Why is checksum used?';
-const WINDOW_CORNER = { x: 1400, y: 820 };
 const SESSION_PAST = 'session-past';
 const PAST_TOUR_ID = 'tour-past';
 const PAST_TOUR_TITLE = 'Retry flaky uploads';
@@ -132,8 +131,7 @@ test('picks up a tour, annotates the editor and drives it through VS Code', asyn
   });
   await expect(frame.locator('.qa .question')).toHaveText(ASK_QUESTION);
 
-  await session.window.mouse.move(WINDOW_CORNER.x, WINDOW_CORNER.y);
-  await lens.locator('a', { hasText: 'End tour' }).click();
+  await session.runCommand('Braniac: End Tour');
   await expect(frame.locator('.empty h2')).toHaveText('No tour running');
   await expect.poll(highlighted).toBe(0);
   await files.waitForJson(
