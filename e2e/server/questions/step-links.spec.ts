@@ -1,10 +1,11 @@
-import { type BraniacFiles, demoTour, expect, type Session, test, type Tour } from '../support/harness';
+import { join } from 'node:path';
+
+import { type BraniacFiles, demoTour, expect, type Session, test, type Tour } from '../../support/serverHarness';
 
 const SESSION_DEMO = 'session-demo';
 const ORDER_ITEM = '.order-item';
 const WHERE_IS_THE_UPLOAD_GUARDED = 'Where is the upload guarded?';
 const IN_UPLOADDOCUMENT = 'In uploadDocument.';
-const TAB_ACTIVE = '.tab.active';
 
 const ACTIVITY = {
   id: 'flow',
@@ -47,7 +48,7 @@ function parseAnswer(raw: string | null): string[] {
   return raw.split(',');
 }
 
-async function solveOrder(frame: import('playwright/test').Frame) {
+async function solveOrder(frame: import('playwright/test').Page) {
   const flow = frame.locator('.activity-item[data-kind="order-flow"]');
   const rawAnswer = await flow.getAttribute('data-answer');
   const answer = parseAnswer(rawAnswer);
@@ -76,9 +77,8 @@ test('a recall answer links back to the step in the editor', async ({ files, lau
   await expect(link).toHaveText('← Back to step 4');
   await link.click();
 
-  await expect(session.window.locator(TAB_ACTIVE, { hasText: 'pending.ts' })).toBeVisible({
-    timeout: 20_000,
-  });
+  const target = join(files.paths.workspace, 'src/uploads/pending.ts');
+  await session.waitForLog(`${target}:3-6`);
 });
 
 test('an answered activity still links back to its step', async ({ files, launch }) => {
@@ -94,7 +94,6 @@ test('an answered activity still links back to its step', async ({ files, launch
   await expect(link).toBeEnabled();
   await link.click();
 
-  await expect(session.window.locator(TAB_ACTIVE, { hasText: 'upload.ts' })).toBeVisible({
-    timeout: 20_000,
-  });
+  const target = join(files.paths.workspace, 'src/uploads/upload.ts');
+  await session.waitForLog(`${target}:4-11`);
 });

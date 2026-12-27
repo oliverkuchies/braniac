@@ -1,12 +1,12 @@
 import { join } from 'node:path';
 
-import { demoTour, expect, test } from '../support/harness';
+import { demoTour, expect, test } from '../../support/serverHarness';
 
 const SESSION_DEMO = 'session-demo';
 const ASK_INPUT = '#ask-input';
+const ASK_SUBMIT = '#ask-submit';
 const WHY_IS_THE_AWAIT_NEEDED = 'Why is the await needed?';
 const SESSIONS_SESSION_DEMO_QUESTION_JSON = 'sessions/session-demo/question.json';
-const BRANIAC_ASK_BRANIAC_A_QUESTION = 'Braniac: Ask Braniac a Question';
 const RETRYPOLICY_AND_DEFAULTS = 'RetryPolicy and defaults';
 const QA_ANSWER_SKELETON = '.qa .answer-skeleton';
 const SESSIONS_SESSION_DEMO_ANSWER_JSON = 'sessions/session-demo/answer.json';
@@ -25,7 +25,7 @@ test('asks from the Ask Braniac bar in the sidebar', async ({ files, launch }) =
 
   await expect(frame.locator('#ask-bar')).toBeVisible();
   await frame.locator(ASK_INPUT).fill(WHY_IS_THE_AWAIT_NEEDED);
-  await frame.locator('#ask-submit').click();
+  await frame.locator(ASK_SUBMIT).click();
 
   const question = await files.waitForJson(
     SESSIONS_SESSION_DEMO_QUESTION_JSON,
@@ -49,11 +49,8 @@ test('relays a question, shows the answer under Questions and saves both', async
   const tour = demoTour(files.paths.workspace, SESSION_DEMO);
   const frame = await session.startTour(SESSION_DEMO, tour);
 
-  await session.runCommand(BRANIAC_ASK_BRANIAC_A_QUESTION);
-  await expect(session.window.locator('.quick-input-widget')).toContainText('Ask Braniac about retry.ts, lines 1–13');
-  const input = await session.quickInput();
-  await input.fill(WHY_IS_THE_AWAIT_NEEDED);
-  await session.window.keyboard.press('Enter');
+  await frame.locator(ASK_INPUT).fill(WHY_IS_THE_AWAIT_NEEDED);
+  await frame.locator(ASK_SUBMIT).click();
 
   const question = await files.waitForJson(
     SESSIONS_SESSION_DEMO_QUESTION_JSON,
@@ -155,7 +152,7 @@ test('ignores answers for other sessions and answers older than the window', asy
     text: 'This answer predates the window.',
     at: Date.now() - 10 * 60_000,
   });
-  await session.window.waitForTimeout(2500);
+  await session.page.waitForTimeout(2500);
 
   await expect(frame.locator('.qa')).toHaveCount(0);
   await expect(frame.locator('.card.step h3')).toHaveText(RETRYPOLICY_AND_DEFAULTS);
@@ -165,11 +162,12 @@ test('ignores answers for other sessions and answers older than the window', asy
 test('warns when there is no Claude session to ask', async ({ files, launch }) => {
   files.writeProfile();
   const session = await launch();
-  await session.openFile('retry.ts');
-  await session.runCommand(BRANIAC_ASK_BRANIAC_A_QUESTION);
-
-  await expect
-    .poll(() => session.notificationText(), { timeout: 15_000 })
-    .toContain('No Claude Code session to ask yet');
+  await session.openGuide('.empty');
+  const target = new URL('/message', session.url).toString();
+  const response = await session.page.request.post(target, {
+    data: { type: 'question', text: WHY_IS_THE_AWAIT_NEEDED },
+  });
+  expect(response.status()).toBe(204);
+  await session.waitForLog('No Claude Code session to ask yet');
   expect(files.exists(SESSIONS_SESSION_DEMO_QUESTION_JSON)).toBe(false);
 });

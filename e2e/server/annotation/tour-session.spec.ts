@@ -1,4 +1,4 @@
-import { demoTour, expect, test } from '../support/harness';
+import { demoTour, expect, test } from '../../support/serverHarness';
 
 const SESSION_DEMO = 'session-demo';
 const FIRST_CHANGE = 'First change';

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { type BraniacFiles, demoTour, expect, test, type Tour } from '../support/harness';
+import { type BraniacFiles, demoTour, expect, test, type Tour } from '../../support/serverHarness';
 
 const SESSION_DEMO = 'session-demo';
 const TOUR_PAST_1 = 'tour-past-1';
@@ -184,27 +184,4 @@ test('replays a past tour with its saved questions, answers and a Replay badge',
   await frame.locator('.step-link').nth(1).click();
   await expect(frame.locator(CARD_STEP_H3)).toHaveText('withRetry loops with backoff');
   await expect(frame.locator('.badge')).toContainText('Replay');
-});
-
-test('quick pick lists only this project and replays the chosen tour', async ({ files, launch }) => {
-  files.writeProfile();
-  const demo = historyTour(files, SESSION_DEMO, TOUR_PAST_1, RETRY_FLAKY_UPLOADS, 3 * MINUTE);
-  seedSession(files, SESSION_DEMO, UPLOADS_FAIL_ON_FLAKY_HOTEL_WIFI, files.paths.workspace, [demo]);
-  const other = historyTour(files, SESSION_OTHER, TOUR_OTHER, OUTSIDE_SERVICE_WORK, 10 * MINUTE, {
-    cwd: USERS_DEV_CODE_OTHER_SERVICE,
-  });
-  seedSession(files, SESSION_OTHER, WORK_IN_ANOTHER_REPO, USERS_DEV_CODE_OTHER_SERVICE, [other]);
-
-  const session = await launch();
-  const frame = await session.openGuide(HISTORY_SESSION);
-
-  await session.runCommand('Braniac: Past Tours in This Project');
-  const list = session.window.locator('.quick-input-list');
-  await expect(list).toContainText('Uploads fail on flaky hotel wifi · uploads-service');
-  await expect(list).toContainText(RETRY_FLAKY_UPLOADS);
-  await expect(list).not.toContainText(WORK_IN_ANOTHER_REPO);
-
-  await session.pick(RETRY_FLAKY_UPLOADS);
-  await expect(frame.locator('.badge')).toContainText('Replay');
-  await expect(frame.locator(CARD_STEP_H3)).toHaveText(RETRYPOLICY_AND_DEFAULTS);
 });

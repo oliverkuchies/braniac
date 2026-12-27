@@ -1,4 +1,4 @@
-import { demoTour, expect, PROFILE, test } from '../support/harness';
+import { demoTour, expect, PROFILE, test } from '../../support/serverHarness';
 
 const ACTIVITY_ITEM_DATA_KIND_ORDER_FLOW = '.activity-item[data-kind="order-flow"]';
 const ORDER_ITEM = '.order-item';
@@ -37,7 +37,7 @@ function activityRating(value: { items?: Record<string, { lastRating?: string }>
   return value?.items?.[key]?.lastRating;
 }
 
-async function solveOrder(frame: import('playwright/test').Frame) {
+async function solveOrder(frame: import('playwright/test').Page) {
   const flow = frame.locator(ACTIVITY_ITEM_DATA_KIND_ORDER_FLOW);
   const rawAnswer = await flow.getAttribute('data-answer');
   const answer = parseAnswer(rawAnswer);

@@ -6,20 +6,20 @@ const retries = Number(isCI);
 const reporter: NonNullable<PlaywrightTestConfig['reporter']> = [['list']];
 
 if (isCI) {
-  reporter.push(['html', { open: 'never' }]);
+  reporter.push(['html', { open: 'never', outputFolder: 'playwright-report/server' }]);
 }
 
 export default defineConfig({
-  testDir: './e2e',
+  testDir: './e2e/server',
   testMatch: '**/*.spec.ts',
   timeout: 120_000,
   expect: {
     timeout: 20_000,
   },
-  fullyParallel: false,
-  workers: 1,
+  fullyParallel: true,
+  workers: 2,
   retries,
   forbidOnly: Boolean(process.env.CI),
   reporter,
-  outputDir: 'test-results',
+  outputDir: 'test-results/server',
 });

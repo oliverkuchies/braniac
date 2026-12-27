@@ -1,4 +1,4 @@
-import { demoTour, expect, PROFILE, test } from '../support/harness';
+import { demoTour, expect, PROFILE, test } from '../../support/serverHarness';
 
 const SESSION_DEMO = 'session-demo';
 const WHAT_HAPPENS_AFTER_THE_THIRD_FAILED_ATTEMPT = 'What happens after the third failed attempt?';

@@ -1,4 +1,4 @@
-import { expect, test } from '../support/harness';
+import { expect, test } from '../../support/serverHarness';
 
 const HISTORY_SESSION = '.history-session';
 const SESSION_NEW = 'session-new';

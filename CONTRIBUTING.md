@@ -22,7 +22,7 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 - Node.js 26 or newer. `.nvmrc` pins the version CI uses, so `nvm use` is the quickest way to match it.
 - npm (the repo commits `package-lock.json`, so use `npm ci`).
 - VS Code for running the extension.
-- macOS for the end-to-end suite, which launches the macOS app bundle.
+- Chromium for the server end-to-end suite, and macOS for the extension smoke suite, which launches the macOS app bundle.
 
 ## Set up the repository
 
@@ -90,13 +90,20 @@ If you change dependencies, regenerate the licence notices and commit the result
 npm run notices
 ```
 
-The end-to-end suite drives a real VS Code window against a temporary workspace and a temporary `HOME`. It is macOS-only, because it launches the app bundle, opens windows while it runs, and takes a few minutes:
+The end-to-end suite has two parts. The server suite drives the CLI server and shared tour UI in headless Chromium against a temporary workspace and a temporary `HOME`; it runs on macOS and Linux:
 
 ```sh
-npm run test:e2e
+npx playwright install chromium
+npm run test:e2e:server
 ```
 
-`VSCODE_APP` overrides the VS Code location. `e2e/README.md` explains what each folder covers and what is deliberately simulated.
+The extension smoke suite drives a real VS Code window against a temporary workspace and a temporary `HOME`. It is a small set of high-level checks and is macOS-only, because it launches the app bundle and opens windows while it runs:
+
+```sh
+npm run test:e2e:vscode
+```
+
+`npm run test:e2e` runs both. `VSCODE_APP` overrides the VS Code location. `e2e/README.md` explains what each folder covers and what is deliberately simulated.
 
 For plugin changes:
 
@@ -129,7 +136,7 @@ npm run build
 - Write a commit message that says what changed, in the imperative mood.
 - Fill in the pull request template. Link the issue it closes.
 - Add or update tests for behaviour changes, and a screenshot for visible UI changes.
-- CI has to pass before review. The e2e job runs on macOS and takes the longest.
+- CI has to pass before review. The extension smoke job runs on macOS; the server suite runs on Linux.
 - A maintainer reviews every pull request. Expect questions about the bridge format or the shared tour UI when a change crosses players.
 
 ## Licence
