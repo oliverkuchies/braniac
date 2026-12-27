@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { demoTour, expect, test } from '../support/harness';
+import { demoTour, expect, test } from '../../support/serverHarness';
 
 const SESSION_DEMO = 'session-demo';
 const CARD_STEP = '.card.step';
@@ -15,7 +15,7 @@ test('writes a presence heartbeat for the workspace', async ({ files, launch }) 
   const beat = JSON.parse(readFileSync(file, 'utf8'));
   expect(beat.folders).toEqual([files.paths.workspace]);
   expect(Date.now() - beat.at).toBeLessThan(60_000);
-  expect(file).toMatch(/windows[/\\][\w-]+\.json$/);
+  expect(file).toMatch(/windows[/\\]cli-[\w-]+\.json$/);
 });
 
 test('ignores a stale tour and still plays a fresh one afterwards', async ({ files, launch }) => {
@@ -28,7 +28,7 @@ test('ignores a stale tour and still plays a fresh one afterwards', async ({ fil
     createdAt: Date.now() - 11 * 60_000,
   });
   files.writeTour(SESSION_DEMO, stale);
-  await session.window.waitForTimeout(3000);
+  await session.page.waitForTimeout(3000);
 
   await expect(frame.locator(CARD_STEP)).toHaveCount(0);
   expect(files.exists(SESSIONS_SESSION_DEMO_POSITION_JSON)).toBe(false);
@@ -58,9 +58,8 @@ test('ignores a tour whose files are outside this workspace', async ({ files, la
     ],
   });
   files.writeTour(SESSION_FOREIGN, foreign);
-  await session.window.waitForTimeout(3000);
+  await session.page.waitForTimeout(3000);
 
   await expect(frame.locator(CARD_STEP)).toHaveCount(0);
-  await expect(session.window.locator('.tab', { hasText: 'index.ts' })).toHaveCount(0);
   expect(files.exists('sessions/session-foreign/position.json')).toBe(false);
 });

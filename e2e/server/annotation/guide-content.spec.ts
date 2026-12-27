@@ -1,4 +1,4 @@
-import { demoTour, expect, test, type Tour } from '../support/harness';
+import { demoTour, expect, test, type Tour } from '../../support/serverHarness';
 
 const SESSION_DEMO = 'session-demo';
 const CALLOUT_EXPLAIN = '.callout.explain';
@@ -188,9 +188,6 @@ test('renders a legacy flat tour with its old callouts', async ({ files, launch 
     ],
   });
 
-  await expect(session.window.locator('.tab', { hasText: 'retry.ts' }).first()).toBeVisible({
-    timeout: 30_000,
-  });
   await expect(frame.locator('.eyebrow').first()).toContainText('Step 1 of 2');
   await expect(frame.locator('.progress.segmented')).toHaveCount(0);
   await expect(frame.locator('.section-tag')).toHaveCount(0);

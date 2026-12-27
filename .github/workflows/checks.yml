@@ -2,8 +2,6 @@ name: Checks
 
 on:
   push:
-    # Branch pushes are covered by pull_request so each commit only queues one
-    # macOS e2e job (duplicate runs competed for scarce arm64 runners).
     branches:
       - main
       - dev
@@ -19,7 +17,6 @@ permissions:
 
 env:
   NODE_VERSION: 26.13.1
-  VSCODE_VERSION: 1.144.1
   VSCE_VERSION: 4.1.1
   CLAUDE_CODE_VERSION: 2.1.332
 
@@ -95,10 +92,10 @@ jobs:
         run: npm run build
         working-directory: site
 
-  e2e:
-    name: End-to-end in VS Code 1.144.1
-    runs-on: macos-15
-    timeout-minutes: 30
+  e2e-server:
+    name: End-to-end on the CLI test server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -106,36 +103,18 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
 
-      - name: Install VS Code ${{ env.VSCODE_VERSION }}
-        run: |
-          set -euo pipefail
-          case "$(uname -m)" in
-            arm64) vs_code_arch=darwin-arm64 ;;
-            x86_64) vs_code_arch=darwin ;;
-            *) echo "::error::Unsupported macOS architecture: $(uname -m)"; exit 1 ;;
-          esac
-          curl -fsSL \
-            "https://update.code.visualstudio.com/${VSCODE_VERSION}/${vs_code_arch}/stable" \
-            -o "$RUNNER_TEMP/vscode.zip"
-          unzip -q "$RUNNER_TEMP/vscode.zip" -d "$RUNNER_TEMP/vscode"
-          sudo rm -rf "/Applications/Visual Studio Code.app"
-          sudo mv "$RUNNER_TEMP/vscode/Visual Studio Code.app" /Applications/
-          sudo xattr -dr com.apple.quarantine "/Applications/Visual Studio Code.app" || true
-          test -x "/Applications/Visual Studio Code.app/Contents/MacOS/Code"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
-            "/Applications/Visual Studio Code.app/Contents/Info.plist"
-
       - run: npm ci --no-audit --no-fund
 
-      - run: npm run test:e2e
-        env:
-          VSCODE_APP: /Applications/Visual Studio Code.app
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - run: npm run test:e2e:server
 
       - name: Upload failure screenshots and report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-test-results
+          name: e2e-server-test-results
           path: |
             test-results
             playwright-report

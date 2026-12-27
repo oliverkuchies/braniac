@@ -48,4 +48,4 @@ npm run typecheck:stories
 
 Use `npm run build-storybook` (and `npm run lint` when stories or shared files changed) for Storybook and shared UI changes.
 
-Use `npm run test:e2e` for editor behaviour, and `claude plugin validate claude-plugin/braniac` plus `claude plugin test claude-plugin/braniac` for plugin changes.
+Use `npm run test:e2e:server` for the CLI test server suite, `npm run test:e2e:vscode` for the high-level editor smoke suite, and `claude plugin validate claude-plugin/braniac` plus `claude plugin test claude-plugin/braniac` for plugin changes.

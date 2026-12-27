@@ -23,7 +23,7 @@
 - [ ] `npm run typecheck:stories` and `npm run build-storybook` pass when the tour UI changed
 - [ ] `npm run cli:build` passes when `shared/` or `cli/` changed
 - [ ] `npm run notices` was run and `ThirdPartyNotices.txt` is committed when dependencies changed
-- [ ] `npm run test:e2e` passes on macOS, or I explain below why it was not run
+- [ ] `npm run test:e2e` passes (or `npm run test:e2e:server` on Linux), or I explain below why it was not run
 - [ ] `cd site && npm run check && npm run build` passes when the promo site changed
 - [ ] User-facing copy is updated in every player it applies to
 - [ ] No em dashes in new user-facing copy
