@@ -1,4 +1,126 @@
+import type { SqlClause } from './protocol';
+
+/* eslint-disable sonarjs/no-duplicate-string -- SQL keywords intentionally repeat between the clause lists and the term glossary */
+
 export type SqlTerm = { term: string; definition: string };
+export type SqlClausePart = { term: string; body: string };
+
+/**
+ * Join variants, matched before the plain JOIN keyword so "LEFT JOIN" is captured as
+ * one clause instead of splitting at "JOIN".
+ */
+const JOIN_KEYWORDS = [
+  'LEFT OUTER JOIN',
+  'RIGHT OUTER JOIN',
+  'FULL OUTER JOIN',
+  'INNER JOIN',
+  'LEFT JOIN',
+  'RIGHT JOIN',
+  'FULL JOIN',
+  'CROSS JOIN',
+  'JOIN',
+] as const;
+
+/**
+ * Top-level clauses recognised when splitting a statement, in no particular order
+ * (the splitter preserves the order they appear). Covers CTEs, SELECT queries,
+ * PostgreSQL locking and table locks.
+ */
+const CLAUSE_KEYWORDS = [
+  'WITH RECURSIVE',
+  'WITH',
+  'SELECT',
+  'FROM',
+  'WHERE',
+  'GROUP BY',
+  'HAVING',
+  'UNION ALL',
+  'UNION',
+  'INTERSECT',
+  'EXCEPT',
+  'ORDER BY',
+  'LIMIT',
+  'OFFSET',
+  'FOR NO KEY UPDATE',
+  'FOR UPDATE',
+  'FOR SHARE',
+  'FOR KEY SHARE',
+  'LOCK TABLE',
+] as const;
+
+export const SQL_CLAUSE_KEYWORDS: string[] = [...new Set<string>([...CLAUSE_KEYWORDS, ...JOIN_KEYWORDS])];
+
+const ALL_KEYWORDS: string[] = [...JOIN_KEYWORDS, ...CLAUSE_KEYWORDS].sort((a, b) => b.length - a.length);
+const KEYWORD_PATTERN = new RegExp(
+  '\\b(' + ALL_KEYWORDS.map((keyword) => escapeRegex(keyword).replace(/ /g, '\\s+')).join('|') + ')\\b',
+  'gi',
+);
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function maskSqlStructure(sql: string): string {
+  let masked = sql.replace(/'(?:[^']|'')*'/g, (match) => ' '.repeat(match.length));
+  masked = masked.replace(/"(?:[^"]|"")*"/g, (match) => ' '.repeat(match.length));
+  masked = masked.replace(/--[^\n]*/g, (match) => ' '.repeat(match.length));
+  masked = masked.replace(/\/\*[\s\S]*?\*\//g, (match) => ' '.repeat(match.length));
+  const chars = masked.split('');
+  let depth = 0;
+  for (let index = 0; index < chars.length; index += 1) {
+    const char = chars[index];
+    if (char === '(') {
+      depth += 1;
+      chars[index] = ' ';
+    } else if (char === ')') {
+      depth = Math.max(0, depth - 1);
+      chars[index] = ' ';
+    } else if (depth > 0) {
+      chars[index] = ' ';
+    }
+  }
+  return chars.join('');
+}
+
+/**
+ * Splits a SQL statement into its top-level clauses, each with its keyword and the
+ * text that follows it up to the next clause. String literals, quoted identifiers,
+ * comments and parenthesised subqueries or expressions are treated as part of the
+ * enclosing clause's body, so CTEs, joins and locking clauses split cleanly.
+ */
+export function splitSqlClauses(sql: string): SqlClausePart[] {
+  const masked = maskSqlStructure(sql);
+  const parts: SqlClausePart[] = [];
+  let previous: { term: string; end: number } | undefined;
+  KEYWORD_PATTERN.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = KEYWORD_PATTERN.exec(masked)) !== null) {
+    if (previous) {
+      parts.push({ term: previous.term, body: sql.slice(previous.end, match.index).trim() });
+    }
+    previous = { term: match[1].replace(/\s+/g, ' '), end: match.index + match[0].length };
+  }
+  if (previous) {
+    parts.push({ term: previous.term, body: sql.slice(previous.end).trim() });
+  }
+  return parts;
+}
+
+/**
+ * Returns the clause keywords present in `sql`, in the order they appear, de-duplicated.
+ */
+export function sqlClausesOf(sql: string): SqlClause[] {
+  const seen = new Set<string>();
+  const clauses: SqlClause[] = [];
+  for (const part of splitSqlClauses(sql)) {
+    if (seen.has(part.term)) {
+      continue;
+    }
+    seen.add(part.term);
+    clauses.push({ term: part.term });
+  }
+  return clauses;
+}
 
 export const SQL_LANGUAGES = [
   'sql',
@@ -132,6 +254,20 @@ const TERMS: SqlTerm[] = [
   { term: 'DECIMAL', definition: 'Another name for NUMERIC: an exact decimal number.' },
   { term: 'ARRAY', definition: 'A column holding a list of values (PostgreSQL).' },
   { term: 'ENUM', definition: 'A type limited to a fixed set of labels.' },
+  { term: 'FOR UPDATE', definition: 'Locks the selected rows for update until the transaction ends.' },
+  { term: 'FOR NO KEY UPDATE', definition: 'Locks rows for update but still allows key-only updates (PostgreSQL).' },
+  { term: 'FOR SHARE', definition: 'Locks the selected rows against updates while others can still read them.' },
+  {
+    term: 'FOR KEY SHARE',
+    definition: 'Locks rows against deletes and key changes while allowing other updates (PostgreSQL).',
+  },
+  { term: 'SKIP LOCKED', definition: 'Skips rows another transaction has already locked.' },
+  { term: 'NOWAIT', definition: 'Fails immediately instead of waiting for a locked row.' },
+  { term: 'LOCK TABLE', definition: 'Takes a table-level lock in a chosen mode.' },
+  { term: 'EXCEPT', definition: 'Returns rows from the first query that are not in the second.' },
+  { term: 'INTERSECT', definition: 'Returns rows that appear in both queries.' },
+  { term: 'FILTER', definition: 'Applies a condition to just this aggregate call.' },
+  { term: 'LATERAL', definition: 'Lets a subquery in FROM see columns from rows to its left.' },
 ];
 
 export const SQL_TERMS: SqlTerm[] = [...TERMS].sort((a, b) => b.term.length - a.term.length);

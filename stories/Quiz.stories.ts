@@ -5,6 +5,7 @@ import { pointsService } from '../shared/pointsService';
 import {
   answeredOrderFlowActivity,
   answeredRecalls,
+  answeredSqlBuildActivity,
   clozeActivity,
   clozeOptionsActivity,
   costCheckActivity,
@@ -13,9 +14,14 @@ import {
   demoRecalls,
   missedClozeActivity,
   orderFlowActivity,
+  pendingSqlBuildActivity,
   pendingWhatBreaksActivity,
   recallState,
   scene,
+  sqlBuildActivity,
+  sqlBuildFreeActivity,
+  sqlBuildLockActivity,
+  sqlBuildOptionsActivity,
   staleWhatBreaksActivity,
   whatBreaksActivity,
 } from './support/demo';
@@ -39,6 +45,9 @@ export default meta;
 type Story = StoryObj<Args>;
 
 const REVEAL_MODEL = '[data-reveal-model]';
+const SQL_FREE_MODE = '[data-sql-mode="free"]';
+const SQL_SELECT_KEYWORD = '[data-sql-step="0"] [data-sql-keyword="SELECT"]';
+const SQL_CORRECT_OPTION = '[data-sql-term="SELECT"] [data-sql-option="u.name, MAX(o.created_at) AS recent"]';
 const completeBadges: PointsView['badges'] = ['first-light', 'clean-sweep', 'recovery'];
 
 const quizState = recallState({ items: demoRecalls, goal: demoProfile.focus });
@@ -118,6 +127,72 @@ const answeredPuzzlesScene = scene(answeredPuzzlesState);
 export const AnsweredPuzzles: Story = {
   name: 'Answered puzzles and feedback',
   args: { scene: answeredPuzzlesScene, height: 1940 },
+};
+
+const sqlBuildState = recallState({ activities: [sqlBuildActivity] });
+const sqlBuildScene = scene(sqlBuildState);
+
+export const SqlBuild: Story = {
+  name: 'Build a query clause by clause',
+  args: { scene: sqlBuildScene, height: 1280 },
+};
+
+export const SqlBuildCorrect: Story = {
+  name: 'Correct clause locked in',
+  args: { scene: sqlBuildScene, height: 1280 },
+  play: async ({ canvasElement }) => {
+    const document = await frameDocument(canvasElement, SQL_SELECT_KEYWORD);
+    (document.querySelector(SQL_SELECT_KEYWORD) as HTMLElement).click();
+    (document.querySelector(SQL_CORRECT_OPTION) as HTMLElement).click();
+  },
+};
+
+const sqlBuildOptionsState = recallState({ activities: [sqlBuildOptionsActivity] });
+const sqlBuildOptionsScene = scene(sqlBuildOptionsState);
+
+export const SqlBuildChoices: Story = {
+  name: 'Build a query with choices',
+  args: { scene: sqlBuildOptionsScene, height: 1420 },
+};
+
+const sqlBuildFreeState = recallState({ activities: [sqlBuildFreeActivity] });
+const sqlBuildFreeScene = scene(sqlBuildFreeState);
+
+export const SqlBuildFree: Story = {
+  name: 'Build a query in a free editor',
+  args: { scene: sqlBuildFreeScene, height: 1120 },
+  play: async ({ canvasElement }) => {
+    const document = await frameDocument(canvasElement, SQL_FREE_MODE);
+    (document.querySelector(SQL_FREE_MODE) as HTMLElement).click();
+  },
+};
+
+const sqlBuildLockState = recallState({ activities: [sqlBuildLockActivity] });
+const sqlBuildLockScene = scene(sqlBuildLockState);
+
+export const SqlBuildLock: Story = {
+  name: 'Build a PostgreSQL locking query',
+  args: { scene: sqlBuildLockScene, height: 1280 },
+};
+
+const sqlBuildPendingState = recallState({ activities: [pendingSqlBuildActivity] });
+const sqlBuildPendingScene = scene(sqlBuildPendingState);
+
+export const SqlBuildChecking: Story = {
+  name: 'Claude checking a query',
+  args: { scene: sqlBuildPendingScene, height: 1120 },
+  play: async ({ canvasElement }) => {
+    const document = await frameDocument(canvasElement, SQL_FREE_MODE);
+    (document.querySelector(SQL_FREE_MODE) as HTMLElement).click();
+  },
+};
+
+const sqlBuildAnsweredState = recallState({ activities: [answeredSqlBuildActivity] });
+const sqlBuildAnsweredScene = scene(sqlBuildAnsweredState);
+
+export const SqlBuildAnswered: Story = {
+  name: 'Query checked with the model query shown',
+  args: { scene: sqlBuildAnsweredScene, height: 1240 },
 };
 
 const completePoints: PointsView = {

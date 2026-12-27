@@ -3,11 +3,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const {
-  activityId,
-  activityItemsFor,
-  normalizeLearning,
-} = require('../out/shared/recall.js');
+const { activityId, activityItemsFor, normalizeLearning } = require('../out/shared/recall.js');
 const { activityView, askedSteps, planQuiz, questionsForStep } = require('../out/shared/activities.js');
 const { LearningStore } = require('../out/shared/learningStore.js');
 
@@ -145,7 +141,19 @@ test('puts an activity on an asked-about step ahead of authored order', () => {
   const plan = planQuiz(
     tour({
       activities: [
-        activity('flow', 'order-flow', { nodes: [{ id: 'a', label: 'a' }, { id: 'b', label: 'b' }], edges: [], answer: ['a', 'b'] }, 0),
+        activity(
+          'flow',
+          'order-flow',
+          {
+            nodes: [
+              { id: 'a', label: 'a' },
+              { id: 'b', label: 'b' },
+            ],
+            edges: [],
+            answer: ['a', 'b'],
+          },
+          0,
+        ),
         activity('gap', 'cloze', { code: 'if (___) {}', answer: 'ok' }, 0),
         activity('cost', 'cost-check', { code: 'x', answer: { time: 'O(n)', space: 'O(1)' } }, 1),
       ],
@@ -176,7 +184,14 @@ test('maps sidebar questions to steps by step index or by line range', () => {
   const exchanges = [
     { id: 'a', question: 'Why loop?', step: 0, isPending: false, isStale: false },
     { id: 'b', question: 'What is line 11?', file: '/repo/retry.ts', line: 11, isPending: false, isStale: false },
-    { id: 'c', answer: 'An update without a question.', file: '/repo/retry.ts', line: 3, isPending: false, isStale: false },
+    {
+      id: 'c',
+      answer: 'An update without a question.',
+      file: '/repo/retry.ts',
+      line: 3,
+      isPending: false,
+      isStale: false,
+    },
   ];
 
   const spread = tour({ steps: [STEP, { ...STEP, line: 10, endLine: 12 }] });
@@ -219,6 +234,53 @@ test('builds cost-check options that include the authored answer', () => {
   assert.equal(view.kind, 'cost-check');
   assert.ok(view.payload.timeOptions.includes('O(n)'));
   assert.ok(view.payload.spaceOptions.includes('O(1)'));
+});
+
+test('derives clickable options for every sql-build clause from the answer', () => {
+  const sqlActivity = activity('sql', 'sql-build', {
+    answer: "SELECT id FROM jobs WHERE status = 'pending' ORDER BY id FOR UPDATE",
+  });
+  const items = activityItemsFor(tour({ activities: [sqlActivity] }));
+  const view = activityView(sqlActivity, items[0]);
+
+  assert.equal(view.kind, 'sql-build');
+  const clauses = view.payload.clauses;
+  assert.deepEqual(
+    clauses.map((clause) => clause.term),
+    ['SELECT', 'FROM', 'WHERE', 'ORDER BY', 'FOR UPDATE'],
+  );
+  assert.ok(clauses[0].options.includes('id'));
+  assert.ok(clauses[1].options.includes('jobs'));
+  assert.ok(clauses[2].options.includes("status = 'pending'"));
+  assert.equal(clauses[0].answer, 'id');
+  assert.equal(clauses[2].answer, "status = 'pending'");
+  assert.equal(clauses[4].options, undefined);
+  assert.equal(clauses[4].answer, undefined);
+  for (const clause of clauses) {
+    assert.ok(clause.keywordOptions.includes(clause.term));
+    assert.ok(clause.keywordOptions.length > 1);
+    assert.equal(new Set(clause.keywordOptions).size, clause.keywordOptions.length);
+  }
+});
+
+test('fills author sql-build clauses with options derived from the answer', () => {
+  const sqlActivity = activity('sql2', 'sql-build', {
+    answer: 'SELECT u.name FROM users u JOIN orders o ON o.user_id = u.id',
+    clauses: [{ term: 'SELECT' }, { term: 'FROM' }, { term: 'JOIN' }],
+  });
+  const items = activityItemsFor(tour({ activities: [sqlActivity] }));
+  const view = activityView(sqlActivity, items[0]);
+
+  assert.equal(view.payload.clauses.length, 3);
+  assert.ok(view.payload.clauses[0].options.includes('u.name'));
+  assert.ok(view.payload.clauses[1].options.includes('users u'));
+  assert.ok(view.payload.clauses[2].options.includes('orders o ON o.user_id = u.id'));
+  assert.equal(view.payload.clauses[0].answer, 'u.name');
+  assert.equal(view.payload.clauses[1].answer, 'users u');
+  assert.equal(view.payload.clauses[2].answer, 'orders o ON o.user_id = u.id');
+  assert.ok(view.payload.clauses[0].keywordOptions.includes('SELECT'));
+  assert.ok(view.payload.clauses[1].keywordOptions.includes('FROM'));
+  assert.ok(view.payload.clauses[2].keywordOptions.includes('JOIN'));
 });
 
 test('seeds and records activity items', async () => {

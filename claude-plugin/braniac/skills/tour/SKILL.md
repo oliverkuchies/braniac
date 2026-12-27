@@ -109,7 +109,7 @@ Ground each question in the actual code and in the step's `remember` points. The
 
 ### Write the quiz activities
 
-Besides the recall questions, write 1–3 `activities` when the tour has material that suits a puzzle. The player substitutes them for recall questions one-for-one, so a three-question quiz still has three items and at least one stays free recall. Only these four kinds exist; do not invent others.
+Besides the recall questions, write 1–3 `activities` when the tour has material that suits a puzzle. The player substitutes them for recall questions one-for-one, so a three-question quiz still has three items and at least one stays free recall. Only these five kinds exist; do not invent others.
 
 Write each activity **flat on the object** — `kind`, `explain`, `step`, `concept`, and the fields that kind needs. Do not nest them under `payload`. If you leave out `prompt`, the player uses a sensible default; `code` for `what-breaks` and `cost-check` defaults to the step's code.
 
@@ -117,6 +117,7 @@ Write each activity **flat on the object** — `kind`, `explain`, `step`, `conce
 - `cloze` — a load-bearing line (a guard, join, transaction or retry condition). Put exactly one `___` in `code`; `answer` is the exact expression. Add 3–5 `options` drawn from the tour for new/junior readers, or leave them out for free text.
 - `what-breaks` — remove or alter one line. `change` says what changed in one sentence; `answer` is the consequence, and `explain` is why it happens. The player sends the reader's answer to Claude, which judges it against both, so write them as the model answer and its reason. Free text; the reader can retry.
 - `cost-check` — a step with `complexity`. `answer` is `"time O(n), space O(1)"` (or `{ time, space, n? }`); add `n` when the complexity note names it.
+- `sql-build` — practice building a SQL query. `prompt` is the task in plain English (e.g. "Find each user name and their most recent order date"), `answer` is the reference query, and optional `schema` lists the tables and columns the learner can build against in the free editor. The player offers two modes: **clause by clause** (default), an inline exercise built entirely from buttons with nothing preloaded — the learner picks each clause keyword button in order, then clicks a value button to fill that clause (on a correct choice the other options hide and only that chosen button stays; there is no separate text box), with feedback and locking after each correct choice; completing the last clause locks the activity in automatically, so there is no Check answer button in this mode — and a **free editor** that shows only the editor and a Check answer button. Clause mode shows no placeholder hints or schema clues. Leave `clauses` out and the player splits `answer` into its clauses and derives both keyword choices (the right keyword plus distractors) and value choices (the correct value plus a few drawn from the other clauses); supply `clauses` only to pin the order or add extra `options`. Missing choices are always derived from the answer, and the correct keyword and value are always offered. Keyword-only clauses such as `FOR UPDATE` with no lock mode are completed by choosing their keyword button. This handles complex PostgreSQL too: CTEs and `WITH RECURSIVE`, joins, set operations, `DISTINCT ON`, and row or table locking (`FOR UPDATE`, `FOR SHARE`, `FOR NO KEY UPDATE`, `FOR KEY SHARE`, `SKIP LOCKED`, `NOWAIT`, `LOCK TABLE`). The learner's query is checked by Claude for semantic equivalence, not exact text.
 
 Example activities:
 
@@ -124,6 +125,8 @@ Example activities:
 {"kind":"cloze","step":2,"code":"const uncached = names.filter((name) => ___);","answer":"cached[name] === undefined","explain":"Only names the cache did not return go to SSM.","concept":"partial cache hit"}
 {"kind":"what-breaks","step":1,"change":"Remove the `if (value !== null)` guard, so every result is cached.","answer":"An empty parameter is cached as null for 15 minutes, so a later value is missed.","explain":"The guard is what makes empty values get asked for again."}
 {"kind":"cost-check","step":2,"answer":"time O(n), space O(n)","n":"the number of names passed in","explain":"One parallel cache lookup per name, plus at most one GetParameters round trip."}
+{"kind":"sql-build","step":1,"prompt":"Find each user name and their most recent order date","answer":"SELECT u.name, MAX(o.created_at) AS recent\nFROM users u\nJOIN orders o ON o.user_id = u.id\nGROUP BY u.id, u.name\nORDER BY recent DESC","schema":[{"table":"users","columns":["id","name"]},{"table":"orders","columns":["id","user_id","created_at"]}],"explain":"Joining orders lets each user's latest order be picked out with MAX and grouped by user."}
+{"kind":"sql-build","step":1,"prompt":"Claim the oldest pending jobs, locking them so no other worker takes the same rows","answer":"SELECT id, status\nFROM jobs\nWHERE status = 'pending'\nORDER BY created_at\nFOR UPDATE SKIP LOCKED","schema":[{"table":"jobs","columns":["id","status","created_at"]}],"explain":"FOR UPDATE locks the claimed rows and SKIP LOCKED skips rows another worker already took."}
 ```
 
 Rules:

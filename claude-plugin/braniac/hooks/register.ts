@@ -56,7 +56,8 @@ const KIND_ORDER_FLOW = 'order-flow';
 const KIND_CLOZE = 'cloze';
 const KIND_WHAT_BREAKS = 'what-breaks';
 const KIND_COST_CHECK = 'cost-check';
-const ACTIVITY_KINDS = [KIND_ORDER_FLOW, KIND_CLOZE, KIND_WHAT_BREAKS, KIND_COST_CHECK] as const;
+const KIND_SQL_BUILD = 'sql-build';
+const ACTIVITY_KINDS = [KIND_ORDER_FLOW, KIND_CLOZE, KIND_WHAT_BREAKS, KIND_COST_CHECK, KIND_SQL_BUILD] as const;
 type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
 type Activity = {
@@ -1124,6 +1125,84 @@ function toCostCheckPayload(payload: Record<string, unknown>): Record<string, un
   return { code, answer };
 }
 
+function tableSchema(value: unknown): Record<string, unknown> | undefined {
+  const table = objectOrEmpty(value);
+  const name = trimmed(table.table);
+  if (!name) {
+    return undefined;
+  }
+  let rawColumns: unknown[] = [];
+  if (Array.isArray(table.columns)) {
+    rawColumns = table.columns;
+  }
+  const columns = toOptions(rawColumns);
+  if (columns.length === 0) {
+    return undefined;
+  }
+  return { table: name, columns };
+}
+
+function toSqlClause(value: unknown): Record<string, unknown> | undefined {
+  const clause = objectOrEmpty(value);
+  const term = trimmed(clause.term);
+  if (!term) {
+    return undefined;
+  }
+  const result: Record<string, unknown> = { term };
+  let rawOptions: unknown[] = [];
+  if (Array.isArray(clause.options)) {
+    rawOptions = clause.options;
+  }
+  const options = toOptions(rawOptions);
+  if (options.length > 0) {
+    result.options = options;
+  }
+  return result;
+}
+
+function sqlSchemaList(raw: unknown): Record<string, unknown>[] | undefined {
+  if (!Array.isArray(raw)) {
+    return undefined;
+  }
+  const schema = raw
+    .map((value) => tableSchema(value))
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry));
+  if (schema.length === 0) {
+    return undefined;
+  }
+  return schema;
+}
+
+function sqlClauseList(raw: unknown): Record<string, unknown>[] | undefined {
+  if (!Array.isArray(raw)) {
+    return undefined;
+  }
+  const clauses = raw
+    .map((value) => toSqlClause(value))
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry));
+  if (clauses.length === 0) {
+    return undefined;
+  }
+  return clauses;
+}
+
+function toSqlBuildPayload(payload: Record<string, unknown>): Record<string, unknown> | undefined {
+  const answer = trimmed(payload.answer);
+  if (!answer) {
+    return undefined;
+  }
+  const result: Record<string, unknown> = { answer };
+  const schema = sqlSchemaList(payload.schema);
+  if (schema) {
+    result.schema = schema;
+  }
+  const clauses = sqlClauseList(payload.clauses);
+  if (clauses) {
+    result.clauses = clauses;
+  }
+  return result;
+}
+
 function toActivityPayload(kind: ActivityKind, payload: Record<string, unknown>): Record<string, unknown> | undefined {
   if (kind === KIND_ORDER_FLOW) {
     return toOrderFlowPayload(payload);
@@ -1133,6 +1212,9 @@ function toActivityPayload(kind: ActivityKind, payload: Record<string, unknown>)
   }
   if (kind === KIND_WHAT_BREAKS) {
     return toWhatBreaksPayload(payload);
+  }
+  if (kind === KIND_SQL_BUILD) {
+    return toSqlBuildPayload(payload);
   }
   return toCostCheckPayload(payload);
 }
@@ -1146,6 +1228,9 @@ function defaultPrompt(kind: ActivityKind): string {
   }
   if (kind === KIND_WHAT_BREAKS) {
     return 'What breaks if this changes?';
+  }
+  if (kind === KIND_SQL_BUILD) {
+    return 'Build the query.';
   }
   return 'What are the time and space costs?';
 }
@@ -1226,6 +1311,13 @@ function activityPayloadInput(
   }
   if (kind === KIND_WHAT_BREAKS) {
     return { code, change: activityField(source, 'change'), answer };
+  }
+  if (kind === KIND_SQL_BUILD) {
+    return {
+      answer,
+      schema: activityField(source, 'schema'),
+      clauses: activityField(source, 'clauses'),
+    };
   }
   return { code, answer, n: activityField(source, 'n') };
 }
@@ -1476,6 +1568,11 @@ function activityCheckPrompt(q: Question, profile: LearnerProfile | undefined): 
   ];
   if (activity.why) {
     lines.push(`Why it is right: ${activity.why}`);
+  }
+  if (activity.kind === 'sql-build') {
+    lines.push(
+      'This is a SQL query. Judge semantic equivalence, not formatting: ignore case, whitespace, quoting style and alias names. The query must select the same columns and return the same rows as the model answer.',
+    );
   }
   lines.push(`Attempt: ${activity.attempt}.`);
   const asked = askedText(q);
@@ -1818,7 +1915,7 @@ const ACTIVITIES_SCHEMA = {
   minItems: 0,
   maxItems: MAX_ACTIVITIES,
   description:
-    'Optional puzzles that test what the tour just taught. The player substitutes them for recall questions one-for-one, so the quiz keeps its length. Only these four kinds are supported. Ground every answer in the tour code, diagram or complexity fields and keep the explanation to one sentence. Leave the array out when nothing really fits.',
+    'Optional puzzles that test what the tour just taught. The player substitutes them for recall questions one-for-one, so the quiz keeps its length. Only these five kinds are supported. Ground every answer in the tour code, diagram or complexity fields and keep the explanation to one sentence. Leave the array out when nothing really fits.',
   items: {
     type: 'object',
     properties: {
@@ -1830,12 +1927,12 @@ const ACTIVITIES_SCHEMA = {
         type: 'string',
         enum: [...ACTIVITY_KINDS],
         description:
-          'order-flow: put diagram or flow nodes back in order. cloze: fill one gap in a code line. what-breaks: say what happens when a line is removed or changed. cost-check: pick time and extra-space Big-O.',
+          'order-flow: put diagram or flow nodes back in order. cloze: fill one gap in a code line. what-breaks: say what happens when a line is removed or changed. cost-check: pick time and extra-space Big-O. sql-build: write a SQL query for a stated task.',
       },
       prompt: {
         type: 'string',
         description:
-          'Optional one-line instruction, at most 20 words. A sensible default is used when omitted. Markdown.',
+          'Optional one-line instruction, at most 20 words. For sql-build this is the task in plain English, e.g. "Find each user name and their most recent order date". A sensible default is used when omitted. Markdown.',
       },
       concept: {
         type: 'string',
@@ -1858,7 +1955,7 @@ const ACTIVITIES_SCHEMA = {
       },
       answer: {
         description:
-          'cloze: the exact expression. what-breaks: what happens. cost-check: "time O(n), space O(1)" or { time, space, n? }. order-flow: node ids in the correct order.',
+          'cloze: the exact expression. what-breaks: what happens. cost-check: "time O(n), space O(1)" or { time, space, n? }. order-flow: node ids in the correct order. sql-build: the reference SQL query.',
         anyOf: [{ type: 'string' }, { type: 'object' }, { type: 'array', items: { type: 'string' } }],
       },
       n: {
@@ -1869,6 +1966,41 @@ const ACTIVITIES_SCHEMA = {
         type: 'array',
         items: { type: 'string' },
         description: 'cloze only: optional 2–8 choices, including the answer.',
+      },
+      schema: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            table: { type: 'string', description: 'A table the query reads from.' },
+            columns: {
+              type: 'array',
+              items: { type: 'string' },
+              description: "The table's columns, shown as a reference.",
+            },
+          },
+          required: ['table', 'columns'],
+        },
+        description:
+          'sql-build only: optional tables and columns shown in the free editor, so the learner can write against the real schema.',
+      },
+      clauses: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            term: { type: 'string', description: 'A clause keyword in order, e.g. SELECT, FROM, WHERE, ORDER BY.' },
+            options: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'Optional extra choices for this clause. The correct value is always offered, and missing options are derived from the answer query.',
+            },
+          },
+          required: ['term'],
+        },
+        description:
+          'sql-build only: optional clause-by-clause scaffold. Leave out to let the player derive clause keywords and clickable options from the answer query; supply it to pin the order or add extra options.',
       },
       nodes: {
         type: 'array',

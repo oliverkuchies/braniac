@@ -35,7 +35,7 @@ export type CheckFeedback = {
 
 export type GlossaryEntry = { term: string; definition: string };
 
-export const ACTIVITY_KINDS = ['order-flow', 'cloze', 'what-breaks', 'cost-check'] as const;
+export const ACTIVITY_KINDS = ['order-flow', 'cloze', 'what-breaks', 'cost-check', 'sql-build'] as const;
 
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
@@ -64,6 +64,19 @@ export type CostCheckPayload = {
   answer: { time: string; space: string; n?: string };
 };
 
+export type SqlClause = {
+  term: string;
+  options?: string[];
+  keywordOptions?: string[];
+  answer?: string;
+};
+
+export type SqlBuildPayload = {
+  answer: string;
+  schema?: { table: string; columns: string[] }[];
+  clauses?: SqlClause[];
+};
+
 export type QuizActivity = {
   id: string;
   prompt: string;
@@ -75,6 +88,7 @@ export type QuizActivity = {
   | { kind: 'cloze'; payload: ClozePayload }
   | { kind: 'what-breaks'; payload: WhatBreaksPayload }
   | { kind: 'cost-check'; payload: CostCheckPayload }
+  | { kind: 'sql-build'; payload: SqlBuildPayload }
 );
 
 export type TourSection = { title: string; kind?: SectionKind; summary?: string };

@@ -129,6 +129,148 @@ test('renders cloze, cost and what-breaks cards', async () => {
   assert.doesNotMatch(html, /data-activity-rate/);
 });
 
+test('renders a clause-by-clause SQL builder with keyword definitions', async () => {
+  const html = await renderState(
+    markdown,
+    state([
+      {
+        id: 'sql',
+        recallId: 'session-1:tour-1:activity:sql',
+        kind: 'sql-build',
+        prompt: 'Find each user name and their most recent order date.',
+        explain: 'Joining orders picks out each latest order.',
+        payload: {
+          answer: 'SELECT u.name FROM users u ORDER BY u.name',
+          schema: [{ table: 'users', columns: ['id', 'name'] }],
+          clauses: [
+            { term: 'SELECT', answer: 'u.name', options: ['u.name', 'u.id'] },
+            { term: 'FROM', answer: 'users u', options: ['users u', 'orders o'] },
+            { term: 'ORDER BY', answer: 'u.name', options: ['u.name', 'u.id'] },
+          ],
+        },
+      },
+    ]),
+    history,
+    view,
+  );
+
+  assert.match(html, /data-kind="sql-build"/);
+  assert.match(html, /Build the query/);
+  assert.match(html, /Clause by clause/);
+  assert.match(html, /Free build/);
+  assert.match(html, /<ol class="sql-clauses"><\/ol>/);
+  assert.match(html, /<div class="sql-step" data-sql-step="0">/);
+  assert.match(html, /<div class="sql-step" data-sql-step="1" hidden>/);
+  assert.match(html, /<button type="button" class="secondary sql-keyword-choice term" data-sql-keyword="SELECT"/);
+  assert.match(html, /<button type="button" class="secondary sql-keyword-choice term" data-sql-keyword="FROM"/);
+  assert.match(html, /data-term="SELECT"/);
+  assert.match(html, /data-definition="Chooses the columns or values the query returns\."/);
+  assert.match(html, /data-sql-template="0"/);
+  assert.match(html, /data-sql-term="SELECT"/);
+  assert.match(html, /data-sql-term="ORDER BY"/);
+  assert.doesNotMatch(html, /sql-clause-input/);
+  assert.doesNotMatch(html, /columns to return/);
+  assert.match(html, /data-sql-option="u\.name"/);
+  assert.match(html, /data-sql-option="u\.id"/);
+  assert.match(html, /data-sql-answer="u\.name"/);
+  assert.match(html, /class="sql-clause-status"/);
+  assert.match(html, /class="sql-free" hidden/);
+  assert.match(html, /class="sql-preview"/);
+  assert.match(html, /<summary>Tables<\/summary>/);
+  assert.match(html, /class="sql-model" hidden/);
+  assert.match(html, /class="secondary sql-check-btn" data-activity-check-ai hidden>/);
+});
+
+test('renders keyword-only SQL clauses as fixed rows', async () => {
+  const html = await renderState(
+    markdown,
+    state([
+      {
+        id: 'sql-lock',
+        recallId: 'session-1:tour-1:activity:sql-lock',
+        kind: 'sql-build',
+        prompt: 'Lock the pending jobs.',
+        explain: 'FOR UPDATE locks the rows.',
+        payload: {
+          answer: 'SELECT id FROM jobs FOR UPDATE',
+          clauses: [
+            { term: 'SELECT', answer: 'id', options: ['id'] },
+            { term: 'FROM', answer: 'jobs', options: ['jobs'] },
+            { term: 'FOR UPDATE' },
+          ],
+        },
+      },
+    ]),
+    history,
+    view,
+  );
+
+  assert.match(html, /data-sql-term="FOR UPDATE"/);
+  assert.match(html, /data-sql-index="2"/);
+  assert.match(html, /<button type="button" class="secondary sql-keyword-choice term" data-sql-keyword="FOR UPDATE"/);
+  assert.match(html, /data-sql-step="2" hidden/);
+  assert.doesNotMatch(html, /data-sql-clause="FOR UPDATE"/);
+  assert.doesNotMatch(html, /No value needed/);
+});
+
+test('renders a checked SQL builder as solved locked rows', async () => {
+  const html = await renderState(
+    markdown,
+    state([
+      {
+        id: 'sql-done',
+        recallId: 'session-1:tour-1:activity:sql-done',
+        kind: 'sql-build',
+        prompt: 'Find each user name.',
+        explain: 'Select the name from users.',
+        checked: true,
+        lastRating: 'got-it',
+        payload: {
+          answer: 'SELECT name FROM users',
+          clauses: [
+            { term: 'SELECT', answer: 'name', options: ['name', 'id'] },
+            { term: 'FROM', answer: 'users', options: ['users', 'orders'] },
+          ],
+        },
+      },
+    ]),
+    history,
+    view,
+  );
+
+  assert.match(html, /<li class="sql-clause solved" data-sql-term="SELECT"[^>]*data-sql-answer="name">/);
+  assert.match(html, /class="secondary correct" data-sql-option="name" disabled/);
+  assert.doesNotMatch(html, /Correct\. Locked in\./);
+  assert.doesNotMatch(html, /data-sql-option="id"/);
+  assert.doesNotMatch(html, /data-sql-option="orders"/);
+  assert.doesNotMatch(html, /sql-clause-input/);
+  assert.doesNotMatch(html, /data-sql-step=/);
+  assert.doesNotMatch(html, /data-sql-template=/);
+  assert.doesNotMatch(html, /sql-check-btn/);
+});
+
+test('keeps Check answer for a free-only SQL editor', async () => {
+  const html = await renderState(
+    markdown,
+    state([
+      {
+        id: 'sql-free',
+        recallId: 'session-1:tour-1:activity:sql-free',
+        kind: 'sql-build',
+        prompt: 'Find each user name.',
+        explain: 'Select the name from users.',
+        payload: { answer: 'SELECT name FROM users', clauses: [] },
+      },
+    ]),
+    history,
+    view,
+  );
+
+  assert.match(html, /class="secondary sql-check-btn" data-activity-check-ai>/);
+  assert.match(html, /class="sql-free-input activity-input"/);
+  assert.doesNotMatch(html, /data-sql-mode=/);
+});
+
 test('renders Claude feedback and a retry button for a what-breaks answer', async () => {
   const html = await renderState(
     markdown,
@@ -378,7 +520,10 @@ test('shows a happy brain and positive brain cells for a correct answer', async 
   assert.match(html, /Locked in\./);
   assert.match(html, /\+3 brain cells/);
   assert.doesNotMatch(html, /mc-tear/);
-  assert.match(html, /class="reward-mascot mascot-motion" data-motion="celebrate" data-motion-once="reward:session-1:tour-1:activity:[^"]+"/);
+  assert.match(
+    html,
+    /class="reward-mascot mascot-motion" data-motion="celebrate" data-motion-once="reward:session-1:tour-1:activity:[^"]+"/,
+  );
   assert.match(html, /class="mascot-fx fx-sparkle"/);
 });
 
@@ -415,17 +560,22 @@ test('shows a sad brain and a retry note without a negative badge for a wrong an
 test('celebrates a completed quiz with the total and badges', async () => {
   const html = await renderState(
     markdown,
-    state([], [], {
-      total: 8,
-      quizzes: 1,
-      badges: ['first-light'],
-      earned: 8,
-      correct: 2,
-      answered: 2,
-      totalItems: 2,
-      completed: true,
-      skipped: false,
-    }, true),
+    state(
+      [],
+      [],
+      {
+        total: 8,
+        quizzes: 1,
+        badges: ['first-light'],
+        earned: 8,
+        correct: 2,
+        answered: 2,
+        totalItems: 2,
+        completed: true,
+        skipped: false,
+      },
+      true,
+    ),
     history,
     view,
   );
@@ -444,17 +594,22 @@ test('celebrates a completed quiz with the total and badges', async () => {
 test('uses gentle copy when a completed quiz earns nothing', async () => {
   const html = await renderState(
     markdown,
-    state([], [], {
-      total: -1,
-      quizzes: 1,
-      badges: [],
-      earned: -1,
-      correct: 0,
-      answered: 2,
-      totalItems: 2,
-      completed: true,
-      skipped: false,
-    }, true),
+    state(
+      [],
+      [],
+      {
+        total: -1,
+        quizzes: 1,
+        badges: [],
+        earned: -1,
+        correct: 0,
+        answered: 2,
+        totalItems: 2,
+        completed: true,
+        skipped: false,
+      },
+      true,
+    ),
     history,
     view,
   );
@@ -471,17 +626,22 @@ test('uses gentle copy when a completed quiz earns nothing', async () => {
 test('shows a skipped quiz without a sad brain or a penalty', async () => {
   const html = await renderState(
     markdown,
-    state([], [], {
-      total: -5,
-      quizzes: 0,
-      badges: [],
-      earned: -5,
-      correct: 0,
-      answered: 0,
-      totalItems: 2,
-      completed: false,
-      skipped: true,
-    }, true),
+    state(
+      [],
+      [],
+      {
+        total: -5,
+        quizzes: 0,
+        badges: [],
+        earned: -5,
+        correct: 0,
+        answered: 0,
+        totalItems: 2,
+        completed: false,
+        skipped: true,
+      },
+      true,
+    ),
     history,
     view,
   );

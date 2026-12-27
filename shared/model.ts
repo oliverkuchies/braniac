@@ -8,6 +8,7 @@ import type {
   GlossaryEntry,
   RecallRating,
   SectionKind,
+  SqlClause,
   StepCheckState,
   Tour,
   TourSection,
@@ -117,6 +118,14 @@ export type ActivityView = {
         answer: { time: string; space: string; n?: string };
         timeOptions: string[];
         spaceOptions: string[];
+      };
+    }
+  | {
+      kind: 'sql-build';
+      payload: {
+        answer: string;
+        schema?: { table: string; columns: string[] }[];
+        clauses: SqlClause[];
       };
     }
 );
