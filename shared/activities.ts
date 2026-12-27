@@ -1,13 +1,16 @@
 import { basename, oneBasedLabel } from './labels';
 import type { ActivityFeedback, ActivityView, Exchange } from './model';
 import { pointsService } from './pointsService';
-import type { ActivityKind, AnswerReward, QuizActivity, Tour, TourStep } from './protocol';
+import type { ActivityKind, AnswerReward, QuizActivity, SqlBuildPayload, SqlClause, Tour, TourStep } from './protocol';
 import type { RecallItem } from './recall';
 import { activityId, activityItemsFor, recallItemsFor } from './recall';
+import type { SqlClausePart } from './sqlTerms';
+import { splitSqlClauses, SQL_CLAUSE_KEYWORDS } from './sqlTerms';
 import { sameFile } from './tourRefresh';
 
 const ORDER_FLOW_KIND = 'order-flow';
 const COST_CHECK_KIND = 'cost-check';
+const SQL_BUILD_KIND = 'sql-build';
 
 export const COST_CHOICES = ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)', 'O(n²)', 'O(n³)', 'O(2ⁿ)'];
 
@@ -383,7 +386,170 @@ export function activityView(activity: QuizActivity, item: RecallItem): Activity
     return { ...base, kind: 'cloze', payload: activity.payload };
   }
 
+  if (activity.kind === SQL_BUILD_KIND) {
+    return sqlBuildView(base, activity);
+  }
+
   return { ...base, kind: 'what-breaks', payload: activity.payload };
+}
+
+type BaseActivityView = ReturnType<typeof baseActivityView>;
+type SqlBuildQuizActivity = Extract<QuizActivity, { kind: typeof SQL_BUILD_KIND }>;
+
+function sqlBodiesExcluding(parts: SqlClausePart[], body: string): string[] {
+  const bodies: string[] = [];
+  for (const part of parts) {
+    const candidate = part.body.trim();
+    if (!candidate || candidate === body || bodies.includes(candidate)) {
+      continue;
+    }
+    bodies.push(candidate);
+  }
+  return bodies;
+}
+
+/**
+ * Builds the click-to-fill buttons for a clause: the correct value plus up to three
+ * values drawn from the other clauses, shuffled so the answer is not always first.
+ */
+function sqlDerivedOptions(body: string, parts: SqlClausePart[], seed: string): string[] {
+  if (!body) {
+    return [];
+  }
+  const others = sqlBodiesExcluding(parts, body);
+  const picked = shuffle(others, `${seed}:d`).slice(0, 3);
+  const candidates = [body, ...picked];
+  return shuffle(candidates, `${seed}:o`);
+}
+
+type SqlClauseMatch = { parts: SqlClausePart[]; used: Set<number> };
+type SqlClauseMatchContext = SqlClauseMatch & { answer: string };
+type SqlOptionsContext = { parts: SqlClausePart[]; seed: string };
+
+function sqlOptionsWithCorrect(options: string[] | undefined, body: string, context: SqlOptionsContext): string[] {
+  if (!options) {
+    return sqlDerivedOptions(body, context.parts, context.seed);
+  }
+  if (options.length === 0) {
+    return sqlDerivedOptions(body, context.parts, context.seed);
+  }
+  if (!body) {
+    return options;
+  }
+  if (options.includes(body)) {
+    return options;
+  }
+  const combined = [...options, body];
+  return shuffle(combined, context.seed);
+}
+
+function sqlKeywordOptions(term: string, answer: string, index: number): string[] {
+  const wanted = term.trim().toLowerCase();
+  const others = SQL_CLAUSE_KEYWORDS.filter((keyword) => keyword.toLowerCase() !== wanted);
+  const seed = `${answer}:${index}:${term}:keywords`;
+  const picked = shuffle(others, `${seed}:d`).slice(0, 3);
+  return shuffle([term, ...picked], `${seed}:o`);
+}
+
+function sqlTakePart(parts: SqlClausePart[], used: Set<number>, term: string): SqlClausePart | undefined {
+  const wanted = term.trim().toLowerCase();
+  for (let index = 0; index < parts.length; index += 1) {
+    const part = parts[index];
+    if (!used.has(index) && part.term.toLowerCase() === wanted) {
+      used.add(index);
+      return part;
+    }
+  }
+  return undefined;
+}
+
+function sqlTakePartAt(parts: SqlClausePart[], used: Set<number>, index: number): SqlClausePart | undefined {
+  if (index >= parts.length || used.has(index)) {
+    return undefined;
+  }
+  used.add(index);
+  return parts[index];
+}
+
+function sqlBodyForClause(clause: SqlClause, match: SqlClauseMatch, index: number): string {
+  const matched = sqlTakePart(match.parts, match.used, clause.term);
+  if (matched) {
+    return matched.body;
+  }
+  const fallback = sqlTakePartAt(match.parts, match.used, index);
+  if (fallback) {
+    return fallback.body;
+  }
+  return '';
+}
+
+function sqlClauseView(clause: SqlClause, index: number, context: SqlClauseMatchContext): SqlClause {
+  const body = sqlBodyForClause(clause, context, index);
+  const seed = `${context.answer}:${index}:${clause.term}`;
+  const options = sqlOptionsWithCorrect(clause.options, body, { parts: context.parts, seed });
+  const resolved: SqlClause = {
+    term: clause.term,
+    keywordOptions: sqlKeywordOptions(clause.term, context.answer, index),
+  };
+  if (options.length > 0) {
+    resolved.options = options;
+  }
+  if (body) {
+    resolved.answer = body;
+  }
+  return resolved;
+}
+
+function sqlExplicitClauses(explicit: SqlClause[], context: SqlClauseMatchContext): SqlClause[] {
+  return explicit.map((clause, index) => sqlClauseView(clause, index, context));
+}
+
+function sqlDerivedClauses(payload: SqlBuildPayload, parts: SqlClausePart[]): SqlClause[] {
+  return parts.map((part, index) => {
+    const seed = `${payload.answer}:${index}:${part.term}`;
+    const options = sqlDerivedOptions(part.body, parts, seed);
+    const clause: SqlClause = {
+      term: part.term,
+      keywordOptions: sqlKeywordOptions(part.term, payload.answer, index),
+    };
+    if (part.body) {
+      clause.answer = part.body;
+    }
+    if (options.length > 0) {
+      clause.options = options;
+    }
+    return clause;
+  });
+}
+
+/**
+ * Builds the clause-by-clause scaffold. Every clause is chosen by clicking a keyword
+ * button, then (unless the clause is keyword-only) its value button. Whether clauses
+ * were derived from the answer query or supplied by the author, each clause gets
+ * keyword choices and click-to-fill value options: the correct one plus up to three
+ * distractors, shuffled so the answer is not always first. Author clauses keep their
+ * order and any missing choices are derived.
+ */
+function sqlBuildClauses(payload: SqlBuildPayload): SqlClause[] {
+  const parts = splitSqlClauses(payload.answer);
+  if (payload.clauses && payload.clauses.length > 0) {
+    const context: SqlClauseMatchContext = { answer: payload.answer, parts, used: new Set<number>() };
+    return sqlExplicitClauses(payload.clauses, context);
+  }
+  return sqlDerivedClauses(payload, parts);
+}
+
+function sqlBuildView(base: BaseActivityView, activity: SqlBuildQuizActivity): ActivityView {
+  const payload = activity.payload;
+  return {
+    ...base,
+    kind: SQL_BUILD_KIND,
+    payload: {
+      answer: payload.answer,
+      schema: payload.schema,
+      clauses: sqlBuildClauses(payload),
+    },
+  };
 }
 
 function defaultReward(item: RecallItem): AnswerReward | undefined {

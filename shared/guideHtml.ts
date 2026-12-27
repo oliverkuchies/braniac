@@ -5,9 +5,18 @@ import type { ActivityView, CurrentStep, Exchange, GuideSection, GuideState, Rec
 import { COMMANDS, sectionAt } from './model';
 import type { BadgeId, PointsView, TierView } from './pointsService';
 import { BADGE_LABELS, pointsService } from './pointsService';
-import type { ActivityNode, AnswerReward, CheckFeedback, Complexity, DiffLine, RecallRating } from './protocol';
+import type {
+  ActivityNode,
+  AnswerReward,
+  CheckFeedback,
+  Complexity,
+  DiffLine,
+  RecallRating,
+  SqlClause,
+} from './protocol';
 import type { RecallView } from './recall';
 import { RATING_LABELS } from './recall';
+import { SQL_TERMS } from './sqlTerms';
 import type { Profile } from './topics';
 import { DEFAULT_QUIZ_SETTINGS, LEVELS, MAX_FOCUS_LENGTH, QUIZ_QUESTIONS, TOPICS } from './topics';
 
@@ -19,11 +28,15 @@ const ACTIVITY_ORDER_FLOW = 'order-flow';
 const ACTIVITY_CLOZE = 'cloze';
 const ACTIVITY_COST_CHECK = 'cost-check';
 const ACTIVITY_WHAT_BREAKS = 'what-breaks';
+const ACTIVITY_SQL_BUILD = 'sql-build';
 const REWARD_MASCOT = 'reward-mascot';
 const RESULT_MASCOT = 'result-mascot';
 const FEEDBACK_MASCOT = 'feedback-mascot';
 const QUIZ_COMPLETE_LABEL = 'Quiz complete';
 const CLOZE_BLANK = 'cloze-blank';
+
+const SQL_TERM_ENTRIES = SQL_TERMS.map((entry) => [entry.term, entry.definition] as const);
+const SQL_TERM_DEFINITIONS = new Map(SQL_TERM_ENTRIES);
 
 const FENCE_LANGUAGES: Record<string, string> = {
   typescriptreact: 'tsx',
@@ -44,6 +57,7 @@ type OrderFlowActivity = Extract<ActivityView, { kind: typeof ACTIVITY_ORDER_FLO
 type ClozeActivity = Extract<ActivityView, { kind: typeof ACTIVITY_CLOZE }>;
 type CostCheckActivity = Extract<ActivityView, { kind: typeof ACTIVITY_COST_CHECK }>;
 type WhatBreaksActivity = Extract<ActivityView, { kind: typeof ACTIVITY_WHAT_BREAKS }>;
+type SqlBuildActivity = Extract<ActivityView, { kind: typeof ACTIVITY_SQL_BUILD }>;
 type ActivitySection = { body: string; actions: string; feedbackBlock: string };
 type ActivityRenderContext = { md: Markdown; activity: ActivityView; index: number; rated: boolean; disabled: string };
 type WhatBreaksRenderInput = {
@@ -1262,6 +1276,8 @@ function activityKindLabel(activity: ActivityView): string {
       return 'Puzzle · cost check';
     case ACTIVITY_WHAT_BREAKS:
       return 'What breaks?';
+    case ACTIVITY_SQL_BUILD:
+      return 'Build the query';
   }
 }
 
@@ -1734,6 +1750,222 @@ async function renderWhatBreaksSection(input: WhatBreaksRenderInput): Promise<Ac
   return { body, actions, feedbackBlock };
 }
 
+type SqlClauseRowContext = { disabled: string };
+type SqlClauseOptionsInput = { options: string[]; clause: SqlClause; context: SqlClauseRowContext; solved: boolean };
+type SqlClauseRowInput = { clause: SqlClause; index: number; context: SqlClauseRowContext; solved: boolean };
+type SqlKeywordStepInput = { clause: SqlClause; index: number; disabled: string; hidden: boolean };
+
+function sqlKeywordSpanHtml(term: string): string {
+  const termEsc = escapeHtml(term);
+  const definition = SQL_TERM_DEFINITIONS.get(term) ?? '';
+  const definitionEsc = escapeHtml(definition);
+  return `<span class="term sql-keyword" data-term="${termEsc}" data-definition="${definitionEsc}" tabindex="0">${termEsc}</span>`;
+}
+
+function sqlKeywordChoiceHtml(term: string, disabled: string): string {
+  const termEsc = escapeHtml(term);
+  const definition = SQL_TERM_DEFINITIONS.get(term) ?? '';
+  const definitionEsc = escapeHtml(definition);
+  return `<button type="button" class="secondary sql-keyword-choice term" data-sql-keyword="${termEsc}" data-term="${termEsc}" data-definition="${definitionEsc}"${disabled}>${termEsc}</button>`;
+}
+
+function sqlOptionClass(option: string, answer: string, solved: boolean): string {
+  if (solved && option === answer) {
+    return 'secondary correct';
+  }
+  return 'secondary';
+}
+
+function sqlOptionDisabled(solved: boolean, disabled: string): string {
+  if (solved) {
+    return ' disabled';
+  }
+  return disabled;
+}
+
+function sqlVisibleOptions(options: string[], answer: string, solved: boolean): string[] {
+  if (!solved) {
+    return options;
+  }
+  return options.filter((option) => option === answer);
+}
+
+function sqlClauseOptionsHtml(input: SqlClauseOptionsInput): string {
+  const { options, clause, context, solved } = input;
+  const answer = clause.answer ?? '';
+  const visible = sqlVisibleOptions(options, answer, solved);
+  const buttons = visible
+    .map((option) => {
+      const className = sqlOptionClass(option, answer, solved);
+      const disabled = sqlOptionDisabled(solved, context.disabled);
+      const optionEsc = escapeHtml(option);
+      return `<button type="button" class="${className}" data-sql-option="${optionEsc}"${disabled}>${optionEsc}</button>`;
+    })
+    .join('');
+  return `<div class="sql-clause-options">${buttons}</div>`;
+}
+
+function sqlClauseAnswerAttr(clause: SqlClause): string {
+  if (!clause.answer) {
+    return '';
+  }
+  return ` data-sql-answer="${escapeHtml(clause.answer)}"`;
+}
+
+function sqlClauseRowClass(solved: boolean): string {
+  if (solved) {
+    return 'sql-clause solved';
+  }
+  return 'sql-clause';
+}
+
+function sqlClauseRow(input: SqlClauseRowInput): string {
+  const { clause, index, context, solved } = input;
+  const termEsc = escapeHtml(clause.term);
+  const options = clause.options ?? [];
+  const rowClass = sqlClauseRowClass(solved);
+  const answerAttr = sqlClauseAnswerAttr(clause);
+  const keyword = sqlKeywordSpanHtml(clause.term);
+  if (options.length === 0) {
+    return `
+      <li class="${rowClass}" data-sql-term="${termEsc}" data-sql-index="${index}"${answerAttr}>
+        ${keyword}
+        <span class="sql-clause-status" aria-live="polite"></span>
+      </li>`;
+  }
+  const optionsHtml = sqlClauseOptionsHtml({ options, clause, context, solved });
+  return `
+      <li class="${rowClass}" data-sql-term="${termEsc}" data-sql-index="${index}"${answerAttr}>
+        ${keyword}
+        ${optionsHtml}
+        <span class="sql-clause-status" aria-live="polite"></span>
+      </li>`;
+}
+
+function sqlKeywordChoices(clause: SqlClause): string[] {
+  const provided = clause.keywordOptions ?? [];
+  if (provided.length > 0) {
+    return provided;
+  }
+  return [clause.term];
+}
+
+function sqlKeywordStep(input: SqlKeywordStepInput): string {
+  const { clause, index, disabled, hidden } = input;
+  const terms = sqlKeywordChoices(clause);
+  const buttons = terms.map((term) => sqlKeywordChoiceHtml(term, disabled)).join('');
+  return `
+    <div class="sql-step" data-sql-step="${index}"${hiddenAttr(hidden)}>
+      <div class="sql-keyword-options" role="group" aria-label="Pick the next clause keyword">${buttons}</div>
+      <span class="sql-keyword-status" aria-live="polite"></span>
+    </div>`;
+}
+
+function sqlClauseTemplate(clause: SqlClause, index: number, context: SqlClauseRowContext): string {
+  const row = sqlClauseRow({ clause, index, context, solved: false });
+  return `<template class="sql-clause-template" data-sql-template="${index}">${row}</template>`;
+}
+
+function sqlCheckActions(feedback: CheckFeedback | undefined, rated: boolean, hasClauses: boolean): string {
+  if (rated) {
+    return '';
+  }
+  const checking = feedback?.pending === true;
+  const checkDisabled = disabledSuffix(checking);
+  const label = checkLabel(feedback);
+  const hidden = hiddenAttr(hasClauses);
+  return `<button class="secondary sql-check-btn" data-activity-check-ai${hidden}${checkDisabled}>${label}</button>`;
+}
+
+function sqlBuilderHtml(clauses: SqlClause[], context: SqlClauseRowContext, rated: boolean): string {
+  if (rated) {
+    const rows = clauses.map((clause, index) => sqlClauseRow({ clause, index, context, solved: true })).join('');
+    return `
+    <div class="sql-builder">
+      <ol class="sql-clauses">${rows}</ol>
+    </div>`;
+  }
+  const steps = clauses
+    .map((clause, index) => sqlKeywordStep({ clause, index, disabled: context.disabled, hidden: index !== 0 }))
+    .join('');
+  const templates = clauses.map((clause, index) => sqlClauseTemplate(clause, index, context)).join('');
+  return `
+    <div class="sql-builder">
+      <ol class="sql-clauses"></ol>
+      <div class="sql-steps">${steps}</div>
+      ${templates}
+    </div>`;
+}
+
+function sqlSchemaHtml(schema: SqlBuildActivity['payload']['schema']): string {
+  if (!schema || schema.length === 0) {
+    return '';
+  }
+  const rows = schema
+    .map(
+      (table) =>
+        `<tr><th>${escapeHtml(table.table)}</th><td>${table.columns.map((column) => escapeHtml(column)).join(', ')}</td></tr>`,
+    )
+    .join('');
+  return `<details class="sql-schema"><summary>Tables</summary><table><tbody>${rows}</tbody></table></details>`;
+}
+
+function sqlBuildBody(activity: SqlBuildActivity, index: number, disabled: string): string {
+  const payload = activity.payload;
+  const recallId = escapeHtml(activity.recallId);
+  const schema = sqlSchemaHtml(payload.schema);
+  const freeHidden = hiddenAttr(payload.clauses.length > 0);
+  const freeInput = `
+      <div class="sql-free"${freeHidden}>
+        ${schema}
+        <label class="recall-label" for="sql-answer-${index}">Your query</label>
+        <textarea class="sql-free-input activity-input" id="sql-answer-${index}" data-draft-key="${recallId}:sql:free" rows="5" placeholder="Write the query, then check it with Braniac." autocomplete="off" spellcheck="false"${disabled}></textarea>
+      </div>`;
+  if (payload.clauses.length === 0) {
+    return freeInput;
+  }
+  const context: SqlClauseRowContext = { disabled };
+  const rated = disabled !== '';
+  const builder = sqlBuilderHtml(payload.clauses, context, rated);
+  return `
+    <div class="sql-mode-toggle" role="group" aria-label="How to build the query">
+      <button type="button" class="sql-mode-btn on" data-sql-mode="clauses"${disabled}>Clause by clause</button>
+      <button type="button" class="sql-mode-btn" data-sql-mode="free"${disabled}>Free build</button>
+    </div>
+    ${builder}
+    <pre class="sql-preview"><code class="language-sql"></code></pre>
+    ${freeInput}`;
+}
+
+type SqlBuildRenderInput = {
+  md: Markdown;
+  activity: SqlBuildActivity;
+  index: number;
+  rated: boolean;
+  disabled: string;
+};
+
+async function renderSqlBuildSection(input: SqlBuildRenderInput): Promise<ActivitySection> {
+  const { activity, index, rated, disabled } = input;
+  const feedback = activity.feedback;
+  const feedbackHtml = await renderCheckFeedback(input.md, feedback);
+  const selfRate = whatBreaksSelfRate(feedback, rated);
+  const feedbackBlock = `${feedbackHtml}${selfRate}`;
+  const modelHidden = hiddenAttr(!rated);
+  const model = `
+      <div class="sql-model"${modelHidden}>
+        <span class="label">Model query</span>
+        <pre class="activity-code"><code class="language-sql">${escapeHtml(activity.payload.answer)}</code></pre>
+      </div>`;
+  const body = `
+      ${sqlBuildBody(activity, index, disabled)}
+      ${model}`;
+  const { clauses } = activity.payload;
+  const hasClauses = clauses.length > 0;
+  const actions = sqlCheckActions(feedback, rated, hasClauses);
+  return { body, actions, feedbackBlock };
+}
+
 async function renderActivitySection(context: ActivityRenderContext): Promise<ActivitySection> {
   const { md, activity, index, rated, disabled } = context;
   if (activity.kind === ACTIVITY_ORDER_FLOW) {
@@ -1749,6 +1981,9 @@ async function renderActivitySection(context: ActivityRenderContext): Promise<Ac
     const body = costBody(activity, disabled);
     const actions = costActions(disabled);
     return { body, actions, feedbackBlock: '' };
+  }
+  if (activity.kind === ACTIVITY_SQL_BUILD) {
+    return renderSqlBuildSection({ md, activity, index, rated, disabled });
   }
   const whatBreaksInput: WhatBreaksRenderInput = { md, activity, index, rated, disabled };
   return renderWhatBreaksSection(whatBreaksInput);

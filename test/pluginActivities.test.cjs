@@ -121,3 +121,53 @@ test('clamps an out-of-range step but keeps an activity with its own code', () =
   assert.equal(activities[0].step, undefined);
   assert.equal(activities[0].payload.code, 'x();');
 });
+
+test('parses a sql-build activity with schema and clauses', () => {
+  const toActivities = loadActivitiesParser();
+  const activities = toActivities(
+    [
+      {
+        kind: 'sql-build',
+        prompt: 'Find each user name and their most recent order date',
+        answer: 'SELECT u.name, MAX(o.created_at) FROM users u JOIN orders o ON o.user_id = u.id GROUP BY u.id, u.name',
+        schema: [
+          { table: 'users', columns: ['id', 'name'] },
+          { table: 'orders', columns: ['id', 'user_id', 'created_at'] },
+        ],
+        clauses: [
+          { term: 'SELECT', hint: 'columns' },
+          { term: 'FROM', options: ['users u', 'orders o'] },
+        ],
+        explain: 'Joining orders picks out each latest order.',
+        step: 1,
+      },
+    ],
+    STEPS,
+  );
+
+  assert.equal(activities.length, 1);
+  assert.equal(activities[0].kind, 'sql-build');
+  assert.equal(activities[0].prompt, 'Find each user name and their most recent order date');
+  assert.deepEqual(activities[0].payload, {
+    answer: 'SELECT u.name, MAX(o.created_at) FROM users u JOIN orders o ON o.user_id = u.id GROUP BY u.id, u.name',
+    schema: [
+      { table: 'users', columns: ['id', 'name'] },
+      { table: 'orders', columns: ['id', 'user_id', 'created_at'] },
+    ],
+    clauses: [{ term: 'SELECT' }, { term: 'FROM', options: ['users u', 'orders o'] }],
+  });
+});
+
+test('drops a sql-build activity without an answer and defaults its prompt', () => {
+  const toActivities = loadActivitiesParser();
+  const dropped = toActivities(
+    [{ kind: 'sql-build', explain: 'No query.', schema: [{ table: 'users', columns: ['id'] }] }],
+    STEPS,
+  );
+  assert.equal(dropped.length, 0);
+
+  const kept = toActivities([{ kind: 'sql-build', answer: 'SELECT 1', explain: 'One row.' }], STEPS);
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].prompt, 'Build the query.');
+  assert.deepEqual(kept[0].payload, { answer: 'SELECT 1' });
+});

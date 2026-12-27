@@ -336,6 +336,7 @@ export const GUIDE_CLIENT_SCRIPT = `
   const draftAnswers = new Map();
   const draftOrder = new Map();
   const activityTries = new Map();
+  const sqlProgress = new Map();
 
   function bumpTries(item) {
     const tries = (activityTries.get(item.dataset.recallId) || 0) + 1;
@@ -406,6 +407,35 @@ export const GUIDE_CLIENT_SCRIPT = `
     updateOrderButtons(list);
   }
 
+  function assembleSql(item) {
+    const lines = [];
+    let hasValue = false;
+    for (const row of item.querySelectorAll('.sql-clause')) {
+      const term = row.dataset.sqlTerm || '';
+      const solved = row.classList.contains('solved');
+      const value = solved ? row.dataset.sqlAnswer || '' : row.dataset.sqlValue || '';
+      if (!value && !solved) {
+        continue;
+      }
+      hasValue = true;
+      if (value) {
+        lines.push(term + ' ' + value);
+      } else {
+        lines.push(term);
+      }
+    }
+    return hasValue ? lines.join('\\n') : '';
+  }
+
+  function sqlAnswer(item) {
+    const free = item.querySelector('.sql-free');
+    if (free && !free.hidden) {
+      const input = free.querySelector('.sql-free-input');
+      if (input) return input.value.trim();
+    }
+    return assembleSql(item);
+  }
+
   function activityAnswer(item) {
     if (item.dataset.kind === 'order-flow') {
       return [...item.querySelectorAll('.order-item')].map((li) => li.dataset.nodeId).join(',');
@@ -414,6 +444,9 @@ export const GUIDE_CLIENT_SCRIPT = `
       const time = item.querySelector('[data-cost="time"]');
       const space = item.querySelector('[data-cost="space"]');
       return (time ? time.value : '') + ' / ' + (space ? space.value : '');
+    }
+    if (item.dataset.kind === 'sql-build') {
+      return sqlAnswer(item);
     }
     const field = item.querySelector('.activity-input');
     if (item.dataset.given) return item.dataset.given;
@@ -424,6 +457,190 @@ export const GUIDE_CLIENT_SCRIPT = `
     for (const el of item.querySelectorAll('button, input, select, textarea')) {
       if (!el.classList.contains('recall-step')) el.disabled = true;
     }
+  }
+
+  function sqlRefreshPreview(item) {
+    const preview = item.querySelector('.sql-preview');
+    if (!preview) {
+      return;
+    }
+    const code = preview.querySelector('code');
+    const text = assembleSql(item);
+    if (text) {
+      preview.classList.remove('sql-empty');
+      code.textContent = text;
+    } else {
+      preview.classList.add('sql-empty');
+      code.textContent = 'Your query builds here…';
+    }
+    applySqlDefinitions(item);
+  }
+
+  function sqlClauseCount(item) {
+    return item.querySelectorAll('template[data-sql-template]').length;
+  }
+
+  function sqlTemplateRow(item, index) {
+    const template = item.querySelector('template[data-sql-template="' + index + '"]');
+    if (!template) {
+      return undefined;
+    }
+    return template.content.querySelector('.sql-clause');
+  }
+
+  function sqlClauseTerm(item, index) {
+    const row = sqlTemplateRow(item, index);
+    if (!row) {
+      return '';
+    }
+    return row.dataset.sqlTerm || '';
+  }
+
+  function sqlStateFor(item) {
+    const id = item.dataset.recallId || '';
+    let state = sqlProgress.get(id);
+    if (!state) {
+      state = { step: 0, keyword: '', value: '', mode: 'clauses' };
+      sqlProgress.set(id, state);
+    }
+    return state;
+  }
+
+  function sqlSetRowValue(row, value, solved) {
+    const answer = row.dataset.sqlAnswer || '';
+    row.dataset.sqlValue = solved ? answer : value;
+    const status = row.querySelector('.sql-clause-status');
+    for (const button of row.querySelectorAll('[data-sql-option]')) {
+      const option = button.dataset.sqlOption || '';
+      const selected = option === value;
+      const correct = solved && option === answer;
+      button.classList.toggle('wrong', !solved && selected);
+      button.classList.toggle('correct', correct);
+      if (solved) {
+        button.disabled = true;
+        button.hidden = option !== answer;
+      }
+    }
+    row.classList.toggle('solved', solved);
+    row.classList.toggle('wrong', !solved && Boolean(value));
+    if (!status) {
+      return;
+    }
+    if (solved) {
+      status.textContent = '';
+      return;
+    }
+    if (value) {
+      status.textContent = 'Not quite. Try another value.';
+      return;
+    }
+    status.textContent = 'Keyword correct. Pick the value.';
+  }
+
+  function sqlAppendRow(item, index) {
+    const template = item.querySelector('template[data-sql-template="' + index + '"]');
+    const list = item.querySelector('.sql-clauses');
+    if (!template || !list) {
+      return undefined;
+    }
+    const fragment = template.content.cloneNode(true);
+    const row = fragment.querySelector('.sql-clause');
+    if (!row) {
+      return undefined;
+    }
+    list.append(row);
+    return row;
+  }
+
+  function sqlShowStep(item, step) {
+    for (const el of item.querySelectorAll('.sql-step')) {
+      const active = Number(el.dataset.sqlStep) === step;
+      el.hidden = !active;
+      const status = el.querySelector('.sql-keyword-status');
+      if (status) status.textContent = '';
+      for (const button of el.querySelectorAll('[data-sql-keyword]')) {
+        button.classList.remove('wrong');
+      }
+    }
+  }
+
+  function sqlBuildProgress(item) {
+    const list = item.querySelector('.sql-clauses');
+    if (!list) {
+      return;
+    }
+    const total = sqlClauseCount(item);
+    const state = sqlStateFor(item);
+    const step = Math.min(Math.max(Number(state.step) || 0, 0), total);
+    state.step = step;
+    list.replaceChildren();
+    for (let index = 0; index < step; index += 1) {
+      const row = sqlAppendRow(item, index);
+      if (row) {
+        sqlSetRowValue(row, row.dataset.sqlAnswer || '', true);
+      }
+    }
+    if (step >= total) {
+      sqlShowStep(item, -1);
+      sqlRefreshPreview(item);
+      return;
+    }
+    if (state.keyword) {
+      sqlShowStep(item, -1);
+      const activeRow = sqlAppendRow(item, step);
+      if (activeRow) {
+        sqlSetRowValue(activeRow, state.value || '', false);
+      }
+    } else {
+      sqlShowStep(item, step);
+    }
+    sqlRefreshPreview(item);
+  }
+
+  function sqlApplyMode(item, mode) {
+    const builder = item.querySelector('.sql-builder');
+    const preview = item.querySelector('.sql-preview');
+    const free = item.querySelector('.sql-free');
+    for (const button of item.querySelectorAll('.sql-mode-btn')) {
+      button.classList.toggle('on', button.dataset.sqlMode === mode);
+    }
+    const freeMode = mode === 'free';
+    if (builder) builder.hidden = freeMode;
+    if (preview) preview.hidden = freeMode;
+    if (free) free.hidden = !freeMode;
+    const check = item.querySelector('.sql-check-btn');
+    if (check) check.hidden = !freeMode;
+  }
+
+  function sqlToggleMode(item, mode) {
+    const state = sqlStateFor(item);
+    state.mode = mode;
+    sqlApplyMode(item, mode);
+    if (mode !== 'free') {
+      return;
+    }
+    const input = item.querySelector('.sql-free-input');
+    if (input && !input.value.trim()) {
+      input.value = assembleSql(item);
+      saveDraft(input);
+    }
+    if (input) input.focus();
+  }
+
+  function sqlAfterProgress(item) {
+    const status = item.querySelector('.activity-status');
+    if (status) status.textContent = '';
+    if (item.dataset.rated === 'true') {
+      return;
+    }
+    const state = sqlStateFor(item);
+    if (state.step < sqlClauseCount(item)) {
+      return;
+    }
+    const wrong = activityTries.get(item.dataset.recallId) || 0;
+    const rating = wrong === 0 ? 'got-it' : 'shaky';
+    const message = wrong === 0 ? 'Locked in.' : 'Correct query. Worth another look at the clauses you missed.';
+    finishActivity(item, rating, message);
   }
 
   function finishActivity(item, rating, message) {
@@ -554,6 +771,18 @@ export const GUIDE_CLIENT_SCRIPT = `
       if (draftAnswers.has(field.dataset.draftKey)) field.value = draftAnswers.get(field.dataset.draftKey);
     }
     restoreOrder(item);
+    if (item.dataset.kind === 'sql-build') {
+      if (item.dataset.rated !== 'true') {
+        sqlBuildProgress(item);
+        if (item.querySelector('.sql-mode-btn')) {
+          const state = sqlStateFor(item);
+          const mode = state.mode === 'free' ? 'free' : 'clauses';
+          sqlApplyMode(item, mode);
+        }
+      } else {
+        sqlRefreshPreview(item);
+      }
+    }
     item.dataset.tries = String(activityTries.get(item.dataset.recallId) || 0);
     const saved = ratedRecall.get(item.dataset.recallId);
     const ratedNow = Boolean(saved) || item.dataset.rated === 'true';
@@ -901,6 +1130,81 @@ export const GUIDE_CLIENT_SCRIPT = `
       }
       return;
     }
+    const sqlMode = event.target.closest('[data-sql-mode]');
+    if (sqlMode) {
+      event.preventDefault();
+      const item = sqlMode.closest('.activity-item');
+      if (item && item.dataset.rated !== 'true') {
+        sqlToggleMode(item, sqlMode.dataset.sqlMode || 'clauses');
+      }
+      return;
+    }
+    const sqlKeyword = event.target.closest('[data-sql-keyword]');
+    if (sqlKeyword) {
+      event.preventDefault();
+      const item = sqlKeyword.closest('.activity-item');
+      const stepEl = sqlKeyword.closest('.sql-step');
+      if (!item || !stepEl || item.dataset.rated === 'true') {
+        return;
+      }
+      const index = Number(stepEl.dataset.sqlStep) || 0;
+      const state = sqlStateFor(item);
+      if (state.keyword || state.step !== index) {
+        return;
+      }
+      const chosen = sqlKeyword.dataset.sqlKeyword || '';
+      const expected = sqlClauseTerm(item, index);
+      const status = stepEl.querySelector('.sql-keyword-status');
+      if (chosen.toLowerCase() !== expected.toLowerCase()) {
+        for (const button of stepEl.querySelectorAll('[data-sql-keyword]')) {
+          button.classList.remove('wrong');
+        }
+        sqlKeyword.classList.add('wrong');
+        bumpTries(item);
+        if (status) status.textContent = 'Not quite. Try another keyword.';
+        return;
+      }
+      const templateRow = sqlTemplateRow(item, index);
+      const needsValue = Boolean(templateRow && templateRow.querySelector('.sql-clause-options'));
+      if (needsValue) {
+        state.keyword = chosen;
+        state.value = '';
+      } else {
+        state.step = index + 1;
+        state.keyword = '';
+        state.value = '';
+      }
+      sqlBuildProgress(item);
+      sqlAfterProgress(item);
+      return;
+    }
+    const sqlOption = event.target.closest('[data-sql-option]');
+    if (sqlOption) {
+      event.preventDefault();
+      const item = sqlOption.closest('.activity-item');
+      const row = sqlOption.closest('.sql-clause');
+      if (!item || !row || item.dataset.rated === 'true') {
+        return;
+      }
+      const index = Number(row.dataset.sqlIndex) || 0;
+      const state = sqlStateFor(item);
+      if (!state.keyword || state.step !== index) {
+        return;
+      }
+      const chosen = sqlOption.dataset.sqlOption || '';
+      const answer = row.dataset.sqlAnswer || '';
+      if (chosen === answer) {
+        state.step = index + 1;
+        state.keyword = '';
+        state.value = '';
+      } else {
+        state.value = chosen;
+        bumpTries(item);
+      }
+      sqlBuildProgress(item);
+      sqlAfterProgress(item);
+      return;
+    }
     const aiCheck = event.target.closest('[data-activity-check-ai], [data-recall-check-ai]');
     if (aiCheck) {
       event.preventDefault();
@@ -909,11 +1213,12 @@ export const GUIDE_CLIENT_SCRIPT = `
         return;
       }
       const field = item.querySelector('.activity-input, .recall-answer');
-      const answer = field ? field.value.trim() : '';
+      const isSqlBuild = item.dataset.kind === 'sql-build';
+      const answer = isSqlBuild ? sqlAnswer(item) : field ? field.value.trim() : '';
       if (!answer) {
         const status = item.querySelector('.activity-status, .recall-status');
-        if (status) status.textContent = 'Write an answer first.';
-        if (field) field.focus();
+        if (status) status.textContent = isSqlBuild ? 'Build the query first.' : 'Write an answer first.';
+        if (field && !isSqlBuild) field.focus();
         return;
       }
       aiCheck.disabled = true;
@@ -936,6 +1241,8 @@ export const GUIDE_CLIENT_SCRIPT = `
       }
       const model = item.querySelector('.recall-model, .activity-explain');
       if (model) model.hidden = false;
+      const sqlModel = item.querySelector('.sql-model');
+      if (sqlModel) sqlModel.hidden = false;
       const choices = item.querySelector('.self-rate-choices');
       if (choices) choices.hidden = false;
       revealModel.hidden = true;
@@ -954,7 +1261,7 @@ export const GUIDE_CLIENT_SCRIPT = `
         type: 'activityRating',
         id: item.dataset.recallId,
         rating: selfRate.dataset.selfRate,
-        answer: field ? field.value.trim() : '',
+        answer: item.dataset.kind === 'sql-build' ? sqlAnswer(item) : field ? field.value.trim() : '',
       });
       return;
     }

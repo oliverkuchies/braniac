@@ -126,6 +126,9 @@ function modelAnswer(item: RecallItem, activity: QuizActivity | undefined): stri
   if (activity.kind === 'what-breaks') {
     return activity.payload.answer;
   }
+  if (activity.kind === 'sql-build') {
+    return activity.payload.answer;
+  }
   return activity.explain;
 }
 

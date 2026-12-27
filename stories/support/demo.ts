@@ -5,8 +5,9 @@ import type { ActivityView, CurrentStep, Exchange, GuideState, QueuedTour, Recal
 import { COMMANDS, sectionsOf } from '../../shared/model';
 import type { PointsView } from '../../shared/pointsService';
 import { pointsService } from '../../shared/pointsService';
-import type { Tour } from '../../shared/protocol';
+import type { SqlClause, Tour } from '../../shared/protocol';
 import type { RecallView } from '../../shared/recall';
+import { SQL_CLAUSE_KEYWORDS } from '../../shared/sqlTerms';
 import type { Profile } from '../../shared/topics';
 import { toProfile } from '../../shared/topics';
 import type { GuideScene, SceneController, WebviewMessage } from './frame';
@@ -375,6 +376,151 @@ export const costCheckActivity: ActivityView = {
     timeOptions: ['O(1)', 'O(n)', 'O(n + m)', 'O(n log n)', 'O(n²)'],
     spaceOptions: ['O(1)', 'O(n)', 'O(m)', 'O(n + m)'],
   },
+};
+
+const SQL_USERS_SCHEMA = [
+  { table: 'users', columns: ['id', 'name'] },
+  { table: 'orders', columns: ['id', 'user_id', 'created_at'] },
+];
+
+const SQL_LATEST_ORDER =
+  'SELECT u.name, MAX(o.created_at) AS recent\nFROM users u\nJOIN orders o ON o.user_id = u.id\nGROUP BY u.id, u.name\nORDER BY recent DESC';
+
+const SQL_JOIN_CONDITION = 'orders o ON o.user_id = u.id';
+const SQL_CROSS_JOIN = 'CROSS JOIN orders o';
+const SQL_ORDER_ID = 'o.id';
+const SQL_NAME_ASC = 'u.name ASC';
+const SQL_GROUP_NAMES = 'u.id, u.name';
+const SQL_SELECT_LATEST = 'u.name, MAX(o.created_at) AS recent';
+const SQL_RECENT_DESC = 'recent DESC';
+const SQL_LOCK_COLUMNS = 'id, status';
+const SQL_PENDING = "status = 'pending'";
+const SQL_SKIP_LOCKED = 'SKIP LOCKED';
+const SQL_SELECT_COUNT = 'u.name, COUNT(o.id) AS orders';
+const SQL_ORDERS_DESC = 'orders DESC';
+
+function sqlKeywordOptions(term: string, offset: number): string[] {
+  const pool = SQL_CLAUSE_KEYWORDS.filter((keyword) => keyword !== term);
+  const first = pool[offset % pool.length];
+  const second = pool[(offset + 5) % pool.length];
+  const third = pool[(offset + 11) % pool.length];
+  if (offset % 2 === 0) {
+    return [term, first, second, third];
+  }
+  return [first, term, second, third];
+}
+
+function withSqlKeywords(clauses: SqlClause[]): SqlClause[] {
+  return clauses.map((clause, index) => ({
+    ...clause,
+    keywordOptions: sqlKeywordOptions(clause.term, index),
+  }));
+}
+
+export const sqlBuildActivity: ActivityView = {
+  id: 'sql',
+  recallId: activityRecallId('sql'),
+  kind: 'sql-build',
+  prompt: 'Find each user name and their most recent order date.',
+  concept: 'joins and grouping',
+  step: 1,
+  explain: 'Joining orders lets each user\u2019s latest order be picked out with MAX and grouped by user.',
+  where: UPLOAD_WHERE,
+  payload: {
+    answer: SQL_LATEST_ORDER,
+    schema: SQL_USERS_SCHEMA,
+    clauses: withSqlKeywords([
+      {
+        term: 'SELECT',
+        answer: SQL_SELECT_LATEST,
+        options: [SQL_SELECT_LATEST, 'u.name', 'MAX(o.created_at)'],
+      },
+      { term: 'FROM', answer: 'users u', options: ['users u', 'orders o', 'users'] },
+      { term: 'JOIN', answer: SQL_JOIN_CONDITION, options: [SQL_JOIN_CONDITION, SQL_CROSS_JOIN, 'users u'] },
+      { term: 'GROUP BY', answer: SQL_GROUP_NAMES, options: [SQL_GROUP_NAMES, 'u.name', SQL_ORDER_ID] },
+      { term: 'ORDER BY', answer: SQL_RECENT_DESC, options: [SQL_RECENT_DESC, SQL_NAME_ASC, 'o.created_at DESC'] },
+    ]),
+  },
+};
+
+const SQL_LOCK_QUERY =
+  "SELECT id, status\nFROM jobs\nWHERE status = 'pending'\nORDER BY created_at\nFOR UPDATE SKIP LOCKED";
+
+export const sqlBuildLockActivity: ActivityView = {
+  id: 'sql-lock',
+  recallId: activityRecallId('sql-lock'),
+  kind: 'sql-build',
+  prompt: 'Claim the oldest pending jobs to work on, locking them so no other worker takes the same rows.',
+  concept: 'row locking',
+  step: 1,
+  explain: 'FOR UPDATE locks the claimed rows and SKIP LOCKED skips rows another worker already took.',
+  where: UPLOAD_WHERE,
+  payload: {
+    answer: SQL_LOCK_QUERY,
+    schema: [{ table: 'jobs', columns: ['id', 'status', 'created_at'] }],
+    clauses: withSqlKeywords([
+      { term: 'SELECT', answer: SQL_LOCK_COLUMNS, options: [SQL_LOCK_COLUMNS, 'id', 'status'] },
+      { term: 'FROM', answer: 'jobs', options: ['jobs', 'users', 'orders'] },
+      { term: 'WHERE', answer: SQL_PENDING, options: [SQL_PENDING, "status = 'done'", 'id = 1'] },
+      { term: 'ORDER BY', answer: 'created_at', options: ['created_at', 'id', 'status'] },
+      { term: 'FOR UPDATE', answer: SQL_SKIP_LOCKED, options: [SQL_SKIP_LOCKED, 'NOWAIT'] },
+    ]),
+  },
+};
+
+const SQL_OPTIONS_ID = 'sql-options';
+
+export const sqlBuildOptionsActivity: ActivityView = {
+  ...sqlBuildActivity,
+  id: SQL_OPTIONS_ID,
+  recallId: activityRecallId(SQL_OPTIONS_ID),
+  prompt: 'List each user name and their order count, most active first.',
+  payload: {
+    answer:
+      'SELECT u.name, COUNT(o.id) AS orders\nFROM users u\nLEFT JOIN orders o ON o.user_id = u.id\nGROUP BY u.id, u.name\nORDER BY orders DESC',
+    schema: SQL_USERS_SCHEMA,
+    clauses: withSqlKeywords([
+      {
+        term: 'SELECT',
+        answer: SQL_SELECT_COUNT,
+        options: [SQL_SELECT_COUNT, 'COUNT(o.id), u.name', 'u.name'],
+      },
+      { term: 'FROM', answer: 'users u', options: ['users u', 'orders o', 'users'] },
+      {
+        term: 'LEFT JOIN',
+        answer: SQL_JOIN_CONDITION,
+        options: [SQL_JOIN_CONDITION, 'JOIN orders o ON o.user_id = u.id', SQL_CROSS_JOIN],
+      },
+      { term: 'GROUP BY', answer: SQL_GROUP_NAMES, options: [SQL_GROUP_NAMES, SQL_ORDER_ID, 'u.name'] },
+      { term: 'ORDER BY', answer: SQL_ORDERS_DESC, options: [SQL_ORDERS_DESC, SQL_NAME_ASC, 'o.created_at'] },
+    ]),
+  },
+};
+
+export const sqlBuildFreeActivity: ActivityView = {
+  ...sqlBuildActivity,
+  id: 'sql-free',
+  recallId: activityRecallId('sql-free'),
+  prompt: 'Find each user name and their most recent order date, in one query.',
+};
+
+export const pendingSqlBuildActivity: ActivityView = {
+  ...sqlBuildActivity,
+  feedback: { pending: true },
+};
+
+export const answeredSqlBuildActivity: ActivityView = {
+  ...sqlBuildActivity,
+  lastRating: 'got-it',
+  lastAnswer: SQL_LATEST_ORDER,
+  attempts: 1,
+  checked: true,
+  feedback: {
+    pending: false,
+    verdict: 'correct',
+    text: 'Right: grouping by user and taking MAX gives each latest order.',
+  },
+  reward: pointsService.answerReward('got-it'),
 };
 
 export const answeredOrderFlowActivity: ActivityView = {

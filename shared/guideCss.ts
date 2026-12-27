@@ -945,6 +945,86 @@ export const GUIDE_CSS = `
     background: var(--vscode-input-background);
     border: 1px solid var(--vscode-input-border, transparent); border-radius: 5px;
   }
+  .sql-schema { margin: 8px 0; font-size: 0.9em; }
+  .sql-schema summary { cursor: pointer; color: var(--vscode-descriptionForeground); }
+  .sql-schema table { border-collapse: collapse; margin-top: 6px; width: 100%; }
+  .sql-schema th, .sql-schema td {
+    text-align: left; padding: 3px 8px 3px 0; font-size: 0.85em;
+    color: var(--vscode-descriptionForeground); vertical-align: top;
+  }
+  .sql-schema th { font-weight: 600; }
+  .sql-schema td { font-family: var(--vscode-editor-font-family); }
+  .sql-mode-toggle { display: flex; gap: 6px; margin: 10px 0 8px; }
+  .sql-mode-btn {
+    padding: 3px 10px; font-size: 0.85em; border-radius: 999px;
+    background: transparent; color: var(--vscode-descriptionForeground);
+    border: 1px solid var(--vscode-editorWidget-border, rgba(128,128,128,.3)); cursor: pointer;
+  }
+  .sql-mode-btn.on {
+    background: var(--vscode-button-background); color: var(--vscode-button-foreground);
+    border-color: transparent;
+  }
+  .sql-check-btn[hidden] { display: none; }
+  .sql-builder { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
+  .sql-builder[hidden], .sql-preview[hidden], .sql-free[hidden] { display: none; }
+  .sql-clauses, .sql-steps, .sql-step { display: contents; }
+  .sql-clauses { list-style: none; margin: 0; padding: 0; }
+  .sql-step[hidden] { display: none; }
+  .sql-clause { display: contents; }
+  .sql-keyword {
+    flex: none; padding: 3px 8px; border-radius: 999px;
+    border: 1px solid var(--vscode-editorWidget-border, rgba(128,128,128,.32));
+    background: var(--vscode-textBlockQuote-background);
+    color: var(--vscode-textLink-foreground);
+    font-family: var(--vscode-editor-font-family); font-size: 0.85em; font-weight: 600;
+    text-decoration: underline dotted; text-underline-offset: 3px; cursor: help;
+  }
+  .sql-keyword-options { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; }
+  .sql-keyword-choice {
+    max-width: 100%; overflow-wrap: anywhere; padding: 3px 8px; border-radius: 999px;
+    font-family: var(--vscode-editor-font-family); font-size: 0.85em; font-weight: 600;
+  }
+  .sql-keyword-choice.wrong { border-color: var(--vscode-errorForeground); color: var(--vscode-errorForeground); }
+  .sql-keyword-status { font-size: 0.8em; color: var(--vscode-errorForeground); }
+  .sql-keyword-status:empty { display: none; }
+  .sql-clause-options { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; max-width: 100%; }
+  .sql-clause-options[hidden], .sql-clause-options .secondary[hidden] { display: none; }
+  .sql-clause-options .secondary {
+    max-width: 100%; overflow-wrap: anywhere; text-align: left;
+    font-size: 0.85em; padding: 3px 8px;
+  }
+  .sql-clause-options .secondary.wrong {
+    border-color: var(--vscode-errorForeground); color: var(--vscode-errorForeground);
+  }
+  .sql-clause-options .secondary.correct {
+    border-color: var(--vscode-charts-green, #89d185);
+    opacity: 1;
+  }
+  .sql-clause-status { font-size: 0.8em; color: var(--vscode-descriptionForeground); }
+  .sql-clause-status:empty { display: none; }
+  .sql-clause.solved .sql-clause-status { color: var(--vscode-charts-green, #89d185); }
+  .sql-clause.wrong .sql-clause-status { color: var(--vscode-errorForeground); }
+  .sql-preview {
+    margin: 10px 0 0; padding: 10px; overflow: auto; max-height: 260px;
+    background: var(--vscode-textCodeBlock-background); border-radius: 6px;
+    font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size);
+    color: var(--vscode-descriptionForeground); white-space: pre;
+  }
+  .sql-preview code { background: none; padding: 0; font-family: inherit; }
+  .sql-preview .sql-empty { font-style: italic; }
+  .sql-free { margin-top: 8px; }
+  .sql-free-input {
+    width: 100%; box-sizing: border-box; margin: 4px 0 6px; padding: 7px 9px;
+    color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+    border: 1px solid var(--vscode-input-border, transparent); border-radius: 5px;
+    font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size);
+    resize: vertical; min-height: 96px; max-height: 260px;
+  }
+  .sql-free-input:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+  .sql-model { margin-top: 10px; padding: 10px; border-radius: 6px; background: var(--vscode-textBlockQuote-background); border-left: 3px solid var(--vscode-charts-green, #89d185); }
+  .sql-model[hidden] { display: none; }
+  .sql-model .label { display: block; font-size: 0.75em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--vscode-descriptionForeground); margin-bottom: 4px; }
+  .sql-model .activity-code { margin: 0; }
   .activity-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
   .activity-status { margin-top: 6px; font-size: 0.85em; color: var(--vscode-descriptionForeground); }
   .activity-status:empty { display: none; }
