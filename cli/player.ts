@@ -994,8 +994,9 @@ export class Player {
   }
 
   private async handleTourFile(sessionId: string, tour: Tour): Promise<void> {
-    this.refreshHistorySoon();
-    if (!this.shouldStartTour(tour)) {
+    await this.history.refresh();
+    if (!this.shouldStartTour(tour) || this.endedTours.has(tour.id)) {
+      this.changed();
       return;
     }
     const next = { ...tour, sessionId };
