@@ -25,7 +25,17 @@ test('names the current tier and the distance to the next', () => {
   assert.equal(pointsService.tierFor(25).label, 'Well-read');
   assert.equal(pointsService.tierFor(25).next.remaining, 35);
   assert.equal(pointsService.tierFor(120).label, 'Encyclopedic');
-  assert.equal(pointsService.tierFor(120).next, undefined);
+  assert.deepEqual(pointsService.tierFor(120).next, { label: 'Polyglot', at: 200, remaining: 80, progress: 0 });
+});
+
+test('keeps a next tier past the old top and goes on forever', () => {
+  assert.equal(pointsService.tierFor(760).label, 'Oracle');
+  assert.deepEqual(pointsService.tierFor(760).next, { label: 'Oracle II', at: 1020, remaining: 260, progress: 0 });
+  assert.equal(pointsService.tierFor(1020).label, 'Oracle II');
+  assert.equal(pointsService.tierFor(1020).next.label, 'Oracle III');
+  assert.equal(pointsService.tierFor(1020).next.at, 1280);
+  // Far past the named list, the ladder never runs out.
+  assert.ok(pointsService.tierFor(100000).next);
 });
 
 test('measures progress between the current and next tier', () => {
@@ -80,6 +90,10 @@ test('picks the strongest topic with at least two reviewed items', () => {
   ];
   const view = pointsService.summary([], 10, items);
   assert.deepEqual(view.topic, { label: 'Logic', kept: 2, reviewed: 2 });
+  assert.deepEqual(view.topics, [
+    { label: 'Logic', kept: 2, reviewed: 2 },
+    { label: 'API', kept: 2, reviewed: 3 },
+  ]);
 });
 
 test('omits a topic until two answers exist for it', () => {

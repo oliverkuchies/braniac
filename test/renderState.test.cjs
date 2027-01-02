@@ -330,6 +330,10 @@ test('renders the points card with the tier, milestone, retention and topic', as
     tier: pointsService.tierFor(72),
     retention: { kept: 9, reviewed: 11, ratio: 9 / 11 },
     topic: { label: 'API', kept: 4, reviewed: 5 },
+    topics: [
+      { label: 'API', kept: 4, reviewed: 5 },
+      { label: 'Logic', kept: 3, reviewed: 4 },
+    ],
   };
 
   const html = await renderState(
@@ -343,7 +347,11 @@ test('renders the points card with the tier, milestone, retention and topic', as
   assert.match(html, /48 brain cells to Encyclopedic/);
   assert.match(html, /role="progressbar"/);
   assert.match(html, /You've kept 82% of what you reviewed · 9 of 11\./);
-  assert.match(html, /Strongest topic: API · 4 of 5 kept\./);
+  assert.match(html, /points-topics/);
+  assert.match(html, /API/);
+  assert.match(html, /4\/5 kept/);
+  assert.match(html, /Logic/);
+  assert.match(html, /3\/4 kept/);
 });
 
 function quizState(items, extra = {}) {

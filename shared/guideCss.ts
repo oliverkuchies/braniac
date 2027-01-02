@@ -72,7 +72,9 @@ export const GUIDE_CSS = `
     border: 1px solid color-mix(in srgb, #f472b6 28%, transparent);
   }
   .brand-points[hidden] { display: none; }
-  .brand-points[data-tier="sharp"], .brand-points[data-tier="encyclopedic"] {
+  .brand-points[data-tier="sharp"], .brand-points[data-tier="encyclopedic"],
+  .brand-points[data-tier="polyglot"], .brand-points[data-tier="scholar"],
+  .brand-points[data-tier="sage"], .brand-points[data-tier="oracle"] {
     color: var(--vscode-editor-foreground);
     background: color-mix(in srgb, #facc15 14%, transparent);
     border-color: color-mix(in srgb, #facc15 50%, transparent);
@@ -83,7 +85,11 @@ export const GUIDE_CSS = `
   body[data-tier="sharp"] .brand-mascot .mascot {
     filter: drop-shadow(0 0 4px color-mix(in srgb, #facc15 70%, transparent));
   }
-  body[data-tier="encyclopedic"] .brand-mascot .mascot {
+  body[data-tier="encyclopedic"] .brand-mascot .mascot,
+  body[data-tier="polyglot"] .brand-mascot .mascot,
+  body[data-tier="scholar"] .brand-mascot .mascot,
+  body[data-tier="sage"] .brand-mascot .mascot,
+  body[data-tier="oracle"] .brand-mascot .mascot {
     filter: drop-shadow(0 0 5px color-mix(in srgb, #facc15 90%, transparent));
   }
   .brand-settings {
@@ -118,11 +124,23 @@ export const GUIDE_CSS = `
     filter: drop-shadow(0 0 5px color-mix(in srgb, #facc15 60%, transparent));
   }
   .points-card.tier-sharp .points-neurons::before { opacity: 1; }
-  .points-card.tier-encyclopedic .points-mascot .mascot {
+  .points-card.tier-encyclopedic .points-mascot .mascot,
+  .points-card.tier-polyglot .points-mascot .mascot,
+  .points-card.tier-scholar .points-mascot .mascot,
+  .points-card.tier-sage .points-mascot .mascot,
+  .points-card.tier-oracle .points-mascot .mascot {
     filter: drop-shadow(0 0 7px color-mix(in srgb, #facc15 85%, transparent));
   }
   .points-card.tier-encyclopedic .points-neurons::before,
-  .points-card.tier-encyclopedic .points-neurons::after {
+  .points-card.tier-encyclopedic .points-neurons::after,
+  .points-card.tier-polyglot .points-neurons::before,
+  .points-card.tier-polyglot .points-neurons::after,
+  .points-card.tier-scholar .points-neurons::before,
+  .points-card.tier-scholar .points-neurons::after,
+  .points-card.tier-sage .points-neurons::before,
+  .points-card.tier-sage .points-neurons::after,
+  .points-card.tier-oracle .points-neurons::before,
+  .points-card.tier-oracle .points-neurons::after {
     opacity: 1; animation: neuron-glow 2.6s ease-in-out infinite;
   }
   .points-total { font-size: 1.6em; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
@@ -134,7 +152,10 @@ export const GUIDE_CSS = `
     background: color-mix(in srgb, #facc15 16%, transparent);
     border: 1px solid color-mix(in srgb, #facc15 55%, transparent);
   }
-  .tier-chip.tier-encyclopedic { background: color-mix(in srgb, #facc15 30%, transparent); }
+  .tier-chip.tier-encyclopedic, .tier-chip.tier-polyglot,
+  .tier-chip.tier-scholar, .tier-chip.tier-sage, .tier-chip.tier-oracle {
+    background: color-mix(in srgb, #facc15 30%, transparent);
+  }
   .points-next { font-size: 0.82em; color: var(--vscode-descriptionForeground); }
   .points-progress {
     height: 4px; margin-top: 6px; border-radius: 999px; overflow: hidden;
@@ -150,6 +171,19 @@ export const GUIDE_CSS = `
     margin: 0; font-size: 0.85em; color: var(--vscode-descriptionForeground);
     font-variant-numeric: tabular-nums;
   }
+  .points-topics { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+  .points-topics-title {
+    font-size: 0.78em; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--vscode-descriptionForeground);
+  }
+  .topic-chip {
+    display: inline-flex; align-items: baseline; gap: 6px; padding: 1px 8px; border-radius: 999px;
+    font-size: 0.78em; color: var(--vscode-descriptionForeground);
+    background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--vscode-foreground) 14%, transparent);
+  }
+  .topic-chip-label { font-weight: 500; color: var(--vscode-foreground); }
+  .topic-chip-kept { font-variant-numeric: tabular-nums; }
   .points-card .reward-badges { margin-top: 4px; }
   .mascot { display: block; }
   @keyframes mascot-breathe { 0%, 100% { transform: scale(1) translateY(0); } 50% { transform: scale(1.04) translateY(-0.4px); } }

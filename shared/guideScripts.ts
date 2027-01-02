@@ -909,7 +909,7 @@ export const GUIDE_CLIENT_SCRIPT = `
             tier.next.label,
         );
       } else {
-        parts.push('Top tier');
+        parts.push('Top tier reached');
       }
     }
     parts.push(points.quizzes + ' ' + (points.quizzes === 1 ? 'quiz' : 'quizzes') + ' finished');
