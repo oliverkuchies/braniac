@@ -174,6 +174,11 @@ export const demoPoints: PointsView = {
   tier: pointsService.tierFor(24),
   retention: { kept: 9, reviewed: 11, ratio: 9 / 11 },
   topic: { label: 'API', kept: 4, reviewed: 5 },
+  topics: [
+    { label: 'API', kept: 4, reviewed: 5 },
+    { label: 'Logic', kept: 3, reviewed: 4 },
+    { label: 'Types', kept: 2, reviewed: 3 },
+  ],
 };
 
 export const idleState: GuideState = {

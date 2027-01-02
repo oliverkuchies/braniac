@@ -3,7 +3,7 @@ import type { MascotMotion } from './html';
 import { animatedMascot, escapeHtml, icon, mascot } from './html';
 import type { ActivityView, CurrentStep, Exchange, GuideSection, GuideState, RecallState } from './model';
 import { COMMANDS, sectionAt } from './model';
-import type { BadgeId, PointsView, TierView } from './pointsService';
+import type { BadgeId, PointsView, TierView, TopicStrength } from './pointsService';
 import { BADGE_LABELS, pointsService } from './pointsService';
 import type {
   ActivityNode,
@@ -1356,7 +1356,7 @@ function renderBadges(badges: BadgeId[]): string {
 
 function tierMilestone(tier: TierView): string {
   if (!tier.next) {
-    return 'Top tier reached';
+    return 'Keep going.';
   }
   const remaining = tier.next.remaining;
   const label = cellLabel(remaining);
@@ -1408,12 +1408,21 @@ function renderRetention(points: PointsView): string {
   return `<p class="points-stat">${text}</p>`;
 }
 
-function renderTopic(points: PointsView): string {
-  const topic = points.topic;
-  if (!topic) {
+function renderTopics(points: PointsView): string {
+  let topics: TopicStrength[] = points.topics ?? [];
+  if (topics.length === 0 && points.topic) {
+    topics = [points.topic];
+  }
+  if (topics.length === 0) {
     return '';
   }
-  return `<p class="points-stat">Strongest topic: ${escapeHtml(topic.label)} · ${topic.kept} of ${topic.reviewed} kept.</p>`;
+  const chips = topics
+    .map((topic) => {
+      const label = escapeHtml(topic.label);
+      return `<span class="topic-chip"><span class="topic-chip-label">${label}</span><span class="topic-chip-kept">${topic.kept}/${topic.reviewed} kept</span></span>`;
+    })
+    .join('');
+  return `<div class="points-topics"><span class="points-topics-title">Mastery</span>${chips}</div>`;
 }
 
 function pointsWeek(points: PointsView): string {
@@ -1460,7 +1469,7 @@ function renderPointsCard(points: PointsView | undefined): string {
   const cells = cellLabel(total);
   const tierHtml = renderTier(tier);
   const retentionHtml = renderRetention(points);
-  const topicHtml = renderTopic(points);
+  const topicHtml = renderTopics(points);
   const badgesHtml = renderBadges(points.badges);
   return `<section class="card points-card tier-${tier.id}">
     <div class="points-head">

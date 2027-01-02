@@ -25,6 +25,8 @@ const idleView = homeView(demoProfile);
 const idleHome = scene(idleState, idleView);
 const scopedHome: GuideScene = { ...idleHome, historyScope: 'all' };
 
+const BASE_BADGES = ['first-light', 'clean-sweep'] as const;
+
 export const TopicsAndHistory: Story = {
   name: 'Home with past sessions',
   args: { scene: idleHome },
@@ -36,11 +38,15 @@ const sharpScene = scene(
     points: {
       total: 72,
       quizzes: 4,
-      badges: ['first-light', 'clean-sweep'],
+      badges: [...BASE_BADGES],
       week: 6,
       tier: pointsService.tierFor(72),
       retention: { kept: 9, reviewed: 11, ratio: 9 / 11 },
       topic: { label: 'API', kept: 4, reviewed: 5 },
+      topics: [
+        { label: 'API', kept: 4, reviewed: 5 },
+        { label: 'Logic', kept: 3, reviewed: 4 },
+      ],
     },
   },
   idleView,
@@ -49,6 +55,32 @@ const sharpScene = scene(
 export const BrainCellsTier: Story = {
   name: 'Brain cells at a higher tier',
   args: { scene: sharpScene, height: 960 },
+};
+
+const oracleScene = scene(
+  {
+    ...idleState,
+    points: {
+      total: 1020,
+      quizzes: 52,
+      badges: [...BASE_BADGES, 'recovery'],
+      week: 12,
+      tier: pointsService.tierFor(1020),
+      retention: { kept: 41, reviewed: 45, ratio: 41 / 45 },
+      topic: { label: 'Logic', kept: 9, reviewed: 10 },
+      topics: [
+        { label: 'Logic', kept: 9, reviewed: 10 },
+        { label: 'API', kept: 8, reviewed: 9 },
+        { label: 'Types', kept: 7, reviewed: 8 },
+      ],
+    },
+  },
+  idleView,
+);
+
+export const BrainCellsTopTier: Story = {
+  name: 'Brain cells beyond the old top tier',
+  args: { scene: oracleScene, height: 960 },
 };
 
 export const AllProjects: Story = {

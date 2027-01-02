@@ -51,11 +51,64 @@ export const TIERS = [
     at: 120,
     description: 'A lot of ground covered.',
   },
+  {
+    id: 'polyglot',
+    label: 'Polyglot',
+    at: 200,
+    description: 'Fluent across many topics.',
+  },
+  {
+    id: 'scholar',
+    label: 'Scholar',
+    at: 320,
+    description: 'Deep recall on demand, across topics.',
+  },
+  {
+    id: 'sage',
+    label: 'Sage',
+    at: 500,
+    description: 'Teaching-grade mastery of what you know.',
+  },
+  {
+    id: 'oracle',
+    label: 'Oracle',
+    at: 760,
+    description: 'Instinct-level recall.',
+  },
 ] as const;
 
 export type Tier = (typeof TIERS)[number];
 
 export type TierId = Tier['id'];
+
+const PRESTIGE_DESCRIPTION = 'Another lap around everything you have learned.';
+
+function roman(value: number): string {
+  const numerals: Array<[number, string]> = [
+    [1000, 'M'],
+    [900, 'CM'],
+    [500, 'D'],
+    [400, 'CD'],
+    [100, 'C'],
+    [90, 'XC'],
+    [50, 'L'],
+    [40, 'XL'],
+    [10, 'X'],
+    [9, 'IX'],
+    [5, 'V'],
+    [4, 'IV'],
+    [1, 'I'],
+  ];
+  let remaining = value;
+  let output = '';
+  for (const [amount, glyph] of numerals) {
+    while (remaining >= amount) {
+      output += glyph;
+      remaining -= amount;
+    }
+  }
+  return output;
+}
 
 export type TierView = {
   id: TierId;
@@ -133,6 +186,7 @@ export type PointsView = {
   tier: TierView;
   retention?: RetentionView;
   topic?: TopicStrength;
+  topics?: TopicStrength[];
 };
 
 type TopicBucket = {
@@ -140,11 +194,30 @@ type TopicBucket = {
   reviewed: number;
 };
 
-type TopicBest = {
-  kind: SectionKind;
-  kept: number;
-  reviewed: number;
+type NextViewInput = {
+  currentAt: number;
+  nextLabel: string;
+  nextAt: number;
+  score: number;
 };
+
+function compareTopics(a: TopicStrength, b: TopicStrength): number {
+  const ratioA = a.kept / a.reviewed;
+  const ratioB = b.kept / b.reviewed;
+  if (ratioA !== ratioB) {
+    return ratioB - ratioA;
+  }
+  if (a.reviewed !== b.reviewed) {
+    return b.reviewed - a.reviewed;
+  }
+  if (a.label === b.label) {
+    return 0;
+  }
+  if (a.label < b.label) {
+    return -1;
+  }
+  return 1;
+}
 
 type EventTally = {
   total: number;
@@ -166,18 +239,6 @@ function topicKind(item: RewardItem): SectionKind | undefined {
     return undefined;
   }
   return kind;
-}
-
-function isBetterTopic(best: TopicBest | undefined, kind: SectionKind, bucket: TopicBucket): boolean {
-  if (!best) {
-    return true;
-  }
-  const ratio = bucket.kept / bucket.reviewed;
-  const bestRatio = best.kept / best.reviewed;
-  if (ratio > bestRatio) {
-    return true;
-  }
-  return ratio === bestRatio && bucket.reviewed > best.reviewed;
 }
 
 function isAnsweredSince(item: RewardItem, since: number): boolean {
@@ -255,21 +316,24 @@ export class PointsService {
 
   tierFor(total: number): TierView {
     const score = this.floor(total);
+    const top = TIERS[TIERS.length - 1];
+    if (score >= top.at) {
+      return this.prestigeTierView(score);
+    }
     let index = 0;
-    for (let candidate = 0; candidate < TIERS.length; candidate += 1) {
+    for (let candidate = 0; candidate < TIERS.length - 1; candidate += 1) {
       if (score >= TIERS[candidate].at) {
         index = candidate;
       }
     }
     const tier = TIERS[index];
-    const tierNext = TIERS[index + 1];
-    const next = this.nextTierView(tier, tierNext, score);
+    const next = TIERS[index + 1];
     return {
       id: tier.id,
       label: tier.label,
       description: tier.description,
       at: tier.at,
-      next,
+      next: this.nextView({ currentAt: tier.at, nextLabel: next.label, nextAt: next.at, score }),
     };
   }
 
@@ -283,17 +347,30 @@ export class PointsService {
   }
 
   topicStrength(items: RewardItem[]): TopicStrength | undefined {
+    return this.topicStrengths(items)[0];
+  }
+
+  topicStrengths(items: RewardItem[]): TopicStrength[] {
     const totals = new Map<SectionKind, TopicBucket>();
     for (const item of items) {
       this.addTopicItem(totals, item);
     }
-    return this.bestTopic(totals);
+    const strengths: TopicStrength[] = [];
+    for (const [kind, bucket] of totals) {
+      if (bucket.reviewed < 2) {
+        continue;
+      }
+      strengths.push({ label: SECTION_LABELS[kind], kept: bucket.kept, reviewed: bucket.reviewed });
+    }
+    strengths.sort(compareTopics);
+    return strengths;
   }
 
   summary(events: RewardEvent[], now = Date.now(), items: RewardItem[] = []): PointsView {
     const tally = this.tallyEvents(events, now);
     const score = this.floor(tally.total);
     const badges = BADGE_IDS.filter((badge) => tally.earned.has(badge));
+    const topics = this.topicStrengths(items);
     return {
       total: score,
       quizzes: tally.quizzes,
@@ -301,7 +378,8 @@ export class PointsService {
       week: this.floor(tally.week),
       tier: this.tierFor(score),
       retention: this.retentionOf(items),
-      topic: this.topicStrength(items),
+      topic: topics[0],
+      topics,
     };
   }
 
@@ -342,21 +420,45 @@ export class PointsService {
     };
   }
 
-  private nextTierView(tier: Tier, nextTier: Tier | undefined, score: number): TierView['next'] {
-    if (!nextTier) {
-      return undefined;
+  private prestigeTierView(score: number): TierView {
+    const top = TIERS[TIERS.length - 1];
+    const before = TIERS[TIERS.length - 2];
+    const span = top.at - before.at;
+    const cycle = Math.floor((score - top.at) / span);
+    const at = top.at + cycle * span;
+    let label: string = top.label;
+    let description: string = top.description;
+    if (cycle > 0) {
+      label = `${top.label} ${roman(cycle + 1)}`;
+      description = PRESTIGE_DESCRIPTION;
     }
+    const next = this.nextView({
+      currentAt: at,
+      nextLabel: `${top.label} ${roman(cycle + 2)}`,
+      nextAt: at + span,
+      score,
+    });
+    return {
+      id: top.id,
+      label,
+      description,
+      at,
+      next,
+    };
+  }
+
+  private nextView(input: NextViewInput): TierView['next'] {
+    const { currentAt, nextLabel, nextAt, score } = input;
     let progress = 0;
-    if (nextTier.at > tier.at) {
-      const span = nextTier.at - tier.at;
-      const ratio = (score - tier.at) / span;
+    if (nextAt > currentAt) {
+      const ratio = (score - currentAt) / (nextAt - currentAt);
       const low = Math.max(0, ratio);
       progress = Math.min(1, low);
     }
     return {
-      label: nextTier.label,
-      at: nextTier.at,
-      remaining: nextTier.at - score,
+      label: nextLabel,
+      at: nextAt,
+      remaining: nextAt - score,
       progress,
     };
   }
@@ -391,22 +493,6 @@ export class PointsService {
       bucket.kept += 1;
     }
     totals.set(kind, bucket);
-  }
-
-  private bestTopic(totals: Map<SectionKind, TopicBucket>): TopicStrength | undefined {
-    let best: TopicBest | undefined;
-    for (const [kind, bucket] of totals) {
-      if (bucket.reviewed < 2) {
-        continue;
-      }
-      if (isBetterTopic(best, kind, bucket)) {
-        best = { kind, ...bucket };
-      }
-    }
-    if (!best) {
-      return undefined;
-    }
-    return { label: SECTION_LABELS[best.kind], kept: best.kept, reviewed: best.reviewed };
   }
 
   private tallyEvents(events: RewardEvent[], now: number): EventTally {
