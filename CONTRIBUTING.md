@@ -33,7 +33,7 @@ nvm use
 npm ci
 ```
 
-`README.md` lists what lives in each folder. In short: `shared/` is the editor-independent tour UI, `src/` is the VS Code extension, `cli/` is the terminal player, `claude-plugin/braniac/` is the Claude Code plugin and `site/` is the Astro promo site.
+`README.md` lists what lives in each folder. In short: `shared/` is the editor-independent tour UI, `src/` is the VS Code extension, `cli/` is the terminal player, `shared/engine/` is the provider-neutral Braniac engine, `claude-plugin/braniac/` is the Claude Code adapter, `opencode-plugin/braniac/` is the OpenCode adapter and `site/` is the Astro promo site.
 
 ## Run the extension
 
@@ -67,6 +67,8 @@ claude plugin marketplace add .
 claude plugin install braniac@braniac --scope user
 # start a new Claude Code session or run /reload-plugins
 ```
+
+To try the OpenCode plugin from the checkout, add the `opencode-plugin/braniac` directory to the `plugins` array in `~/.config/opencode/opencode.jsonc`, run `/reload` and use `/braniac-tour` or `/braniac-setup`.
 
 ## Releasing
 

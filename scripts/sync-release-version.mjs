@@ -18,7 +18,11 @@ function writeJson(relativePath, value) {
 
 const version = readJson('package.json').version;
 
-for (const manifest of ['cli/package.json', 'claude-plugin/braniac/.claude-plugin/plugin.json']) {
+for (const manifest of [
+  'cli/package.json',
+  'claude-plugin/braniac/.claude-plugin/plugin.json',
+  'opencode-plugin/braniac/package.json',
+]) {
   const json = readJson(manifest);
   json.version = version;
   writeJson(manifest, json);
