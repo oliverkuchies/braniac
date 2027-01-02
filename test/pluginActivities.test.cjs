@@ -5,7 +5,7 @@ const test = require('node:test');
 const esbuild = require('esbuild');
 
 function loadActivitiesParser() {
-  const file = path.join(__dirname, '..', 'claude-plugin', 'braniac', 'hooks', 'register.ts');
+  const file = path.join(__dirname, '..', 'shared', 'engine', 'engine.ts');
   const source = fs.readFileSync(file, 'utf8');
   const { code } = esbuild.transformSync(source, { loader: 'ts', format: 'cjs', target: 'node22' });
   const module = { exports: {} };

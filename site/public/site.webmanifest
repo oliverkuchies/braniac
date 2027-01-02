@@ -1,7 +1,7 @@
 {
   "name": "Braniac",
   "short_name": "Braniac",
-  "description": "Learn to code while Claude writes: guided lessons from Claude Code's changes.",
+  "description": "Learn to code while AI writes: guided lessons from your AI's changes.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

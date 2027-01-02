@@ -143,8 +143,8 @@ const ogHtml = () => {
   <div class="grid"></div>
   <div class="copy">
     <div class="brand"><img src="${icon}" alt="" /><span>Braniac</span></div>
-    <div class="pill"><i></i>For Claude Code · VS Code or terminal <em>· Free</em></div>
-    <h1>Claude writes the code.<br /><span class="grad">You learn to code.</span></h1>
+    <div class="pill"><i></i>Works with your AI · VS Code or terminal <em>· Free</em></div>
+    <h1>AI writes the code.<br /><span class="grad">You learn to code.</span></h1>
     <p>Every change becomes a short lesson: plain-English steps, diagrams, diffs and a quiz.</p>
   </div>
   <div class="foot">Open source · MIT · getbraniac.com</div>

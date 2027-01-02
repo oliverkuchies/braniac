@@ -1,6 +1,6 @@
 # Braniac promo site
 
-A static Astro landing page for Braniac, the tool that teaches you to code while Claude Code does the writing.
+A static Astro landing page for Braniac, the tool that teaches you to code while AI does the writing.
 
 ## Run
 

@@ -99,7 +99,7 @@ jobs:
           echo "Releasing Braniac ${VERSION}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json CHANGELOG.md cli/package.json claude-plugin/braniac/.claude-plugin/plugin.json .changeset
+          git add package.json package-lock.json CHANGELOG.md cli/package.json claude-plugin/braniac/.claude-plugin/plugin.json opencode-plugin/braniac/package.json .changeset
           if git diff --cached --quiet; then
             echo "::error::No release changes were produced."
             exit 1

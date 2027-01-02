@@ -39,7 +39,7 @@ jobs:
           DEV_VERSION="$version" node <<'NODE'
           const fs = require('node:fs');
           const version = process.env.DEV_VERSION;
-          for (const file of ['cli/package.json', 'claude-plugin/braniac/.claude-plugin/plugin.json']) {
+          for (const file of ['cli/package.json', 'claude-plugin/braniac/.claude-plugin/plugin.json', 'opencode-plugin/braniac/package.json']) {
             const json = JSON.parse(fs.readFileSync(file, 'utf8'));
             json.version = version;
             fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`);

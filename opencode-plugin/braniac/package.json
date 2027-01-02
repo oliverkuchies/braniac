@@ -1,0 +1,16 @@
+{
+  "name": "braniac-opencode-plugin",
+  "version": "0.2.0",
+  "description": "Braniac tours for OpenCode: turn each change into a guided, block-by-block code tour.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "files": [
+    "index.ts"
+  ],
+  "dependencies": {
+    "@opencode/plugin": "^2.5.1"
+  }
+}
